@@ -18,7 +18,7 @@ process.env.VUE_APP_UPDATE_TIME = time;
 process.env.BASE_URL = publicPath;
 // 删除这一行，避免覆盖rspack.js中设置的值
 // process.env.NODE_ENV = process.env.NODE_ENV || 'development'
-process.env.VUE_APP_MOCK_ENABLE = "true"; // 始终启用mock
+process.env.VUE_APP_MOCK_ENABLE = process.env.VUE_APP_MOCK_ENABLE || "false"; // ERP 模板：默认不启用 mock
 process.env.VUE_APP_AUTHOR = "vue-admin-better"; // 设置作者
 
 const resolve = (dir) => path.join(__dirname, dir);
@@ -162,7 +162,7 @@ module.exports = {
       "process.env.NODE_ENV": JSON.stringify(mode),
       "process.env.BASE_URL": JSON.stringify(process.env.BASE_URL),
       "process.env.VUE_APP_TITLE": JSON.stringify(process.env.VUE_APP_TITLE),
-      "process.env.VUE_APP_MOCK_ENABLE": JSON.stringify("true"), // 确保在所有环境中mock都为true
+      "process.env.VUE_APP_MOCK_ENABLE": JSON.stringify(process.env.VUE_APP_MOCK_ENABLE || "false"),
       "process.env.VUE_APP_AUTHOR": JSON.stringify(process.env.VUE_APP_AUTHOR),
       "process.env.VUE_APP_UPDATE_TIME": JSON.stringify(
         process.env.VUE_APP_UPDATE_TIME
@@ -263,16 +263,21 @@ module.exports = {
     open: {
       target: [`http://localhost:${devPort || 8091}`],
     },
-    setupMiddlewares: (middlewares, devServer) => {
-      if (!devServer) {
-        throw new Error("dev-server is not defined");
-      }
-
-      // 始终加载mock服务器
-      const mockServer = require("./mock");
-      mockServer(devServer.app);
-
-      return middlewares;
-    },
+    // ★ ERP 模板改造点：
+    //   上游项目在这里挂 express 风格的 mock（app.get / app.post），
+    //   但 Rspack 2.x 的 dev-server 已不是 express，会抛
+    //   「app[mock.type] is not a function」导致 dev server 起不来。
+    //   本模板**不用 mock**，改为把 /api 代理到真实后端 —— 前端连真后端，
+    //   开发期与生产期的请求路径完全一致（都是 /api 同源）。
+    //   后端地址可用环境变量 ERP_API_BASE_URL 覆盖，默认 http://localhost:8090。
+    proxy: [
+      {
+        context: ["/api"],
+        target: process.env.ERP_API_BASE_URL || "http://localhost:8090",
+        changeOrigin: true,
+        // 后端用 Session Cookie 鉴权，代理时不能吞掉
+        ws: true,
+      },
+    ],
   },
 };

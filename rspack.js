@@ -21,8 +21,9 @@ process.env.NODE_ENV = mode;
 // 设置webpack特定的环境变量，以避免冲突
 process.env.WEBPACK_ENV = mode;
 process.env.BABEL_ENV = mode;
-// 确保mock始终被启用，即使在生产环境
-process.env.VUE_APP_MOCK_ENABLE = "true";
+// ★ ERP 模板改造点：不再强制开启 mock —— 本模板前后端连真后端，
+//   开发期走 dev-server proxy（/api → 后端），生产期走 nginx 反代。
+process.env.VUE_APP_MOCK_ENABLE = process.env.VUE_APP_MOCK_ENABLE || "false";
 console.log("设置环境变量 NODE_ENV =", process.env.NODE_ENV);
 console.log(
   "设置环境变量 VUE_APP_MOCK_ENABLE =",
@@ -85,18 +86,15 @@ if (mode === "production") {
     // 使用rspack.config.js中的所有devServer配置
     const devServerOptions = config.devServer || {};
 
-    // 设置mock服务器，不再检查环境变量，始终启用mock
+    // ★ ERP 模板改造点：
+    //   上游项目在这里兜底挂载 express 风格的 mock server，
+    //   但 Rspack 2.x 的 dev-server 已不是 express，会抛
+    //   「app[mock.type] is not a function」导致 dev server 起不来。
+    //   本模板**不用 mock**：前后端连真后端 —— 开发期走 dev-server 的 proxy
+    //   （/api → 后端），生产期走 nginx 反代，两边请求路径完全一致。
+    //   需要 mock 时显式设 VUE_APP_MOCK_ENABLE=true 并自行适配 mock/index.js。
     if (!devServerOptions.setupMiddlewares) {
-      devServerOptions.setupMiddlewares = (middlewares, devServer) => {
-        if (!devServer) {
-          throw new Error("dev-server is not defined");
-        }
-
-        const mockServer = require("./mock/index");
-        mockServer(devServer.app);
-
-        return middlewares;
-      };
+      devServerOptions.setupMiddlewares = (middlewares) => middlewares;
     }
 
     const server = new RspackDevServer(devServerOptions, compiler);

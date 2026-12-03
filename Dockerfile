@@ -1,0 +1,36 @@
+# ---- Build Stage ----
+FROM node:22-alpine AS build
+WORKDIR /app
+
+# pnpm
+RUN corepack enable && corepack prepare pnpm@9 --activate
+
+# ★ 先只拷依赖清单 + 本地包（layouts 是 file: 本地依赖，必须一起拷，
+#   否则 pnpm install 会找不到它）——
+#   这样依赖层能被缓存，源码改动不用重装依赖。
+COPY package.json pnpm-lock.yaml ./
+COPY layouts ./layouts
+RUN pnpm install --frozen-lockfile
+
+COPY . .
+RUN pnpm build
+
+# ---- Runtime Stage ----
+FROM nginx:1.27-alpine
+
+# nginx 配置模板：启动时用环境变量渲染（ERP_API_UPSTREAM 等）
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY 30-runtime-config.sh /docker-entrypoint.d/30-runtime-config.sh
+RUN chmod +x /docker-entrypoint.d/30-runtime-config.sh
+
+# 静态资源
+COPY --from=build /app/dist /usr/share/nginx/html
+
+# ★ runtime-config 模板 —— ★ 必须显式拷贝
+#   rspack 的 build 不会把 .template 文件带进 dist/，
+#   而 30-runtime-config.sh 需要它来生成 runtime-config.js。
+COPY --from=build /app/public/runtime-config.js.template /usr/share/nginx/html/runtime-config.js.template
+
+EXPOSE 80
+HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=12 \
+  CMD wget -qO- http://127.0.0.1/nginx-health || exit 1

@@ -1,0 +1,12 @@
+# 构建产物与依赖（不要进镜像）
+node_modules
+dist
+*.tsbuildinfo
+
+# 版本控制
+.git
+.gitignore
+
+# 日志与临时文件
+*.log
+.DS_Store
