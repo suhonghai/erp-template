@@ -1,0 +1,25 @@
+# certbot —— 申请与自动续期 HTTPS 证书
+#
+# 用法（webroot 模式，证书落盘到宿主机，nginx 直接读）：
+#   1) 先把域名解析到本机，确认 80 端口可达
+#   2) docker compose -f deploy/certbot/docker-compose.certbot.yml run --rm certbot \
+#        certonly --webroot --webroot-path /var/www/certbot \
+#        -d your-domain.com -d www.your-domain.com \
+#        --email you@example.com --agree-tos --no-eff-email
+#   3) 证书在 deploy/certbot/conf/live/your-domain.com/{cert.pem,privkey.pem}
+#   4) 把 nginx.conf.template 里的 listen 80 改成 listen 443 ssl + 证书路径
+#   5) 续期：deploy/certbot/renew.sh（crontab 每天跑两次，certbot 只在到期前 30 天内才真正续）
+services:
+  certbot:
+    image: certbot/certbot:latest
+    volumes:
+      # webroot 目录要跟 nginx 的 root 对得上 —— 默认 /var/www/certbot
+      - ./webroot:/var/www/certbot
+      # 证书落盘位置
+      - ./conf:/etc/letsencrypt
+      # 账户信息与日志
+      - ./logs:/var/log/letsencrypt
+    entrypoint: >
+      /bin/sh -c 'trap exit TERM;
+      while :; do certbot renew --webroot -w /var/www/certbot --quiet;
+      sleep 12h & wait $${!}; done;'
