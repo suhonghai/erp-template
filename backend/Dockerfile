@@ -25,9 +25,13 @@ WORKDIR /app
 
 COPY --from=build /app/skillhub-app/target/*.jar app.jar
 
-# Create storage directory and set permissions
-RUN mkdir -p /var/lib/skillhub/storage && \
-    chown -R app:app /app /var/lib/skillhub/storage
+# Create the attachment storage directory and hand it to the runtime user.
+#
+# ★ 路径必须和 docker-compose 里的 STORAGE_BASE_PATH 一致（/var/lib/erp/storage）。
+#   命名卷第一次创建时，Docker 会复制镜像里这个目录的**属主和权限**，
+#   所以这里 chown 成 app 之后，挂载上来的卷才是可写的。
+RUN mkdir -p /var/lib/erp/storage && \
+    chown -R app:app /app /var/lib/erp/storage
 
 USER app
 

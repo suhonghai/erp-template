@@ -64,6 +64,16 @@ cp deploy/.env.release.example deploy/.env
 - 单机小规模 → 保持 `ERP_STORAGE_PROVIDER=local`（数据存在容器卷里，够用）
 - 要上对象存储 → 改 `s3` 并填 `ERP_STORAGE_S3_*`
 
+★ **附件目录权限**：本地存储挂的是命名卷 `erp_storage`，路径固定
+`/var/lib/erp/storage`，容器以非 root 用户 `app` 运行。
+镜像里已经把这个目录 `chown app:app`，**新卷会自动继承属主**。
+如果是旧卷（或手工 `docker volume create` 建的卷）导致上传报
+`AccessDeniedException`，执行一次：
+
+```bash
+docker exec -u root deploy-server-1 chown -R app:app /var/lib/erp/storage
+```
+
 校验配置（**有占位值会直接拒绝**）：
 
 ```bash

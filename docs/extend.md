@@ -430,7 +430,7 @@ CREATE / AMEND / SUBMIT / START_REVIEW / APPROVE / REJECT / EFFECTIVE / VOID）�
 ```bash
 cd backend && ./mvnw -q test     # 后端单测
 cd frontend && pnpm build        # 前端构建（这轮没有前端测试框架）
-bash scripts/verify-p0b.sh       # 全量验收：编译+测试+迁移+接口+构建+镜像
+bash scripts/verify.sh           # 全量验收：编译+测试+迁移+关键表+接口+前端构建
 ```
 
 ---
