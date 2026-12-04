@@ -26,38 +26,16 @@
             </el-input>
           </el-form-item>
 
-          <el-form-item prop="phone">
+          <el-form-item prop="email">
             <el-input
-              v-model.trim="form.phone"
-              placeholder="请输入手机号"
-              maxlength="11"
-              show-word-limit
-              type="text"
-            >
-              <template #prefix>
-                <el-icon><Cellphone /></el-icon>
-              </template>
-            </el-input>
-          </el-form-item>
-
-          <el-form-item prop="phoneCode" class="verification-code-item">
-            <el-input
-              v-model.trim="form.phoneCode"
-              placeholder="手机验证码"
+              v-model.trim="form.email"
+              placeholder="请输入邮箱"
               type="text"
             >
               <template #prefix>
                 <el-icon><Message /></el-icon>
               </template>
             </el-input>
-            <el-button
-              class="verification-code-btn"
-              :disabled="isGetphone"
-              type="primary"
-              @click="getPhoneCode"
-            >
-              {{ phoneCode }}
-            </el-button>
           </el-form-item>
 
           <el-form-item prop="password">
@@ -106,11 +84,11 @@
 </template>
 
 <script setup>
-import { reactive, ref, toRefs, onUnmounted } from "vue";
-import { isPassword, isPhone } from "@/utils/validate";
+import { reactive, ref, toRefs } from "vue";
+import { isPassword } from "@/utils/validate";
 import { register } from "@/api/user";
 import { ElMessage } from "element-plus";
-import { User, Cellphone, Message, Lock } from "@element-plus/icons-vue";
+import { User, Message, Lock } from "@element-plus/icons-vue";
 import { useRouter } from "vue-router";
 
 // 聚焦指令
@@ -136,12 +114,14 @@ const state = reactive({
         trigger: "blur",
       },
     ],
-    phone: [
-      { required: true, trigger: "blur", message: "请输入手机号码" },
+    // ★ ERP 模板改造点：后端注册接口要求 username / password / email，
+    // 上游的手机号+验证码流程在本后端不存在，这里换成邮箱
+    email: [
+      { required: true, trigger: "blur", message: "请输入邮箱" },
       {
         validator: (rule, value, callback) => {
-          if (!isPhone(value)) {
-            callback(new Error("请输入正确的手机号"));
+          if (!/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(value)) {
+            callback(new Error("请输入正确的邮箱"));
           } else {
             callback();
           }
@@ -162,39 +142,12 @@ const state = reactive({
         trigger: "blur",
       },
     ],
-    phoneCode: [
-      { required: true, trigger: "blur", message: "请输入手机验证码" },
-    ],
   },
-  isGetphone: false,
-  phoneCode: "获取验证码",
-  getPhoneIntval: null,
 });
 
 const registerForm = ref(null);
 const agreeTerms = ref(false);
 const router = useRouter();
-
-// 获取手机验证码
-const getPhoneCode = () => {
-  if (!isPhone(state.form.phone)) {
-    ElMessage.error("请输入正确的手机号");
-    return;
-  }
-  state.isGetphone = true;
-  let n = 60;
-  state.getPhoneIntval = setInterval(() => {
-    if (n > 0) {
-      n--;
-      state.phoneCode = `重新获取(${n}s)`;
-    } else {
-      clearInterval(state.getPhoneIntval);
-      state.getPhoneIntval = null;
-      state.phoneCode = "获取验证码";
-      state.isGetphone = false;
-    }
-  }, 1000);
-};
 
 // 处理注册
 const handleReister = () => {
@@ -202,9 +155,8 @@ const handleReister = () => {
     if (valid) {
       const param = {
         username: state.form.username,
-        phone: state.form.phone,
         password: state.form.password,
-        phoneCode: state.form.phoneCode,
+        email: state.form.email,
       };
       try {
         const { msg } = await register(param);
@@ -220,16 +172,8 @@ const handleReister = () => {
   });
 };
 
-// 在组件卸载前清除定时器
-onUnmounted(() => {
-  if (state.getPhoneIntval) {
-    clearInterval(state.getPhoneIntval);
-    state.getPhoneIntval = null;
-  }
-});
-
 // 暴露响应式变量
-const { form, registerRules, isGetphone, phoneCode } = toRefs(state);
+const { form, registerRules } = toRefs(state);
 </script>
 
 <style lang="scss" scoped>

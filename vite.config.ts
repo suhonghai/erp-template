@@ -1,0 +1,120 @@
+import { defineConfig } from "vite";
+import vue from "@vitejs/plugin-vue";
+import path from "node:path";
+import dayjs from "dayjs";
+import setting from "./src/config/setting.config";
+
+const root = path.resolve(__dirname);
+const srcDir = path.join(root, "src");
+const stylesDir = path.join(srcDir, "styles");
+
+const appTitle = (setting as any).title || "vue-admin-better";
+const appAuthor = "vue-admin-better";
+const devPort = Number((setting as any).devPort) || 8091;
+const outputDir = (setting as any).outputDir || "dist";
+const assetsDir = (setting as any).assetsDir || "static";
+
+/**
+ * Rspack → Vite 迁移说明：
+ * 1. 原 rspack.config.js 里所有 `process.env.*` 常量改由 Vite 的 `define` 注入；
+ * 2. 原 sass-loader 的 additionalData（自动注入全局变量）改为
+ *    `css.preprocessorOptions.scss.additionalData`（Vite 支持函数形式，
+ *    可拿到当前文件名，用来把 variables.scss 自身排除掉）；
+ * 3. 原 devServer.proxy（数组 + context）改为 Vite 的对象写法；
+ * 4. 原 output.publicPath = ""（相对路径）→ 生产环境 `base: "./"`。
+ */
+export default defineConfig(({ command }) => {
+  const isProd = command === "build";
+  const mode = isProd ? "production" : "development";
+  const base = isProd ? "./" : "/";
+  const updateTime = dayjs().format("YYYY-MM-DD HH:mm:ss");
+  // ★ ERP 模板改造点：本模板默认不启用 mock（前端连真后端）
+  const mockEnable = process.env.VUE_APP_MOCK_ENABLE || "false";
+
+  return {
+    root,
+    base,
+    plugins: [
+      vue({
+        template: {
+          // 保持与 rspack.config.js 一致：ion-xxx 视为自定义元素
+          isCustomElement: (tag) => tag.startsWith("ion-"),
+        },
+      }),
+    ],
+    resolve: {
+      alias: [
+        { find: "@", replacement: srcDir },
+        // 兼容原项目里 webpack 风格的 url("~@/assets/...") 写法
+        { find: "~@", replacement: srcDir },
+        { find: "vue$", replacement: "vue/dist/vue.esm-bundler.js" },
+        { find: /^path$/, replacement: "path-browserify" },
+      ],
+      extensions: [".js", ".vue", ".json"],
+    },
+    define: {
+      __VUE_OPTIONS_API__: JSON.stringify(true),
+      __VUE_PROD_DEVTOOLS__: JSON.stringify(!isProd),
+      __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: JSON.stringify(false),
+      "process.env.NODE_ENV": JSON.stringify(mode),
+      "process.env.BASE_URL": JSON.stringify(base),
+      "process.env.VUE_APP_TITLE": JSON.stringify(appTitle),
+      "process.env.VUE_APP_MOCK_ENABLE": JSON.stringify(mockEnable),
+      "process.env.VUE_APP_AUTHOR": JSON.stringify(appAuthor),
+      "process.env.VUE_APP_UPDATE_TIME": JSON.stringify(updateTime),
+      // 供 index.html 里的 %VUE_APP_TITLE% / %VUE_APP_AUTHOR% 占位符使用
+      "import.meta.env.VUE_APP_TITLE": JSON.stringify(appTitle),
+      "import.meta.env.VUE_APP_AUTHOR": JSON.stringify(appAuthor),
+    },
+    css: {
+      preprocessorOptions: {
+        scss: {
+          quietDeps: true,
+          includePaths: [stylesDir],
+          // 等价于原 sass-loader 的 additionalData：
+          // 每个 scss 文件顶部自动注入全局变量；
+          // 但 variables.scss 自身不能注入自己，否则 sass 循环引用报错。
+          additionalData: (source: string, filename: string) => {
+            const file = filename.split("?")[0];
+            if (file.endsWith(path.join("styles", "variables.scss"))) return source;
+            return `@import "@/styles/variables.scss";\n${source}`;
+          },
+        },
+      },
+    },
+    server: {
+      port: devPort,
+      strictPort: false,
+      // 不自动打开浏览器，避免抢前台焦点
+      open: false,
+      // ★ ERP 模板改造点：开发期把 /api 代理到真实后端，
+      //   生产期由 nginx 反代，两边请求路径完全一致（都是 /api 同源）。
+      //   后端地址可用环境变量 ERP_API_BASE_URL 覆盖，默认 http://localhost:8090。
+      proxy: {
+        "/api": {
+          target: process.env.ERP_API_BASE_URL || "http://localhost:8090",
+          changeOrigin: true,
+          // 后端用 Session Cookie 鉴权，代理时不能吞掉
+          ws: true,
+        },
+      },
+    },
+    preview: {
+      port: devPort,
+    },
+    build: {
+      outDir: outputDir,
+      assetsDir,
+      // 原 rspack performance.maxAssetSize = 1MB，这里放宽避免刷屏
+      chunkSizeWarningLimit: 3000,
+      rollupOptions: {
+        output: {
+          // 与原 rspack 的 js/[name].[contenthash:8].js 保持一致的命名风格
+          entryFileNames: "js/[name].[hash:8].js",
+          chunkFileNames: "js/[name].[hash:8].js",
+          assetFileNames: `${assetsDir}/[name].[hash:8][extname]`,
+        },
+      },
+    },
+  };
+});

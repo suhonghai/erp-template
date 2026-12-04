@@ -10,12 +10,13 @@ import { registerLayoutComponents } from "@/layouts/export";
 import eventBus from "@/utils/eventBus";
 // 导入配置
 import { title } from "@/config";
-// 导入mock
-import { mockXHR } from "@/utils/static";
+// ★ ERP 模板改造点：删掉了 mock 引入 —— mock 目录已整体移除（前端连真后端）。
 
 /**
  * @author https://github.com/zxwk1998/vue-admin-better （不想保留author可删除）
- * @description 生产环境默认都使用mock，如果正式用于生产环境时，记得去掉
+ * @description ★ ERP 模板改造：上游是「生产环境默认都使用 mock」——
+ *   本模板反过来 —— 生产环境连真后端，mock 默认关闭。
+ *   确实要 mock 时设 VUE_APP_MOCK_ENABLE=true。
  */
 
 // 创建应用实例
@@ -42,12 +43,9 @@ app.config.globalProperties.$baseTitle = title;
 window.$eventBus = eventBus;
 window.$baseTitle = title;
 
-// 检测环境变量，生产环境启用mock
-if (process.env.NODE_ENV === "production") {
-  // 生产环境初始化mock
-  mockXHR();
-  console.log("生产环境已启用Mock拦截，所有接口请求将被Mock拦截");
-}
+// ★ ERP 模板改造点：删掉了上游「生产环境启用 mock」的逻辑 ——
+//   那会让所有接口请求被 mock 拦截，表现为登录报「登录接口异常」
+//   （真后端根本没被调用）。本模板前端连真后端，不需要 mock。
 // 打印layouts/index.js中的信息到控制台
 printLayoutsInfo();
 

@@ -3,16 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta content="IE=edge" http-equiv="X-UA-Compatible" />
-    <meta content="width=device-width,initial-scale=1.0" name="viewport" />
+    <meta
+      content="width=device-width,initial-scale=1.0"
+      name="viewport"
+    />
+    <title>%VUE_APP_TITLE%</title>
     <meta
       content="vue shop vite 源码,vue admin pro 源码,vue admin plus 源码"
       name="keywords"
     />
-    <meta content="<%= VUE_APP_AUTHOR %>" name="author" />
+    <meta content="%VUE_APP_AUTHOR%" name="author" />
+    <script type="module" src="/src/main.js"></script>
   </head>
   <body>
     <noscript
-      >非常抱歉鉴于安全考量,您无法查看<%= VUE_APP_TITLE %>
+      >非常抱歉鉴于安全考量,您无法查看%VUE_APP_TITLE%
       源代码，该系统基于vue-admin-better开发</noscript
     >
     <div id="vue-admin-better"></div>

@@ -5,13 +5,14 @@
   "participants": [],
   "homepage": "https://vuejs-core.cn",
   "scripts": {
-    "serve:rspack": "node --no-deprecation rspack.js serve",
-    "build": "rimraf dist && node --no-deprecation rspack.js build",
-    "build:zip": "rimraf dist && node --no-deprecation rspack.js build && node build-zip.cjs",
-    "print-info": "node -e \"require('./layouts').donationConsole()\"",
+    "dev": "vite",
+    "build": "vite build",
+    "build:zip": "rimraf dist && vite build && node build-zip.cjs",
+    "preview": "vite preview",
+    "print-info": "node -e \"import('./layouts').then(m => m.donationConsole())\"",
     "clear": "rimraf node_modules&&npm install  --registry=--registry=https://registry.npmmirror.com",
-    "update": "ncu -u --reject chalk,sass,sass-loader --registry=https://registry.npmmirror.com&&pnpm i --no-frozen-lockfile",
-    "module:update": "ncu -u --reject chalk,sass,sass-loader --registry=https://registry.npmmirror.com&&pnpm i --no-frozen-lockfile",
+    "update": "ncu -u --reject chalk,sass --registry=https://registry.npmmirror.com&&pnpm i --no-frozen-lockfile",
+    "module:update": "ncu -u --reject chalk,sass --registry=https://registry.npmmirror.com&&pnpm i --no-frozen-lockfile",
     "push": "start ./push.sh"
   },
   "repository": {
@@ -40,7 +41,6 @@
     "lodash": "^4.18.1",
     "lodash-es": "^4.18.1",
     "mitt": "^3.0.1",
-    "mockjs": "^1.1.0",
     "nprogress": "^0.2.0",
     "qs": "^6.16.0",
     "screenfull": "^6.0.2",
@@ -51,26 +51,16 @@
     "vuex": "^4.1.0"
   },
   "devDependencies": {
-    "@babel/core": "^8.0.7",
-    "@babel/preset-env": "^8.0.7",
-    "@rspack/cli": "^2.2.8",
-    "@rspack/core": "^2.2.8",
-    "@rspack/dev-server": "^2.2.1",
+    "@vitejs/plugin-vue": "^6",
     "@vue/compiler-sfc": "^3.5.43",
     "archiver": "^8.0.0",
-    "babel-loader": "^10.1.1",
     "body-parser": "^2.3.0",
     "chalk": "4.1.2",
     "chokidar": "^5.0.0",
-    "css-loader": "^7.1.5",
-    "html-rspack-plugin": "^6.1.11",
     "path-browserify": "^1.0.1",
     "rimraf": "^6.1.3",
     "sass": "1.71.1",
-    "sass-loader": "14.1.1",
-    "style-loader": "^4.0.0",
-    "vue-loader": "^17.4.2",
-    "vue-template-compiler": "^2.7.16"
+    "vite": "^7"
   },
   "keywords": [
     "vue",
@@ -84,7 +74,7 @@
     "management-system"
   ],
   "engines": {
-    "node": ">=16.0.0",
+    "node": ">=20.19.0",
     "npm": ">= 7.0.0"
   }
 }

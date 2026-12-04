@@ -7,11 +7,12 @@
 import { createStore } from 'vuex'
 
 // 从modules目录导入所有模块
-const files = require.context('./modules', false, /\.js$/)
+// ★ Vite 迁移改造点：webpack/rspack 的 require.context → Vite 的 import.meta.glob
+const files = import.meta.glob('./modules/*.js', { eager: true })
 const modules = {}
 
-files.keys().forEach((key) => {
-  modules[key.replace(/(\.\/|\.js)/g, '')] = files(key).default
+Object.keys(files).forEach((key) => {
+  modules[key.replace(/^\.\/modules\//, '').replace(/\.js$/, '')] = files[key].default
 })
 
 // 为所有模块添加namespaced

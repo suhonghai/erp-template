@@ -1,5 +1,11 @@
 /**
  * @description 导出默认通用配置
+ *
+ * ★ Vite 迁移改造点：
+ *   原来是 CommonJS（module.exports = setting），
+ *   Vite / Rollup 只认 ESM 的具名导出，
+ *   改成「默认导出对象 + 具名导出所有配置项」，
+ *   这样 `import { tokenName } from "@/config"` 才能正常工作。
  */
 const setting = {
   // 生产环境构建文件的目录名
@@ -16,6 +22,8 @@ const setting = {
   abbreviation: "vab",
   //开发环境端口号
   devPort: "8091",
+  //路由 base（hash 模式）
+  publicPath: "",
   //copyright
   copyright: "zxwk1998",
   //是否显示页面底部自定义版权信息
@@ -40,7 +48,7 @@ const setting = {
   recordRoute: true,
   //是否显示logo，不显示时设置false，显示时请填写remixIcon图标名称，暂时只支持设置remixIcon
   logo: "vuejs-fill",
-  //是否显示在页面高亮错误
+  //是否在页面高亮错误
   errorLog: ["development"],
   //是否开启登录拦截
   loginInterception: true,
@@ -49,7 +57,7 @@ const setting = {
   //vertical布局时是否只保持一个子菜单的展开
   uniqueOpened: false,
   //vertical布局时默认展开的菜单path，使用逗号隔开建议只展开一个
-  defaultOopeneds: ["/vab"],
+  defaultOopeneds: ["/"],
   //需要加loading层的请求，防止重复提交
   debounce: ["doEdit"],
   //需要自动注入并加载的模块
@@ -59,4 +67,37 @@ const setting = {
   //是否显示终端donation打印
   donation: true,
 };
-module.exports = setting;
+
+export const {
+  outputDir,
+  assetsDir,
+  lintOnSave,
+  transpileDependencies,
+  title,
+  abbreviation,
+  devPort,
+  publicPath,
+  copyright,
+  footerCopyright,
+  progressBar,
+  keepAliveMaxNum,
+  routerMode,
+  routesWhiteList,
+  loadingText,
+  tokenName,
+  tokenTableName,
+  storage,
+  recordRoute,
+  logo,
+  errorLog,
+  loginInterception,
+  authentication,
+  uniqueOpened,
+  defaultOopeneds,
+  debounce,
+  providePlugin,
+  templateFolder,
+  donation,
+} = setting;
+
+export default setting;

@@ -19,7 +19,9 @@
 </template>
 
 <script setup>
-import variables from "@/styles/variables.scss";
+// ★ Vite 迁移改造点：variables.scss 只有 scss 变量、没有实际样式输出，
+// Vite 对「无 CSS 输出」的模块不会导出 default，这里改成副作用导入
+import "@/styles/variables.scss";
 import { computed } from "vue";
 import { useStore } from "vuex";
 import { useRoute } from "vue-router";

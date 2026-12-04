@@ -27,7 +27,7 @@ RUN chmod +x /docker-entrypoint.d/30-runtime-config.sh
 COPY --from=build /app/dist /usr/share/nginx/html
 
 # ★ runtime-config 模板 —— ★ 必须显式拷贝
-#   rspack 的 build 不会把 .template 文件带进 dist/，
+#   构建产物里不会带 .template 文件（Vite 只会原样拷贝 public/ 里非模板资源），
 #   而 30-runtime-config.sh 需要它来生成 runtime-config.js。
 COPY --from=build /app/public/runtime-config.js.template /usr/share/nginx/html/runtime-config.js.template
 

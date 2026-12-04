@@ -1,9 +1,28 @@
 /**
  * @author https://github.com/zxwk1998/vue-admin-better （不想保留author可删除）
  * @description all模式渲染后端返回路由
- * @param constantRoutes
- * @returns {*}
+ *
+ * ★ ERP 模板改造点（Vite）：
+ *   上游用 `import(`@/${path}`)` 这种**变量式动态 import** 加载后端下发的路由组件。
+ *   Vite/Rollup **无法静态分析**这种写法 —— 构建时会告警，运行时也可能加载失败。
+ *   改用 `import.meta.glob` 预编译 views 目录，运行时按路径查表：
+ *   既能被 Vite 静态分析（每个视图成为独立 chunk），又支持运行时按字符串路径取组件。
  */
+const viewModules = import.meta.glob('../views/**/*.vue')
+
+/** 把后端下发的组件路径（如 "views/system/user/index"）映射到已编译的模块。 */
+function resolveView(path) {
+  const normalized = path.replace(/^\/+/, '').replace(/\.vue$/, '')
+  const candidates = [
+    `/src/${normalized}.vue`,
+    `/src/${normalized}/index.vue`,
+  ]
+  for (const key of candidates) {
+    if (viewModules[key]) return viewModules[key]
+  }
+  return null
+}
+
 export function convertRouter(asyncRoutes) {
   // 处理空值情况
   if (!asyncRoutes || !Array.isArray(asyncRoutes)) {
@@ -24,11 +43,13 @@ export function convertRouter(asyncRoutes) {
           try {
             const index = route.component.indexOf('views')
             const path = index > 0 ? route.component.slice(index) : `views/${route.component}`
-            route.component = () =>
-              import(`@/${path}`).catch((err) => {
-                console.error(`路由组件加载失败: @/${path}`, err)
-                return import('@/views/404')
-              })
+            const loader = resolveView(path)
+            if (loader) {
+              route.component = loader
+            } else {
+              console.error(`路由组件未找到: @/${path}`)
+              route.component = () => import('@/views/404')
+            }
           } catch (err) {
             console.error(`路由组件解析失败: ${route.component}`, err)
             route.component = () => import('@/views/404')

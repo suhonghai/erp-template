@@ -100,7 +100,7 @@ const store = useStore();
 const state = reactive({
   form: {
     username: "admin",
-    password: "123456",
+    password: "LocalDev@12345",
   },
   rules: {
     username: [{ required: true, trigger: "blur", message: "请输入用户名" }],
@@ -174,8 +174,8 @@ const handleLogin = () => {
 
         // 不再手动处理后续逻辑，让导航守卫处理
       } catch (error) {
+        // 失败提示由 request 拦截器统一弹出（用后端返回的 msg，更友好），这里只做收尾
         console.error("登录失败:", error);
-        ElMessage.error(error.message || "登录失败，请检查用户名和密码");
         state.loading = false;
       }
     }

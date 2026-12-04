@@ -16,36 +16,43 @@ import router from "@/router";
 import { isArray } from "@/utils/validate";
 import { ElLoading, ElMessage } from "element-plus";
 import { pickBy, identity } from "lodash-es";
-import { mock } from "mockjs";
-
-// 在生产环境下引入mock数据
-if (process.env.NODE_ENV === "production") {
-  const mockContext = require.context("../../mock/controller", true, /\.js$/);
-  mockContext.keys().forEach((key) => {
-    const mockModule = mockContext(key);
-    if (mockModule.default) {
-      mockModule.default;
-    } else {
-      mockModule;
-    }
-  });
-}
+// ★ ERP 模板改造点：删掉了 mockjs 引入与「生产环境引入 mock 数据」那段 ——
+//   mock 目录已整体移除（前端连真后端）。上游那段在生产环境里会拦截所有请求。
 
 let loadingInstance;
+
+/**
+ * @description 是否是登录接口
+ * 登录失败属于「表单校验失败」，不应该清登录态、也不该刷新页面，
+ * 由登录页自己给出提示。
+ */
+const isLoginApi = (url) =>
+  typeof url === "string" && url.indexOf("/v1/auth/local/login") !== -1;
+
+/**
+ * @description 静默接口：后端登出是 302 跳回站点根路径，最终响应可能是 404/HTML，
+ * 这里不做业务码校验、不弹错误提示（登出失败也不影响前端清理登录态）。
+ */
+const isSilentApi = (url) =>
+  typeof url === "string" && url.indexOf("/v1/auth/logout") !== -1;
 
 /**
  * @author https://github.com/zxwk1998/vue-admin-better （不想保留author可删除）
  * @description 处理code异常
  * @param {*} code
  * @param {*} msg
+ * @param {string} url 请求地址
  */
-const handleCode = (code, msg) => {
+const handleCode = (code, msg, url) => {
   switch (code) {
     case invalidCode:
       ElMessage.error(msg || `后端接口${code}异常`);
+      if (isLoginApi(url)) break;
+      // ★ ERP 模板改造点：后端是 Session 鉴权，401 表示会话已失效，
+      // 清掉本地登录标记并回到登录页（原来上游是整页 reload）
       store.dispatch("user/resetAccessToken");
       if (loginInterception) {
-        location.reload();
+        router.replace({ path: "/login" }).catch(() => {});
       }
       break;
     case noPermissionCode:
@@ -83,6 +90,12 @@ instance.interceptors.request.use(
       config.headers[tokenName] = store.state.user.accessToken;
     }
 
+    // ★ ERP 模板改造点：后端靠 SESSION cookie 鉴权，同源请求必须带上 cookie；
+    // 跨域请求（上游演示用的外部接口）不能带 withCredentials，否则会被 CORS 拦掉
+    if (!/^https?:\/\//i.test(config.url || "")) {
+      config.withCredentials = true;
+    }
+
     //这里会过滤所有为空、0、false的key，如果不需要请自行注释
     if (config.data) config.data = pickBy(config.data, identity);
     if (
@@ -108,10 +121,23 @@ instance.interceptors.response.use(
 
     const { data, config } = response;
 
+    // ★ ERP 模板改造点：后端登出是 302 跳回前端首页，最终响应是 HTML 而非 JSON，
+    // 这类响应不做业务码校验
+    const contentType =
+      (response.headers && response.headers["content-type"]) || "";
+    if (contentType.indexOf("application/json") === -1) {
+      return { code: 0, msg: "success", data: response.data };
+    }
+
     // 判断data是否为undefined或null
     if (data === undefined || data === null) {
       ElMessage.error("后端接口返回数据为空");
       return Promise.reject("后端接口返回数据为空");
+    }
+
+    // 登出接口不做业务码校验
+    if (isSilentApi(config && config.url)) {
+      return data;
     }
 
     // 安全地解构code和msg，避免undefined异常
@@ -127,7 +153,7 @@ instance.interceptors.response.use(
     if (code !== null && codeVerificationArray.includes(code)) {
       return data;
     } else {
-      handleCode(code, msg);
+      handleCode(code, msg, config && config.url);
       return Promise.reject(
         `vue-admin-better请求异常拦截:${JSON.stringify({
           url: config.url,
@@ -142,7 +168,15 @@ instance.interceptors.response.use(
 
     // 处理请求重试
     const { config } = error;
-    if (config && config.retry) {
+    // ★ ERP 模板改造点：鉴权失败(401)、无权限(403)、限流(429)以及登录接口都不重试，
+    // 否则一次密码错误会被放大成 4 次请求，容易触发后端的登录限流
+    const errorStatus = error.response && error.response.status;
+    const noRetry =
+      errorStatus === 401 ||
+      errorStatus === 403 ||
+      errorStatus === 429 ||
+      isLoginApi(config && config.url);
+    if (config && config.retry && !noRetry) {
       // 设置当前重试次数
       config.__retryCount = config.__retryCount || 0;
 
@@ -175,7 +209,9 @@ instance.interceptors.response.use(
     const { response, message } = error;
     if (response && response.data) {
       const { status, data } = response;
-      handleCode(status, data.msg || message || "未知错误");
+      if (!isSilentApi(config && config.url)) {
+        handleCode(status, data.msg || message || "未知错误", config && config.url);
+      }
       return Promise.reject(error);
     } else {
       let errorMsg = "后端接口未知异常";

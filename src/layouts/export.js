@@ -3,18 +3,15 @@
  * @description 公共布局及样式自动引入
  */
 
-// 使用 require.context 自动导入主题文件
-const requireThemes = require.context("@/styles/themes", true, /\.scss$/);
-requireThemes.keys().forEach((fileName) => {
-  requireThemes(fileName);
-});
+// ★ Vite 迁移改造点：webpack/rspack 的 require.context → Vite 的 import.meta.glob
+// 自动导入主题文件
+import.meta.glob("../../styles/themes/*.scss", { eager: true });
 
 // 预加载组件，但不立即注册
 // 这些组件将在main.js中被注册
 const components = {};
-const requireComponents = require.context("./components", true, /\.vue$/);
-requireComponents.keys().forEach((fileName) => {
-  const componentConfig = requireComponents(fileName);
+const componentModules = import.meta.glob("./components/**/*.vue", { eager: true });
+Object.entries(componentModules).forEach(([fileName, componentConfig]) => {
   const component = componentConfig.default || componentConfig;
   if (component.name) {
     components[component.name] = component;
