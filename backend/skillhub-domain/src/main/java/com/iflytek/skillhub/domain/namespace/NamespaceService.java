@@ -1,10 +1,7 @@
 package com.iflytek.skillhub.domain.namespace;
 
-import com.iflytek.skillhub.domain.review.PromotionRequestRepository;
-import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
-import com.iflytek.skillhub.domain.skill.SkillRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,22 +16,12 @@ public class NamespaceService {
     private final NamespaceRepository namespaceRepository;
     private final NamespaceMemberRepository namespaceMemberRepository;
     private final NamespaceAccessPolicy namespaceAccessPolicy;
-    private final SkillRepository skillRepository;
-    private final ReviewTaskRepository reviewTaskRepository;
-    private final PromotionRequestRepository promotionRequestRepository;
-
     public NamespaceService(NamespaceRepository namespaceRepository,
                            NamespaceMemberRepository namespaceMemberRepository,
-                           NamespaceAccessPolicy namespaceAccessPolicy,
-                           SkillRepository skillRepository,
-                           ReviewTaskRepository reviewTaskRepository,
-                           PromotionRequestRepository promotionRequestRepository) {
+                           NamespaceAccessPolicy namespaceAccessPolicy) {
         this.namespaceRepository = namespaceRepository;
         this.namespaceMemberRepository = namespaceMemberRepository;
         this.namespaceAccessPolicy = namespaceAccessPolicy;
-        this.skillRepository = skillRepository;
-        this.reviewTaskRepository = reviewTaskRepository;
-        this.promotionRequestRepository = promotionRequestRepository;
     }
 
     /**
@@ -179,9 +166,8 @@ public class NamespaceService {
     }
 
     private boolean hasDependentData(Long namespaceId) {
-        return skillRepository.existsByNamespaceId(namespaceId)
-                || reviewTaskRepository.existsByNamespaceId(namespaceId)
-                || promotionRequestRepository.existsByTargetNamespaceId(namespaceId);
+        // 技能/审核/推广域已随技能市场下线，namespace 不再有依赖数据。
+        return false;
     }
 
     private void assertWritable(Namespace namespace) {

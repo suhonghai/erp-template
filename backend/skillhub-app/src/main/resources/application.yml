@@ -93,8 +93,6 @@ spring:
             enable: ${SPRING_MAIL_SMTP_STARTTLS_ENABLE:false}
 
 skillhub:
-  builtin-skills:
-    enabled: ${SKILLHUB_BUILTIN_SKILLS_ENABLED:true}
   auth:
     mock:
       enabled: ${SKILLHUB_AUTH_MOCK_ENABLED:false}
@@ -129,9 +127,6 @@ skillhub:
       connection-acquisition-timeout: ${SKILLHUB_STORAGE_S3_CONNECTION_ACQUISITION_TIMEOUT:PT2S}
       api-call-attempt-timeout: ${SKILLHUB_STORAGE_S3_API_CALL_ATTEMPT_TIMEOUT:PT10S}
       api-call-timeout: ${SKILLHUB_STORAGE_S3_API_CALL_TIMEOUT:PT30S}
-  label:
-    max-definitions: ${SKILLHUB_LABEL_MAX_DEFINITIONS:100}
-    max-per-skill: ${SKILLHUB_LABEL_MAX_PER_SKILL:10}
   search:
     engine: postgres
     rebuild-on-startup: false
@@ -145,12 +140,6 @@ skillhub:
       anonymous-cookie-name: ${SKILLHUB_DOWNLOAD_ANON_COOKIE_NAME:skillhub_anon_dl}
       anonymous-cookie-max-age: ${SKILLHUB_DOWNLOAD_ANON_COOKIE_MAX_AGE:P30D}
       anonymous-cookie-secret: ${SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET:change-me-in-production}
-  publish:
-    max-file-count: 100
-    max-single-file-size: 10485760 # 10MB
-    max-package-size: 104857600 # 100MB
-    # allowed-file-extensions: uses SkillPackagePolicy.ALLOWED_EXTENSIONS by default
-    # Override via SKILLHUB_PUBLISH_ALLOWED_FILE_EXTENSIONS env var if needed
   profile:
     moderation:
       machine-review: ${SKILLHUB_PROFILE_MACHINE_REVIEW_ENABLED:true} # Enable machine review (e.g. sensitive word detection)
@@ -164,37 +153,6 @@ skillhub:
         requires-review: false
   device-auth:
     verification-uri: ${DEVICE_AUTH_VERIFICATION_URI:${skillhub.public.base-url:}/cli/auth}
-  security:
-    scanner:
-      enabled: ${SKILLHUB_SECURITY_SCANNER_ENABLED:false}
-      base-url: ${SKILLHUB_SECURITY_SCANNER_URL:http://localhost:8000}
-      health-path: /health
-      scan-path: /scan-upload
-      mode: ${SKILLHUB_SECURITY_SCANNER_MODE:local}
-      connect-timeout-ms: ${SKILLHUB_SECURITY_SCANNER_CONNECT_TIMEOUT:5000}
-      read-timeout-ms: ${SKILLHUB_SECURITY_SCANNER_READ_TIMEOUT:300000}
-      retry-max-attempts: ${SKILLHUB_SECURITY_SCANNER_RETRY_MAX:3}
-      analyzers:
-        behavioral: ${SKILLHUB_SCANNER_USE_BEHAVIORAL:true}
-        llm: ${SKILLHUB_SCANNER_USE_LLM:false}
-        llm-provider: ${SKILLHUB_SCANNER_LLM_PROVIDER:anthropic}
-        llm-consensus-runs: ${SKILLHUB_SCANNER_LLM_CONSENSUS_RUNS:1}
-        meta: ${SKILLHUB_SCANNER_USE_META:false}
-        ai-defense: ${SKILLHUB_SCANNER_USE_AI_DEFENSE:false}
-        ai-defense-api-key: ${SKILLHUB_SCANNER_AI_DEFENSE_API_KEY:}
-        virus-total: ${SKILLHUB_SCANNER_USE_VIRUSTOTAL:false}
-        trigger: ${SKILLHUB_SCANNER_USE_TRIGGER:false}
-      policy:
-        preset: ${SKILLHUB_SCANNER_POLICY_PRESET:balanced}
-        custom-policy-path: ${SKILLHUB_SCANNER_CUSTOM_POLICY_PATH:}
-        fail-on-severity: ${SKILLHUB_SCANNER_FAIL_ON_SEVERITY:high}
-    stream:
-      key: ${SKILLHUB_SCAN_STREAM_KEY:skillhub:scan:requests}
-      group: ${SKILLHUB_SCAN_STREAM_GROUP:skillhub-scanners}
-      reclaim-enabled: ${SKILLHUB_SCAN_STREAM_RECLAIM_ENABLED:true}
-      reclaim-min-idle: ${SKILLHUB_SCAN_STREAM_RECLAIM_MIN_IDLE:PT2M}
-      reclaim-batch-size: ${SKILLHUB_SCAN_STREAM_RECLAIM_BATCH_SIZE:20}
-      reclaim-interval: ${SKILLHUB_SCAN_STREAM_RECLAIM_INTERVAL:PT30S}
   bootstrap:
     admin:
       enabled: ${BOOTSTRAP_ADMIN_ENABLED:false}

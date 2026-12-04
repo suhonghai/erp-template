@@ -13,7 +13,6 @@ import com.iflytek.skillhub.dto.MemberResponse;
 import com.iflytek.skillhub.dto.NamespaceCandidateUserResponse;
 import com.iflytek.skillhub.dto.NamespaceResponse;
 import com.iflytek.skillhub.dto.PageResponse;
-import com.iflytek.skillhub.service.GovernanceWorkflowAppService;
 import com.iflytek.skillhub.service.NamespacePortalCommandAppService;
 import com.iflytek.skillhub.service.NamespacePortalQueryAppService;
 import com.iflytek.skillhub.service.NamespaceMemberCandidateService;
@@ -58,9 +57,6 @@ class NamespaceWorkflowContractTest {
     private NamespacePortalQueryAppService namespacePortalQueryAppService;
 
     @MockBean
-    private GovernanceWorkflowAppService governanceWorkflowAppService;
-
-    @MockBean
     private NamespaceMemberCandidateService namespaceMemberCandidateService;
 
     @MockBean
@@ -87,9 +83,9 @@ class NamespaceWorkflowContractTest {
 
         given(namespacePortalCommandAppService.createNamespace(any(), any()))
                 .willReturn(namespaceResponse);
-        given(governanceWorkflowAppService.freezeNamespace(eq("team-flow"), any(), eq("owner-1"), any()))
+        given(namespacePortalCommandAppService.freezeNamespace(eq("team-flow"), any(), eq("owner-1"), any()))
                 .willReturn(frozenResponse);
-        given(governanceWorkflowAppService.archiveNamespace(eq("team-flow"), any(), eq("owner-1"), any()))
+        given(namespacePortalCommandAppService.archiveNamespace(eq("team-flow"), any(), eq("owner-1"), any()))
                 .willReturn(archivedResponse);
         given(namespaceMemberCandidateService.searchCandidates("team-flow", "admin", "owner-1", 10))
                 .willReturn(List.of(new NamespaceCandidateUserResponse("user-admin", "Admin", "admin@example.com", "ACTIVE")));
