@@ -14,6 +14,7 @@
 import router from "@/router";
 import { useUserStore } from "@/stores/user";
 import { useRoutesStore } from "@/stores/routes";
+import { getUserMenu } from "@/api/menu";
 import VabProgress from "nprogress";
 import "nprogress/nprogress.css";
 import getPageTitle from "@/utils/pageTitle";
@@ -32,6 +33,23 @@ VabProgress.configure({
   trickleSpeed: 200,
   showSpinner: false,
 });
+
+/**
+ * ★ 后端驱动路由：拉取当前登录用户可访问的菜单树。
+ *   失败（接口还没上线 / 网络异常 / 返回非数组）一律返回 null，
+ *   由调用方回退到前端静态路由 —— 保证「数据库里还没配菜单」时系统照常可用。
+ * @returns 菜单树数组；不可用时为 null
+ */
+async function fetchUserMenuTree(): Promise<any[] | null> {
+  try {
+    const res = await getUserMenu();
+    const data = res && res.data;
+    return Array.isArray(data) ? data : null;
+  } catch (error) {
+    console.warn("后端菜单接口不可用，将回退到前端静态路由:", error);
+    return null;
+  }
+}
 
 router.beforeEach(async (to, from, next) => {
   if (progressBar) VabProgress.start();
@@ -67,10 +85,22 @@ router.beforeEach(async (to, from, next) => {
           }
 
           let accessRoutes: any[] = [];
-          if (authentication === "intelligence") {
-            accessRoutes = await routesStore.setRoutes(permissions as string[]);
-          } else if (authentication === "all") {
+          // ★ 后端驱动路由：优先用后端下发的菜单树生成路由；
+          //   拉不到 / 为空 / 生成不出来 → 回退到前端静态 asyncRoutes（不白屏）
+          const menuTree = await fetchUserMenuTree();
+          if (menuTree && menuTree.length) {
+            accessRoutes = await routesStore.setRoutesFromMenu(menuTree);
+          }
+          if (!Array.isArray(accessRoutes) || !accessRoutes.length) {
+            console.warn("后端菜单为空或不可用，回退到前端静态路由");
             accessRoutes = await routesStore.setAllRoutes();
+            // 极端兜底：静态路由也一个都没生成时，再按权限试一次
+            if (
+              (!Array.isArray(accessRoutes) || !accessRoutes.length) &&
+              authentication === "intelligence"
+            ) {
+              accessRoutes = await routesStore.setRoutes(permissions as string[]);
+            }
           }
 
           // 确保accessRoutes是数组

@@ -14,10 +14,16 @@
       <template #header>
         <div class="erp-page__toolbar">
           <div class="erp-page__toolbar-left">
-            <el-button type="primary" :icon="Plus" @click="handleCreate">
+            <el-button
+              v-permissions="'system:config:create'"
+              type="primary"
+              :icon="Plus"
+              @click="handleCreate"
+            >
               新增
             </el-button>
             <el-button
+              v-permissions="'system:config:delete'"
               type="danger"
               :icon="Delete"
               :disabled="!selection.length"
@@ -45,6 +51,8 @@
         selection
         show-edit
         show-delete
+        :edit-permission="'system:config:update'"
+        :delete-permission="'system:config:delete'"
         @query="handleQuery"
         @refresh="handleRefresh"
         @row-edit="handleEdit"

@@ -1,9 +1,10 @@
 <template>
   <el-button
-    :type="type"
+    :type="buttonType"
     :size="size"
     :icon="Download"
     :disabled="disabled || !rows.length"
+    :loading="exporting"
     @click="handleExport"
   >
     {{ text }}
@@ -13,12 +14,22 @@
 <script setup lang="ts">
 /**
  * ★ ERP 导出按钮
- *   纯前端实现：把表格数据拼成 CSV → Blob → a[download]。
- *   不引入任何 Excel 依赖（项目硬性要求：不许装新依赖）。
- *   CSV 带 UTF-8 BOM，Excel 直接打开不乱码。
+ *   纯前端实现，把表格数据导出成文件：
+ *   - format = 'xlsx'（默认）→ 用 SheetJS 生成真正的 .xlsx（带列宽）；
+ *   - format = 'csv'         → 沿用原来的 CSV 实现（带 UTF-8 BOM，Excel 打开不乱码）。
+ *
+ *   ★ 向后兼容：
+ *   原有 props（columns / data / filename / text / type / size / disabled）语义保持不变。
+ *   其中 `type` 原本是 el-button 的按钮类型（primary / default / …），
+ *   现在额外兼容 'csv' / 'xlsx' 两个取值 —— 这两个值不是合法的按钮类型，
+ *   所以不会与原有调用方冲突：传 type="primary" 仍然是主按钮，
+ *   传 type="xlsx" 则表示导出 xlsx。
+ *   想显式指定导出格式，用 `format` prop。
  */
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { Download } from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
+import { exportToExcel, type ExcelColumn } from "@/utils/xlsx";
 
 defineOptions({
   name: "ExcelExportButton",
@@ -45,10 +56,23 @@ const props = defineProps({
     type: String,
     default: "导出",
   },
-  /** 按钮类型 */
+  /**
+   * 按钮类型（el-button 的 type）。
+   * ★ 兼容 'csv' / 'xlsx'：这两个值会被当成「导出格式」，不再是按钮类型。
+   */
   type: {
     type: String,
     default: "default",
+  },
+  /** 导出格式：'xlsx'（默认）| 'csv' */
+  format: {
+    type: String,
+    default: "xlsx",
+  },
+  /** xlsx 工作表名 */
+  sheetName: {
+    type: String,
+    default: "数据",
   },
   /** 按钮尺寸 */
   size: {
@@ -61,12 +85,31 @@ const props = defineProps({
   },
 });
 
+/** 导出过程中的 loading 态 */
+const exporting = ref<boolean>(false);
+
 /** 只导出带 prop 的列 */
-const exportColumns = computed(() =>
-  props.columns.filter((column: any) => column && column.prop)
+const exportColumns = computed<ExcelColumn[]>(() =>
+  (props.columns || []).filter((column: any) => column && column.prop)
 );
 
-const rows = computed(() => (Array.isArray(props.data) ? props.data : []));
+const rows = computed<any[]>(() => (Array.isArray(props.data) ? props.data : []));
+
+/**
+ * type 传 'csv' / 'xlsx' 时表示导出格式，否则仍是按钮类型。
+ */
+const typeIsFormat = computed(() => props.type === "csv" || props.type === "xlsx");
+
+/** 最终的导出格式 */
+const exportFormat = computed<"csv" | "xlsx">(() => {
+  if (typeIsFormat.value) return props.type as "csv" | "xlsx";
+  return props.format === "csv" ? "csv" : "xlsx";
+});
+
+/** 最终的按钮类型 */
+const buttonType = computed(() =>
+  typeIsFormat.value ? "default" : (props.type as string)
+);
 
 /** 单个单元格取值：支持 column.formatter */
 const cellValue = (column: any, row: any) => {
@@ -99,18 +142,39 @@ const buildCsv = () => {
   return `﻿${[header, ...body].join("\r\n")}`;
 };
 
-const handleExport = () => {
-  if (!rows.value.length) return;
+const downloadCsvFile = (filename: string) => {
   const blob = new Blob([buildCsv()], { type: "text/csv;charset=utf-8;" });
   const url = window.URL.createObjectURL(blob);
   const link = document.createElement("a");
-  const stamp = new Date().toISOString().slice(0, 10);
   link.href = url;
-  link.download = `${props.filename}_${stamp}.csv`;
+  link.download = `${filename}.csv`;
   link.style.display = "none";
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   window.URL.revokeObjectURL(url);
+};
+
+const handleExport = async () => {
+  if (!rows.value.length) return;
+  const stamp = new Date().toISOString().slice(0, 10);
+  const name = `${props.filename}_${stamp}`;
+  exporting.value = true;
+  try {
+    if (exportFormat.value === "csv") {
+      downloadCsvFile(name);
+      return;
+    }
+    await exportToExcel({
+      filename: name,
+      columns: exportColumns.value,
+      data: rows.value,
+      sheetName: props.sheetName,
+    });
+  } catch (error: any) {
+    ElMessage.error(`导出失败：${error?.message || error}`);
+  } finally {
+    exporting.value = false;
+  }
 };
 </script>

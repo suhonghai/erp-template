@@ -8,6 +8,7 @@
       :disabled="disabled"
       :list-type="listType"
       :multiple="limit > 1"
+      :with-credentials="true"
       :before-upload="beforeUpload"
       :on-success="handleSuccess"
       :on-remove="handleRemove"

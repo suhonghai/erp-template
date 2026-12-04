@@ -14,10 +14,16 @@
       <template #header>
         <div class="erp-page__toolbar">
           <div class="erp-page__toolbar-left">
-            <el-button type="primary" :icon="Plus" @click="handleCreate">
+            <el-button
+              v-permissions="'system:role:create'"
+              type="primary"
+              :icon="Plus"
+              @click="handleCreate"
+            >
               新增
             </el-button>
             <el-button
+              v-permissions="'system:role:delete'"
               type="danger"
               :icon="Delete"
               :disabled="!selection.length"
@@ -43,18 +49,44 @@
         :total="total"
         :loading="loading"
         selection
-        show-edit
-        show-delete
         @query="handleQuery"
         @refresh="handleRefresh"
-        @row-edit="handleEdit"
-        @row-delete="handleDelete"
         @selection-change="handleSelectionChange"
       >
-        <!-- 操作列：分配权限 -->
+        <!-- 操作列：编辑 / 删除 / 分配权限 / 分配菜单 -->
         <template #col-actions="{ row }">
-          <el-button type="primary" link @click="openPermission(row)">
+          <el-button
+            v-permissions="'system:role:update'"
+            type="primary"
+            link
+            @click="handleEdit(row)"
+          >
+            编辑
+          </el-button>
+          <el-button
+            v-permissions="'system:role:delete'"
+            type="danger"
+            link
+            @click="handleDelete(row)"
+          >
+            删除
+          </el-button>
+          <el-button
+            v-permissions="'system:role:assign-permission'"
+            type="primary"
+            link
+            @click="openPermission(row)"
+          >
             分配权限
+          </el-button>
+          <!-- ★ 后端驱动路由改造：给角色分配「菜单」（菜单管理页管的是菜单表） -->
+          <el-button
+            v-permissions="'system:menu:assign'"
+            type="success"
+            link
+            @click="openMenuAssign(row)"
+          >
+            分配菜单
           </el-button>
         </template>
       </crud-table>
@@ -145,6 +177,51 @@
         </el-button>
       </template>
     </el-drawer>
+
+    <!-- ★ 分配菜单（后端驱动路由：角色 → 菜单） -->
+    <el-drawer
+      v-model="menuDrawerVisible"
+      :title="`分配菜单 · ${currentRole?.roleName || ''}`"
+      size="640px"
+      destroy-on-close
+    >
+      <div v-loading="menuLoading" class="menu-drawer">
+        <div class="menu-drawer__tree">
+          <div class="menu-drawer__title">菜单树</div>
+          <el-tree
+            ref="menuTreeRef"
+            :data="menuTreeData"
+            :props="{ label: 'menuName', children: 'children' }"
+            node-key="id"
+            show-checkbox
+            default-expand-all
+            :check-strictly="false"
+            @check="handleMenuCheck"
+          />
+        </div>
+        <div class="menu-drawer__selected">
+          <div class="menu-drawer__title">
+            已选菜单（{{ selectedMenus.length }}）
+          </div>
+          <div v-if="!selectedMenus.length" class="menu-drawer__empty">暂未选择</div>
+          <el-tag
+            v-for="item in selectedMenus"
+            :key="item.id"
+            class="menu-drawer__tag"
+            size="small"
+            type="success"
+          >
+            {{ item.menuName }}
+          </el-tag>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="menuDrawerVisible = false">取 消</el-button>
+        <el-button type="primary" :loading="menuSubmitting" @click="saveMenus">
+          保 存
+        </el-button>
+      </template>
+    </el-drawer>
   </div>
 </template>
 
@@ -152,7 +229,7 @@
 /**
  * ★ 系统管理 —— 角色管理（含权限分配）
  */
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Delete, Plus, Refresh } from "@element-plus/icons-vue";
 import CrudTable from "@/components/erp/CrudTable.vue";
@@ -167,6 +244,7 @@ import {
   updateRole,
   updateRolePermissions,
 } from "@/api/role";
+import { getMenuTree, getRoleMenuIds, updateRoleMenus } from "@/api/menu";
 import { STATUS_OPTIONS } from "../constants";
 
 defineOptions({
@@ -203,7 +281,10 @@ const columns = [
     minWidth: 200,
     showOverflowTooltip: true,
   },
-  { prop: "actions", label: "操作", width: 110, align: "center", slot: "actions" },
+  // ★ 不写 slot：CrudTable 默认按 `col-${prop}` 取插槽，
+  //   页面里用的是 <template #col-actions>，写死 slot: "actions" 会取不到插槽
+  //   （那样「分配权限 / 分配菜单」两个按钮根本不会渲染出来）
+  { prop: "actions", label: "操作", width: 320, align: "center" },
 ];
 
 const loading = ref<boolean>(false);
@@ -372,14 +453,25 @@ const checkedPermissions = ref<string[]>([]);
 const allPermissions = ref<any[]>([]);
 
 /** 按 group 分组展示；后端没给 group 时统一归到「未分组」 */
+/** 权限分组的中文名（后端存的是 group_code，直接展示会是 system / user 这种生硬的词） */
+const GROUP_LABELS: Record<string, string> = {
+  system: "系统管理",
+  user: "用户与账号",
+  audit: "审计",
+  masterdata: "主数据",
+};
+
 const permGroups = computed(() => {
   const map = new Map<string, any[]>();
   (allPermissions.value || []).forEach((perm) => {
-    const name = perm.group || "未分组";
-    if (!map.has(name)) map.set(name, []);
-    map.get(name)!.push(perm);
+    const groupCode = perm.group || "other";
+    if (!map.has(groupCode)) map.set(groupCode, []);
+    map.get(groupCode)!.push(perm);
   });
-  return Array.from(map.entries()).map(([name, items]) => ({ name, items }));
+  return Array.from(map.entries()).map(([groupCode, items]) => ({
+    name: GROUP_LABELS[groupCode] || groupCode,
+    items,
+  }));
 });
 
 const openPermission = async (row: any) => {
@@ -413,6 +505,92 @@ const savePermissions = async () => {
     // 错误提示已由 request 拦截器统一处理
   } finally {
     permSubmitting.value = false;
+  }
+};
+
+/* ------------------------------------------------------------ 分配菜单 */
+const menuDrawerVisible = ref<boolean>(false);
+const menuLoading = ref<boolean>(false);
+const menuSubmitting = ref<boolean>(false);
+const menuTreeRef = ref<any>();
+const menuTreeData = ref<any[]>([]);
+/** 当前勾选的菜单节点（含半选的父级目录） */
+const selectedMenus = ref<any[]>([]);
+
+/** 递归收集树里指定 id 的节点 */
+const findMenusByIds = (nodes: any[], ids: number[]): any[] => {
+  const result: any[] = [];
+  (nodes || []).forEach((node) => {
+    if (!node) return;
+    if (ids.includes(Number(node.id))) result.push(node);
+    if (node.children && node.children.length) {
+      result.push(...findMenusByIds(node.children, ids));
+    }
+  });
+  return result;
+};
+
+/** 勾选状态变化时刷新右侧「已选菜单」 */
+const handleMenuCheck = () => {
+  refreshSelectedMenus();
+};
+
+const refreshSelectedMenus = () => {
+  const tree = menuTreeRef.value;
+  if (!tree) {
+    selectedMenus.value = [];
+    return;
+  }
+  const checked: any[] = tree.getCheckedKeys() || [];
+  const half: any[] = tree.getHalfCheckedKeys() || [];
+  const ids = Array.from(
+    new Set([...checked, ...half].map((id: any) => Number(id)))
+  );
+  selectedMenus.value = findMenusByIds(menuTreeData.value, ids);
+};
+
+const openMenuAssign = async (row: any) => {
+  currentRole.value = row;
+  selectedMenus.value = [];
+  menuDrawerVisible.value = true;
+  menuLoading.value = true;
+  try {
+    const [treeRes, ownRes] = await Promise.all([
+      getMenuTree(),
+      getRoleMenuIds(row.id),
+    ]);
+    const data = (treeRes && treeRes.data) || [];
+    menuTreeData.value = Array.isArray(data) ? data : [];
+    const own = (ownRes && ownRes.data) || [];
+    const ids = Array.isArray(own) ? own.map((id: any) => Number(id)) : [];
+    await nextTick();
+    menuTreeRef.value?.setCheckedKeys(ids);
+    refreshSelectedMenus();
+  } catch (error) {
+    menuTreeData.value = [];
+  } finally {
+    menuLoading.value = false;
+  }
+};
+
+const saveMenus = async () => {
+  if (!currentRole.value) return;
+  const tree = menuTreeRef.value;
+  const checked: any[] = (tree && tree.getCheckedKeys()) || [];
+  const half: any[] = (tree && tree.getHalfCheckedKeys()) || [];
+  // ★ 全量覆盖：勾选的 + 半选的父级目录都要提交
+  const menuIds = Array.from(
+    new Set([...checked, ...half].map((id: any) => Number(id)))
+  );
+  menuSubmitting.value = true;
+  try {
+    await updateRoleMenus(currentRole.value.id, menuIds);
+    ElMessage.success("菜单已保存");
+    menuDrawerVisible.value = false;
+  } catch (error) {
+    // 错误提示已由 request 拦截器统一处理
+  } finally {
+    menuSubmitting.value = false;
   }
 };
 
@@ -472,5 +650,42 @@ onMounted(fetchList);
   margin-left: 6px;
   font-size: 12px;
   color: #909399;
+}
+
+.menu-drawer {
+  display: flex;
+  gap: 16px;
+  min-height: 320px;
+
+  &__tree {
+    flex: 1;
+    min-width: 0;
+    max-height: 60vh;
+    overflow: auto;
+  }
+
+  &__selected {
+    flex: 0 0 200px;
+    max-height: 60vh;
+    overflow: auto;
+    padding-left: 16px;
+    border-left: 1px solid #ebeef5;
+  }
+
+  &__title {
+    font-weight: 600;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #ebeef5;
+  }
+
+  &__empty {
+    font-size: 12px;
+    color: #909399;
+  }
+
+  &__tag {
+    margin: 0 6px 6px 0;
+  }
 }
 </style>

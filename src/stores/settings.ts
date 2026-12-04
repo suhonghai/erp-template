@@ -28,8 +28,8 @@ export interface SettingsState {
   collapse: boolean
   /** 布局模式：horizontal / vertical */
   layout: string
-  /** 是否显示头部 */
-  header: boolean
+  /** 头部模式：fixed / none（见 theme.config.ts，注意是字符串不是布尔） */
+  header: string
   /** 设备类型：desktop / mobile */
   device: string
   /** 是否显示主题切换按钮 */
@@ -68,14 +68,18 @@ export const useSettingsStore = defineStore('settings', {
       if (layout) this.layout = layout
     },
 
-    /** 切换头部显示（空值不生效，与原 Vuex 一致） */
-    changeHeader(header: boolean): void {
+    /** 切换头部显示（fixed / none） */
+    changeHeader(header: string): void {
       if (header) this.header = header
     },
 
-    /** 切换多标签页显示（空值不生效，与原 Vuex 一致） */
+    /**
+     * 切换多标签页显示。
+     * ★ 上游 Vuex 版写成 `if (tabsBar) this.tabsBar = tabsBar`，
+     *   导致「关掉标签页」永远不生效；这里必须允许 false。
+     */
     changeTabsBar(tabsBar: boolean): void {
-      if (tabsBar) this.tabsBar = tabsBar
+      this.tabsBar = !!tabsBar
     },
 
     /** 折叠状态取反 */

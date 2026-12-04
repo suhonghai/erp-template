@@ -55,7 +55,7 @@
         <template #default="scope">
           <slot name="action" :row="scope.row" :index="scope.$index">
             <el-button
-              v-if="showEdit"
+              v-if="showEdit && canEdit"
               type="primary"
               link
               @click="emit('row-edit', scope.row)"
@@ -63,7 +63,7 @@
               编辑
             </el-button>
             <el-button
-              v-if="showDelete"
+              v-if="showDelete && canDelete"
               type="danger"
               link
               @click="emit('row-delete', scope.row)"
@@ -103,6 +103,7 @@
  */
 import { computed } from "vue";
 import { Refresh } from "@element-plus/icons-vue";
+import { useUserStore } from "@/stores/user";
 
 defineOptions({
   name: "CrudTable",
@@ -159,6 +160,19 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  /**
+   * 内置「编辑」按钮所需权限码，如 system:user:update。
+   * 留空表示不做按钮级权限控制（页面级权限已由路由兜住）。
+   */
+  editPermission: {
+    type: String,
+    default: "",
+  },
+  /** 内置「删除」按钮所需权限码，如 system:user:delete */
+  deletePermission: {
+    type: String,
+    default: "",
+  },
   /** 操作列宽度 */
   actionWidth: {
     type: [Number, String],
@@ -205,6 +219,20 @@ const emit = defineEmits([
   "row-delete",
   "selection-change",
 ]);
+
+const userStore = useUserStore();
+
+/**
+ * 内置操作按钮的权限判断。
+ * 没配权限码时一律显示（页面级权限已经由路由守卫兜住）；
+ * 配了权限码但用户没有 → 按钮不渲染。
+ */
+const canEdit = computed(
+  () => !props.editPermission || userStore.hasPermission(props.editPermission)
+);
+const canDelete = computed(
+  () => !props.deletePermission || userStore.hasPermission(props.deletePermission)
+);
 
 const innerPage = computed({
   get: () => props.page,

@@ -14,7 +14,12 @@
       <template #header>
         <div class="erp-page__toolbar">
           <div class="erp-page__toolbar-left">
-            <el-button type="primary" :icon="Plus" @click="handleCreate">
+            <el-button
+              v-permissions="'system:dept:create'"
+              type="primary"
+              :icon="Plus"
+              @click="handleCreate"
+            >
               新增
             </el-button>
             <excel-export-button
@@ -37,6 +42,8 @@
         default-expand-all
         show-edit
         show-delete
+        :edit-permission="'system:dept:update'"
+        :delete-permission="'system:dept:delete'"
         @refresh="handleRefresh"
         @row-edit="handleEdit"
         @row-delete="handleDelete"

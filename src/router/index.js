@@ -85,6 +85,7 @@ export const asyncRoutes = [
         name: "SystemUser",
         component: () => import("@/views/system/user/index.vue"),
         meta: {
+          permissions: ["system:user:list"],
           title: "用户管理",
           icon: "user",
         },
@@ -94,6 +95,7 @@ export const asyncRoutes = [
         name: "SystemRole",
         component: () => import("@/views/system/role/index.vue"),
         meta: {
+          permissions: ["system:role:list"],
           title: "角色权限",
           icon: "shield",
         },
@@ -103,6 +105,7 @@ export const asyncRoutes = [
         name: "SystemDict",
         component: () => import("@/views/system/dict/index.vue"),
         meta: {
+          permissions: ["system:dict:list"],
           title: "字典管理",
           icon: "list-ul",
         },
@@ -113,6 +116,7 @@ export const asyncRoutes = [
         component: () => import("@/views/system/dict/item.vue"),
         hidden: true,
         meta: {
+          permissions: ["system:dict-item:list"],
           title: "字典项",
           icon: "list-ul",
           activeMenu: "/system/dict",
@@ -123,6 +127,7 @@ export const asyncRoutes = [
         name: "SystemConfig",
         component: () => import("@/views/system/config/index.vue"),
         meta: {
+          permissions: ["system:config:list"],
           title: "参数配置",
           icon: "cogs",
         },
@@ -132,6 +137,7 @@ export const asyncRoutes = [
         name: "SystemNotice",
         component: () => import("@/views/system/notice/index.vue"),
         meta: {
+          permissions: ["system:notice:list"],
           title: "公告管理",
           icon: "bell",
         },
@@ -141,6 +147,7 @@ export const asyncRoutes = [
         name: "SystemDept",
         component: () => import("@/views/system/dept/index.vue"),
         meta: {
+          permissions: ["system:dept:list"],
           title: "部门管理",
           icon: "folder-open",
         },
@@ -150,8 +157,65 @@ export const asyncRoutes = [
         name: "SystemPost",
         component: () => import("@/views/system/post/index.vue"),
         meta: {
+          permissions: ["system:post:list"],
           title: "岗位管理",
           icon: "table",
+        },
+      },
+      {
+        // ★ 后端驱动路由改造：菜单管理页。
+        //   这里保留静态定义有两个作用：
+        //     1) 后端菜单接口不可用时的**兜底**路由；
+        //     2) 菜单表里「组件路径」字段的取值参考（如 system/menu/index）。
+        path: "/system/menu",
+        name: "SystemMenu",
+        component: () => import("@/views/system/menu/index.vue"),
+        meta: {
+          permissions: ["system:menu:list"],
+          title: "菜单管理",
+          icon: "list-ul",
+        },
+      },
+    ],
+  },
+  {
+    path: "/components",
+    component: Layout,
+    name: "Components",
+    redirect: "/components/erp",
+    meta: {
+      title: "组件示例",
+      icon: "code",
+    },
+    children: [
+      {
+        path: "/components/erp",
+        name: "ComponentsErp",
+        component: () => import("@/views/components/erp.vue"),
+        meta: {
+          title: "业务通用组件",
+          icon: "th-large",
+        },
+      },
+    ],
+  },
+  {
+    path: "/settings",
+    component: Layout,
+    name: "Settings",
+    redirect: "/settings/index",
+    meta: {
+      title: "系统设置",
+      icon: "cogs",
+    },
+    children: [
+      {
+        path: "/settings/index",
+        name: "SettingsIndex",
+        component: () => import("@/views/settings/index.vue"),
+        meta: {
+          title: "偏好设置",
+          icon: "palette",
         },
       },
     ],
@@ -333,6 +397,124 @@ export const asyncRoutes = [
         name: "ExampleVue3Demo",
         component: () => import("@/views/examples/vue3Demo/index.vue"),
         meta: { title: "Vue3 示例", icon: "code" },
+      },
+    ],
+  },
+  {
+    // ★ 主数据（客户/供应商、商品、仓库、计量单位、币种）
+    path: "/masterdata",
+    component: Layout,
+    name: "MasterData",
+    redirect: "/masterdata/partner",
+    meta: {
+      title: "主数据",
+      icon: "database",
+    },
+    children: [
+      {
+        path: "/masterdata/partner",
+        name: "MasterDataPartner",
+        component: () => import("@/views/masterdata/partner/index.vue"),
+        meta: { title: "客户供应商", icon: "user" },
+      },
+      {
+        path: "/masterdata/item",
+        name: "MasterDataItem",
+        component: () => import("@/views/masterdata/item/index.vue"),
+        meta: { title: "商品管理", icon: "archive" },
+      },
+      {
+        path: "/masterdata/warehouse",
+        name: "MasterDataWarehouse",
+        component: () => import("@/views/masterdata/warehouse/index.vue"),
+        meta: { title: "仓库管理", icon: "folder-open" },
+      },
+      {
+        path: "/masterdata/unit",
+        name: "MasterDataUnit",
+        component: () => import("@/views/masterdata/unit/index.vue"),
+        meta: { title: "计量单位", icon: "box-open" },
+      },
+      {
+        path: "/masterdata/currency",
+        name: "MasterDataCurrency",
+        component: () => import("@/views/masterdata/currency/index.vue"),
+        meta: { title: "币种管理", icon: "money-bill" },
+      },
+    ],
+  },
+  {
+    // ★ 通用单据引擎
+    path: "/document",
+    component: Layout,
+    name: "Document",
+    redirect: "/document/list",
+    meta: {
+      title: "单据管理",
+      icon: "file-code",
+    },
+    children: [
+      {
+        path: "/document/list",
+        name: "DocumentList",
+        component: () => import("@/views/document/list/index.vue"),
+        meta: { title: "单据列表", icon: "list-ul" },
+      },
+      {
+        path: "/document/sequence",
+        name: "DocumentSequence",
+        component: () => import("@/views/document/sequence/index.vue"),
+        meta: { title: "编号规则", icon: "bars" },
+      },
+    ],
+  },
+  {
+    // ★ 通用审批流引擎
+    path: "/approval",
+    component: Layout,
+    name: "Approval",
+    redirect: "/approval/task",
+    meta: {
+      title: "审批流",
+      icon: "check-circle",
+    },
+    children: [
+      {
+        path: "/approval/template",
+        name: "ApprovalTemplate",
+        component: () => import("@/views/approval/template/index.vue"),
+        meta: { title: "流程模板", icon: "th-large" },
+      },
+      {
+        path: "/approval/instance",
+        name: "ApprovalInstance",
+        component: () => import("@/views/approval/instance/index.vue"),
+        meta: { title: "审批实例", icon: "file-code" },
+      },
+      {
+        path: "/approval/task",
+        name: "ApprovalTask",
+        component: () => import("@/views/approval/task/index.vue"),
+        meta: { title: "我的待办", icon: "bell" },
+      },
+    ],
+  },
+  {
+    // ★ 开发者工具（代码生成器）
+    path: "/tools",
+    component: Layout,
+    name: "Tools",
+    redirect: "/tools/codegen",
+    meta: {
+      title: "开发者工具",
+      icon: "wrench",
+    },
+    children: [
+      {
+        path: "/tools/codegen",
+        name: "ToolsCodegen",
+        component: () => import("@/views/tools/codegen/index.vue"),
+        meta: { title: "代码生成器", icon: "code" },
       },
     ],
   },

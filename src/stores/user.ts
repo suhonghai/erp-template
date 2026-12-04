@@ -64,6 +64,8 @@ export interface UserInfo {
   email?: string
   avatarUrl?: string
   platformRoles?: string[]
+  /** 后端 RBAC 解析出的权限码，如 system:user:create */
+  permissions?: string[]
 }
 
 export interface UserState {
@@ -71,8 +73,13 @@ export interface UserState {
   accessToken: string
   username: string
   avatar: string
-  /** 前端权限标识集合，如 ["admin"] */
+  /**
+   * 前端权限标识集合（路由过滤与 v-permissions 都用它）。
+   * = 角色派生标识（admin/user…）+ 后端权限码（system:user:create…）。
+   */
   permissions: string[]
+  /** 后端 RBAC 权限码原样保留，便于个人中心展示与排查 */
+  permissionCodes: string[]
   /** ★ 后端 /v1/auth/me 的原始返回，供页面显示姓名/邮箱/角色 */
   userInfo: UserInfo | null
 }
@@ -83,6 +90,7 @@ export const useUserStore = defineStore('user', {
     username: '',
     avatar: '',
     permissions: [],
+    permissionCodes: [],
     userInfo: null,
   }),
 
@@ -98,7 +106,14 @@ export const useUserStore = defineStore('user', {
    *   Vuex:  store.getters['user/accessToken']    →  Pinia: useUserStore().accessToken
    *   Vuex:  store.getters['user/permissions']    →  Pinia: useUserStore().permissions
    */
-  getters: {},
+  getters: {
+    /**
+     * 判断是否拥有某个权限码 / 角色标识。
+     * 用法：userStore.hasPermission('system:user:create')
+     */
+    hasPermission: (state) => (code: string): boolean =>
+      !!code && (state.permissions.includes(code) || state.permissionCodes.includes(code)),
+  },
 
   actions: {
     /**
@@ -126,6 +141,11 @@ export const useUserStore = defineStore('user', {
      */
     setPermissions(permissions: string[]) {
       this.permissions = permissions
+    },
+
+    /** 单独保存后端下发的权限码（个人中心展示 / 调试用） */
+    setPermissionCodes(codes: string[]) {
+      this.permissionCodes = codes
     },
 
     /**
@@ -166,11 +186,15 @@ export const useUserStore = defineStore('user', {
           ElMessage.error('验证失败，请重新登录...')
           return false
         }
-        // 后端返回 {userId, displayName, email, avatarUrl, oauthProvider, platformRoles}
+        // 后端返回 {userId, displayName, email, avatarUrl, oauthProvider, platformRoles, permissions}
         // 这里映射成前端需要的 {username, avatar, permissions}
         const username = data.userId || data.displayName || ''
         const avatar = data.avatarUrl || ''
-        const permissions = derivePermissions(data.platformRoles)
+        const permissionCodes: string[] = Array.isArray(data.permissions) ? data.permissions : []
+        // 角色派生标识（admin/user…）与后端权限码合并 —— 路由 meta 里两种写法都能用
+        const permissions = Array.from(
+          new Set([...derivePermissions(data.platformRoles), ...permissionCodes])
+        )
         // ★ 保留后端原始返回，供页面显示姓名/邮箱/角色
         this.userInfo = {
           userId: data.userId,
@@ -178,7 +202,9 @@ export const useUserStore = defineStore('user', {
           email: data.email || '',
           avatarUrl: data.avatarUrl || '',
           platformRoles: Array.isArray(data.platformRoles) ? data.platformRoles : [],
+          permissions: permissionCodes,
         }
+        this.setPermissionCodes(permissionCodes)
         this.setPermissions(permissions)
         this.setUsername(username)
         this.setAvatar(avatar)
@@ -211,6 +237,7 @@ export const useUserStore = defineStore('user', {
      */
     resetAccessToken(): void {
       this.setPermissions([])
+      this.setPermissionCodes([])
       this.setAccessToken('')
       this.userInfo = null
       removeAccessToken()

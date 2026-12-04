@@ -15,6 +15,7 @@
         <div class="erp-page__toolbar">
           <div class="erp-page__toolbar-left">
             <el-button
+              v-permissions="'system:user:update'"
               type="success"
               :icon="CircleCheck"
               :disabled="!selection.length"
@@ -23,6 +24,7 @@
               批量启用
             </el-button>
             <el-button
+              v-permissions="'system:user:update'"
               type="warning"
               :icon="CircleClose"
               :disabled="!selection.length"
@@ -71,10 +73,16 @@
         </template>
 
         <template #col-operation="{ row }">
-          <el-button type="primary" link @click="handleEditRole(row)">
+          <el-button
+            v-permissions="'system:user:update'"
+            type="primary"
+            link
+            @click="handleEditRole(row)"
+          >
             分配角色
           </el-button>
           <el-button
+            v-permissions="'system:user:update'"
             :type="isActive(row) ? 'warning' : 'success'"
             link
             @click="handleToggleStatus(row)"
@@ -110,7 +118,7 @@
         <el-form-item label="分配角色" prop="role">
           <el-select v-model="form.role" placeholder="请选择角色" class="erp-page__full">
             <el-option
-              v-for="option in USER_ROLE_OPTIONS"
+              v-for="option in roleOptions"
               :key="option.value"
               :label="option.label"
               :value="option.value"
@@ -145,6 +153,7 @@ import CrudTable from "@/components/erp/CrudTable.vue";
 import SearchForm from "@/components/erp/SearchForm.vue";
 import ExcelExportButton from "@/components/erp/ExcelExportButton.vue";
 import { getUserPage, updateUserRole, updateUserStatus } from "@/api/system";
+import { getRolePage } from "@/api/role";
 import { USER_ROLE_OPTIONS, USER_STATUS_OPTIONS } from "../constants";
 
 defineOptions({
@@ -221,6 +230,11 @@ const selection = ref<any[]>([]);
 
 const dialogVisible = ref<boolean>(false);
 const formRef = ref<any>();
+/**
+ * 可分配角色：默认用常量兜底，进页面后换成「角色管理」里的真实数据。
+ * 这样新建的自定义角色也能立刻分配，不用改前端常量。
+ */
+const roleOptions = ref<any[]>(USER_ROLE_OPTIONS);
 const form = reactive<any>({
   userId: "",
   displayName: "",
@@ -339,7 +353,31 @@ const handleBatchStatus = async (status: any) => {
   }
 };
 
-onMounted(fetchList);
+/** 从「角色管理」拉可分配角色（含自定义角色），失败时保留常量兜底 */
+const loadRoleOptions = async () => {
+  try {
+    const res: any = await getRolePage({ page: 1, size: 100 });
+    const items = res?.data?.items || [];
+    const options = items
+      .filter((item: any) => String(item.status) === "1")
+      .map((item: any) => ({
+        label: `${item.roleName}（${item.roleCode}）`,
+        value: item.roleCode,
+      }));
+    // USER 是隐式默认角色（不落 role 表），但必须能选
+    if (!options.some((option: any) => option.value === "USER")) {
+      options.push({ label: "普通用户（USER）", value: "USER" });
+    }
+    if (options.length) roleOptions.value = options;
+  } catch (error) {
+    // 接口失败时保留常量兜底，不影响分配角色主流程
+  }
+};
+
+onMounted(() => {
+  loadRoleOptions();
+  fetchList();
+});
 </script>
 
 <style lang="scss" scoped>

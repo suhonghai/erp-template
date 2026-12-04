@@ -100,8 +100,10 @@ import { ElMessage } from 'element-plus'
 import {
   Bell,
   Collection,
+  Grid,
   Postcard,
   Refresh,
+  Setting,
   Share,
   Tools,
   User,
@@ -187,6 +189,8 @@ const shortcuts = [
   { name: '部门架构', desc: '组织与层级', path: '/system/dept', icon: Share },
   { name: '岗位管理', desc: '职务定义', path: '/system/post', icon: Postcard },
   { name: '通知公告', desc: '全员公告', path: '/system/notice', icon: Bell },
+  { name: '组件示例', desc: '公共组件与代码', path: '/components/erp', icon: Grid },
+  { name: '系统设置', desc: '主题与偏好', path: '/settings/index', icon: Setting },
 ]
 
 function go(item: { name: string; path: string }) {

@@ -98,6 +98,48 @@
         </el-card>
       </el-col>
     </el-row>
+
+    <!-- 我的权限 -->
+    <el-card shadow="never" class="erp-page__card">
+      <template #header>
+        <span class="erp-page__card-title">我的权限</span>
+      </template>
+
+      <el-descriptions :column="1" border>
+        <el-descriptions-item label="平台角色">
+          <el-tag
+            v-for="role in roles"
+            :key="role"
+            size="small"
+            class="perm-tag"
+          >
+            {{ role }}
+          </el-tag>
+          <span v-if="!roles.length">-</span>
+        </el-descriptions-item>
+        <el-descriptions-item label="权限码">
+          <div v-if="permissionCodes.length" class="perm-list">
+            <el-tag
+              v-for="code in permissionCodes"
+              :key="code"
+              size="small"
+              type="info"
+              class="perm-tag"
+            >
+              {{ code }}
+            </el-tag>
+          </div>
+          <span v-else>
+            当前角色未分配任何权限码，可在「系统管理 → 角色权限」里分配
+          </span>
+        </el-descriptions-item>
+      </el-descriptions>
+
+      <p class="perm-note">
+        页面能否访问由路由的 <code>meta.permissions</code> 决定；按钮是否显示由
+        <code>v-permissions</code> 决定 —— 两者读的都是上面这组权限码。
+      </p>
+    </el-card>
   </div>
 </template>
 
@@ -130,6 +172,9 @@ const roleText = computed(() => {
   const roles = userStore.userInfo?.platformRoles || [];
   return roles.length ? roles.join(" / ") : "未分配角色";
 });
+const roles = computed(() => userStore.userInfo?.platformRoles || []);
+/** 后端 RBAC 下发的权限码（/auth/me 的 permissions 字段） */
+const permissionCodes = computed(() => userStore.permissionCodes || []);
 const oauthProvider = computed(
   () => userStore.userInfo?.oauthProvider || "local"
 );
@@ -263,5 +308,32 @@ onMounted(() => {
 
 .profile-form {
   max-width: 520px;
+}
+
+.perm-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.perm-tag + .perm-tag {
+  margin-left: 6px;
+}
+
+.perm-list .perm-tag + .perm-tag {
+  margin-left: 0;
+}
+
+.perm-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--el-text-color-secondary);
+
+  code {
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--el-fill-color-light);
+  }
 }
 </style>
