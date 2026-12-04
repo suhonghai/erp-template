@@ -26,7 +26,11 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/session/bootstrap"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/direct/login"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/local/**"),
+            RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/captcha"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/device/**"),
+            // ★ 当前登录用户的菜单树：登录即可访问（不要限定角色）。
+            //   这条规则必须排在 "/api/v1/admin/**" 通配规则之前，否则会被抢先匹配。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/auth/menu"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/check"),
             RouteAuthorizationPolicy.permitAll(null, "/actuator/health"),
             RouteAuthorizationPolicy.permitAll(null, "/v3/api-docs/**"),
@@ -75,7 +79,53 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/namespaces/*"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/namespaces"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/namespaces/*"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/dicts", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/dicts/**", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/dict-items", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/dict-items/**", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/configs", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/configs/**", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/notices", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/notices/**", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/depts", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/depts/**", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/posts", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/posts/**", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/roles", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/roles/**", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/permissions", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/permissions/**", "USER_ADMIN", "SUPER_ADMIN"),
+            // ★ 菜单管理：必须排在 "/api/v1/admin/**" 通配规则之前，否则只会要求登录。
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/menus", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/menus/**", "USER_ADMIN", "SUPER_ADMIN"),
+            // ★ 主数据（客户/供应商、商品、仓库、计量单位、币种）：必须排在 "/api/v1/admin/**" 通配规则之前。
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/md", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/md/**", "USER_ADMIN", "SUPER_ADMIN"),
+            // ★ 通用单据引擎：必须排在 "/api/v1/admin/**" 通配规则之前，否则只会要求登录。
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/documents", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/documents/**", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/document-sequences", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/document-sequences/**", "USER_ADMIN", "SUPER_ADMIN"),
+            // ★ 通用审批流引擎 · 流程模板：管理端配置，必须排在 "/api/v1/admin/**" 通配规则之前。
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/approval-templates", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/approval-templates/**", "USER_ADMIN", "SUPER_ADMIN"),
+            // ★ 通用审批流引擎 · 审批实例：
+            //   「谁能审批」由流程节点上的角色（approver_role）决定，不由 URL 决定，
+            //   所以下面这几条放行给普通审批人，必须排在后面的 approval-instances 角色规则之前，
+            //   否则只有 USER_ADMIN / SUPER_ADMIN 才进得来审批页。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/admin/approval-instances"),
+            RouteAuthorizationPolicy.authenticated(null, "/api/v1/admin/approval-instances/*"),
+            RouteAuthorizationPolicy.authenticated(null, "/api/v1/admin/approval-instances/*/records"),
+            RouteAuthorizationPolicy.authenticated(null, "/api/v1/admin/approval-instances/*/approve"),
+            RouteAuthorizationPolicy.authenticated(null, "/api/v1/admin/approval-instances/*/reject"),
+            RouteAuthorizationPolicy.authenticated(null, "/api/v1/admin/approval-instances/*/cancel"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/approval-instances", "USER_ADMIN", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/admin/approval-instances/**", "USER_ADMIN", "SUPER_ADMIN"),
+            // ★ 通用审批流引擎 · 我的待办：登录即可，任何角色都能查自己的待办。
+            RouteAuthorizationPolicy.authenticated(null, "/api/v1/admin/approval-tasks"),
             RouteAuthorizationPolicy.authenticated(null, "/api/v1/admin/**"),
+            RouteAuthorizationPolicy.authenticated(null, "/api/v1/attachments"),
+            RouteAuthorizationPolicy.authenticated(null, "/api/v1/attachments/**"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/cli/v1/auth/whoami"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/cli/v1/skills/search"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/cli/v1/skills/*/*/resolve"),

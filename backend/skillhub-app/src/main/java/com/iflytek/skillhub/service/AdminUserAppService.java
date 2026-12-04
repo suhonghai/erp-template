@@ -2,14 +2,19 @@ package com.iflytek.skillhub.service;
 
 import com.iflytek.skillhub.auth.entity.Role;
 import com.iflytek.skillhub.auth.entity.UserRoleBinding;
+import com.iflytek.skillhub.auth.local.LocalCredential;
+import com.iflytek.skillhub.auth.local.LocalCredentialRepository;
+import com.iflytek.skillhub.auth.local.PasswordPolicyValidator;
 import com.iflytek.skillhub.auth.repository.RoleRepository;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
+import com.iflytek.skillhub.domain.namespace.GlobalNamespaceMembershipService;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.domain.user.UserStatus;
+import com.iflytek.skillhub.dto.AdminUserCreateRequest;
 import com.iflytek.skillhub.dto.AdminUserMutationResponse;
 import com.iflytek.skillhub.dto.AdminUserSummaryResponse;
 import com.iflytek.skillhub.dto.PageResponse;
@@ -18,6 +23,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -27,6 +33,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -37,21 +45,35 @@ import java.util.stream.Collectors;
 public class AdminUserAppService {
 
     private static final Set<UserStatus> MANAGEABLE_STATUSES = Set.of(UserStatus.ACTIVE, UserStatus.DISABLED);
+    private static final Pattern USERNAME_PATTERN = Pattern.compile("^[A-Za-z0-9_]{3,64}$");
+    private static final String DEFAULT_ROLE_CODE = "USER";
 
     private final AdminUserSearchRepository adminUserSearchRepository;
     private final UserAccountRepository userAccountRepository;
     private final UserRoleBindingRepository userRoleBindingRepository;
     private final RoleRepository roleRepository;
+    private final LocalCredentialRepository localCredentialRepository;
+    private final PasswordPolicyValidator passwordPolicyValidator;
+    private final PasswordEncoder passwordEncoder;
+    private final GlobalNamespaceMembershipService globalNamespaceMembershipService;
 
     public AdminUserAppService(
             AdminUserSearchRepository adminUserSearchRepository,
             UserAccountRepository userAccountRepository,
             UserRoleBindingRepository userRoleBindingRepository,
-            RoleRepository roleRepository) {
+            RoleRepository roleRepository,
+            LocalCredentialRepository localCredentialRepository,
+            PasswordPolicyValidator passwordPolicyValidator,
+            PasswordEncoder passwordEncoder,
+            GlobalNamespaceMembershipService globalNamespaceMembershipService) {
         this.adminUserSearchRepository = adminUserSearchRepository;
         this.userAccountRepository = userAccountRepository;
         this.userRoleBindingRepository = userRoleBindingRepository;
         this.roleRepository = roleRepository;
+        this.localCredentialRepository = localCredentialRepository;
+        this.passwordPolicyValidator = passwordPolicyValidator;
+        this.passwordEncoder = passwordEncoder;
+        this.globalNamespaceMembershipService = globalNamespaceMembershipService;
     }
 
     @Transactional(readOnly = true)
@@ -68,14 +90,84 @@ public class AdminUserAppService {
         List<AdminUserSummaryResponse> items = result.getContent().stream()
                 .map(user -> new AdminUserSummaryResponse(
                         user.getId(),
-                        user.getDisplayName(),
+                        resolveDisplayName(user),
                         user.getEmail(),
-                        user.getStatus().name(),
+                        user.getAvatarUrl(),
                         rolesByUserId.getOrDefault(user.getId(), List.of()),
+                        user.getStatus().name(),
                         user.getCreatedAt()))
                 .toList();
 
         return new PageResponse<>(items, result.getTotalElements(), result.getNumber(), result.getSize());
+    }
+
+    /**
+     * Creates a local user account together with its credential and platform role.
+     */
+    @Transactional
+    public AdminUserSummaryResponse createUser(AdminUserCreateRequest request, Set<String> actorPlatformRoles) {
+        String username = normalizeUsername(request.username());
+        validateUsername(username);
+        if (localCredentialRepository.existsByUsernameIgnoreCase(username)) {
+            throw new DomainBadRequestException("error.auth.local.username.exists");
+        }
+
+        String email = normalizeEmail(request.email());
+        if (email != null && userAccountRepository.findByEmailIgnoreCase(email).isPresent()) {
+            throw new DomainBadRequestException("error.auth.local.email.exists");
+        }
+
+        var passwordErrors = passwordPolicyValidator.validate(request.password());
+        if (!passwordErrors.isEmpty()) {
+            throw new DomainBadRequestException(passwordErrors.getFirst());
+        }
+
+        String roleCode = normalizeAssignableRoleCode(request.role());
+        if ("SUPER_ADMIN".equals(roleCode)
+                && (actorPlatformRoles == null || !actorPlatformRoles.contains("SUPER_ADMIN"))) {
+            throw new DomainForbiddenException("error.admin.user.role.superAdmin.assignDenied");
+        }
+        Role role = null;
+        if (!DEFAULT_ROLE_CODE.equals(roleCode)) {
+            role = roleRepository.findByCode(roleCode)
+                    .orElseThrow(() -> new DomainBadRequestException("error.admin.user.role.invalid", roleCode));
+        }
+
+        String displayName = StringUtils.hasText(request.displayName())
+                ? request.displayName().trim()
+                : username;
+        UserAccount user = new UserAccount("usr_" + UUID.randomUUID(), displayName, email, null);
+        user.setStatus(UserStatus.ACTIVE);
+        userAccountRepository.saveAndFlush(user);
+
+        localCredentialRepository.save(new LocalCredential(
+                user.getId(),
+                username,
+                passwordEncoder.encode(request.password())
+        ));
+        if (role != null) {
+            userRoleBindingRepository.save(new UserRoleBinding(user.getId(), role));
+        }
+        globalNamespaceMembershipService.ensureMember(user.getId());
+
+        UserAccount persisted = userAccountRepository.findById(user.getId()).orElse(user);
+        return new AdminUserSummaryResponse(
+                persisted.getId(),
+                persisted.getDisplayName(),
+                persisted.getEmail(),
+                persisted.getAvatarUrl(),
+                role == null ? List.of(DEFAULT_ROLE_CODE) : List.of(roleCode),
+                persisted.getStatus().name(),
+                persisted.getCreatedAt()
+        );
+    }
+
+    /**
+     * Soft-deletes a user by disabling the account so that historical data stays intact.
+     */
+    @Transactional
+    public AdminUserMutationResponse deleteUser(String userId) {
+        return updateUserStatus(userId, "DISABLED");
     }
 
     @Transactional
@@ -131,6 +223,42 @@ public class AdminUserAppService {
             throw new DomainBadRequestException("error.admin.user.role.invalid", roleCode);
         }
         return roleCode.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private String normalizeAssignableRoleCode(String roleCode) {
+        if (!StringUtils.hasText(roleCode)) {
+            return DEFAULT_ROLE_CODE;
+        }
+        return roleCode.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private String normalizeUsername(String username) {
+        return username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String normalizeEmail(String email) {
+        if (!StringUtils.hasText(email)) {
+            return null;
+        }
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private void validateUsername(String username) {
+        if (!USERNAME_PATTERN.matcher(username).matches()) {
+            throw new DomainBadRequestException("error.auth.local.username.invalid");
+        }
+    }
+
+    /**
+     * Falls back to the local credential username when the account has no display name.
+     */
+    private String resolveDisplayName(UserAccount user) {
+        if (StringUtils.hasText(user.getDisplayName())) {
+            return user.getDisplayName();
+        }
+        return localCredentialRepository.findByUserId(user.getId())
+                .map(LocalCredential::getUsername)
+                .orElse(user.getId());
     }
 
     private Map<String, List<String>> loadRolesByUserId(List<String> userIds) {

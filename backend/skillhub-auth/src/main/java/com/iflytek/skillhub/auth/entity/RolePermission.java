@@ -16,6 +16,14 @@ public class RolePermission {
     @Column(name = "permission_id")
     private Long permissionId;
 
+    protected RolePermission() {
+    }
+
+    public RolePermission(Long roleId, Long permissionId) {
+        this.roleId = roleId;
+        this.permissionId = permissionId;
+    }
+
     public Long getRoleId() { return roleId; }
     public Long getPermissionId() { return permissionId; }
 

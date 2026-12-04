@@ -4,6 +4,7 @@ import com.iflytek.skillhub.auth.local.LocalAuthService;
 import com.iflytek.skillhub.auth.local.PasswordResetService;
 import com.iflytek.skillhub.auth.exception.AuthFlowException;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
+import com.iflytek.skillhub.auth.rbac.RbacService;
 import com.iflytek.skillhub.auth.session.PlatformSessionService;
 import com.iflytek.skillhub.dto.ApiResponse;
 import com.iflytek.skillhub.dto.ApiResponseFactory;
@@ -15,6 +16,7 @@ import com.iflytek.skillhub.dto.PasswordResetConfirmRequest;
 import com.iflytek.skillhub.dto.PasswordResetRequestDto;
 import com.iflytek.skillhub.exception.UnauthorizedException;
 import com.iflytek.skillhub.metrics.SkillHubMetrics;
+import com.iflytek.skillhub.service.CaptchaService;
 import com.iflytek.skillhub.ratelimit.RateLimit;
 import com.iflytek.skillhub.security.AuthFailureThrottleService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,19 +40,25 @@ public class LocalAuthController extends BaseApiController {
     private final PlatformSessionService platformSessionService;
     private final AuthFailureThrottleService authFailureThrottleService;
     private final PasswordResetService passwordResetService;
+    private final CaptchaService captchaService;
+    private final RbacService rbacService;
 
     public LocalAuthController(ApiResponseFactory responseFactory,
                                LocalAuthService localAuthService,
                                SkillHubMetrics skillHubMetrics,
                                PlatformSessionService platformSessionService,
                                AuthFailureThrottleService authFailureThrottleService,
-                               PasswordResetService passwordResetService) {
+                               PasswordResetService passwordResetService,
+                               CaptchaService captchaService,
+                               RbacService rbacService) {
         super(responseFactory);
         this.localAuthService = localAuthService;
         this.skillHubMetrics = skillHubMetrics;
         this.platformSessionService = platformSessionService;
         this.authFailureThrottleService = authFailureThrottleService;
         this.passwordResetService = passwordResetService;
+        this.captchaService = captchaService;
+        this.rbacService = rbacService;
     }
 
     @PostMapping("/register")
@@ -60,7 +68,8 @@ public class LocalAuthController extends BaseApiController {
         PlatformPrincipal principal = localAuthService.register(request.username(), request.password(), request.email());
         skillHubMetrics.incrementUserRegister();
         platformSessionService.establishSession(principal, httpRequest);
-        return ok("response.success.created", AuthMeResponse.from(principal));
+        return ok("response.success.created",
+                AuthMeResponse.from(principal, rbacService.getUserPermissions(principal.userId())));
     }
 
     @PostMapping("/login")
@@ -68,6 +77,7 @@ public class LocalAuthController extends BaseApiController {
     public ApiResponse<AuthMeResponse> login(@Valid @RequestBody LocalLoginRequest request,
                                              HttpServletRequest httpRequest) {
         authFailureThrottleService.assertAllowed("local", request.username(), resolveClientIp(httpRequest));
+        verifyCaptcha(request);
         PlatformPrincipal principal;
         try {
             principal = localAuthService.login(request.username(), request.password());
@@ -84,7 +94,8 @@ public class LocalAuthController extends BaseApiController {
         authFailureThrottleService.resetIdentifier("local", request.username());
         skillHubMetrics.recordLocalLogin(true);
         platformSessionService.establishSession(principal, httpRequest);
-        return ok("response.success.read", AuthMeResponse.from(principal));
+        return ok("response.success.read",
+                AuthMeResponse.from(principal, rbacService.getUserPermissions(principal.userId())));
     }
 
     @PostMapping("/change-password")
@@ -110,6 +121,19 @@ public class LocalAuthController extends BaseApiController {
     public ApiResponse<Void> confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmRequest request) {
         passwordResetService.confirmPasswordReset(request.email(), request.code(), request.newPassword());
         return ok("response.auth.password.reset.confirmed", null);
+    }
+
+    /**
+     * Validates the captcha answer when the client submitted one. Both fields
+     * are optional, so a request without them skips the check entirely.
+     */
+    private void verifyCaptcha(LocalLoginRequest request) {
+        boolean hasId = request.captchaId() != null && !request.captchaId().isBlank();
+        boolean hasAnswer = request.captcha() != null && !request.captcha().isBlank();
+        if (!hasId && !hasAnswer) {
+            return;
+        }
+        captchaService.verify(request.captchaId(), request.captcha());
     }
 
     private String resolveClientIp(HttpServletRequest request) {

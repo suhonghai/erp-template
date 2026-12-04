@@ -104,7 +104,7 @@ class FlywayMigrationGuardrailTest {
 
     private List<Path> migrationFiles() throws IOException {
         Path root = repoRoot()
-                .resolve("server")
+                .resolve("backend")
                 .resolve("skillhub-app")
                 .resolve("src/main/resources/db/migration");
         try (var stream = Files.list(root)) {
@@ -125,7 +125,7 @@ class FlywayMigrationGuardrailTest {
 
     private Path migrationPath(String fileName) {
         return repoRoot()
-                .resolve("server")
+                .resolve("backend")
                 .resolve("skillhub-app")
                 .resolve("src/main/resources/db/migration")
                 .resolve(fileName);

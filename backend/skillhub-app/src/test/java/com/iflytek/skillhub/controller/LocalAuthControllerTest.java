@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.controller;
 
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
@@ -15,8 +16,10 @@ import com.iflytek.skillhub.auth.local.LocalAuthService;
 import com.iflytek.skillhub.auth.local.PasswordResetService;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.exception.CaptchaValidationException;
 import com.iflytek.skillhub.metrics.SkillHubMetrics;
 import com.iflytek.skillhub.security.AuthFailureThrottleService;
+import com.iflytek.skillhub.service.CaptchaService;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -54,6 +57,9 @@ class LocalAuthControllerTest {
     @MockBean
     private PasswordResetService passwordResetService;
 
+    @MockBean
+    private CaptchaService captchaService;
+
     @Test
     void login_returnsCurrentUserEnvelope() throws Exception {
         PlatformPrincipal principal = new PlatformPrincipal(
@@ -79,6 +85,71 @@ class LocalAuthControllerTest {
         verify(skillHubMetrics).recordLocalLogin(true);
         verify(skillHubMetrics, never()).recordLocalLogin(false);
         verify(authFailureThrottleService).resetIdentifier("local", "alice");
+    }
+
+    @Test
+    void login_withCaptchaFields_validatesCaptcha() throws Exception {
+        PlatformPrincipal principal = new PlatformPrincipal(
+            "usr_1",
+            "alice",
+            "alice@example.com",
+            "",
+            "local",
+            Set.of("SUPER_ADMIN")
+        );
+        given(localAuthService.login("alice", "Abcd123!")).willReturn(principal);
+
+        mockMvc.perform(post("/api/v1/auth/local/login")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"username":"alice","password":"Abcd123!","captchaId":"cid-1","captcha":"ABCD"}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.code").value(0));
+
+        verify(captchaService).verify("cid-1", "ABCD");
+    }
+
+    @Test
+    void login_withInvalidCaptcha_returns400() throws Exception {
+        willThrow(new CaptchaValidationException("验证码错误或已过期"))
+            .given(captchaService).verify("cid-1", "WRONG");
+
+        mockMvc.perform(post("/api/v1/auth/local/login")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"username":"alice","password":"Abcd123!","captchaId":"cid-1","captcha":"WRONG"}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value(400))
+            .andExpect(jsonPath("$.msg").value("验证码错误或已过期"));
+
+        verify(localAuthService, never()).login(anyString(), anyString());
+    }
+
+    @Test
+    void login_withoutCaptchaFields_skipsCaptchaValidation() throws Exception {
+        PlatformPrincipal principal = new PlatformPrincipal(
+            "usr_1",
+            "alice",
+            "alice@example.com",
+            "",
+            "local",
+            Set.of("SUPER_ADMIN")
+        );
+        given(localAuthService.login("alice", "Abcd123!")).willReturn(principal);
+
+        mockMvc.perform(post("/api/v1/auth/local/login")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"username":"alice","password":"Abcd123!"}
+                    """))
+            .andExpect(status().isOk());
+
+        verify(captchaService, never()).verify(anyString(), anyString());
     }
 
     @Test

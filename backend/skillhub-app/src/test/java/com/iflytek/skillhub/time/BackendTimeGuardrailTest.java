@@ -55,7 +55,7 @@ class BackendTimeGuardrailTest {
     private List<Path> productionJavaFiles() throws IOException {
         List<Path> files = new ArrayList<>();
         for (String module : List.of("skillhub-app", "skillhub-auth", "skillhub-domain")) {
-            Path root = repoRoot().resolve("server").resolve(module).resolve("src/main/java");
+            Path root = repoRoot().resolve("backend").resolve(module).resolve("src/main/java");
             try (var stream = Files.walk(root)) {
                 stream.filter(path -> path.toString().endsWith(".java")).forEach(files::add);
             }

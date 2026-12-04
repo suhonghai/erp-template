@@ -15,4 +15,5 @@ public interface UserAccountRepository {
     Optional<UserAccount> findByEmailIgnoreCase(String email);
     Page<UserAccount> search(String keyword, UserStatus status, Pageable pageable);
     UserAccount save(UserAccount user);
+    UserAccount saveAndFlush(UserAccount user);
 }

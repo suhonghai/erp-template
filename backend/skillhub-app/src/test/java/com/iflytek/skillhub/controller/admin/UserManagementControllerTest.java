@@ -5,6 +5,7 @@ import com.iflytek.skillhub.auth.local.PasswordResetService;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.auth.device.DeviceAuthService;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.dto.AdminUserCreateRequest;
 import com.iflytek.skillhub.dto.AdminUserMutationResponse;
 import com.iflytek.skillhub.dto.AdminUserSummaryResponse;
 import com.iflytek.skillhub.dto.PageResponse;
@@ -26,12 +27,15 @@ import java.util.Set;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -78,8 +82,9 @@ class UserManagementControllerTest {
                                 "user-1",
                                 "alice",
                                 "alice@example.com",
-                                "ACTIVE",
+                                null,
                                 List.of("AUDITOR"),
+                                "ACTIVE",
                                 Instant.parse("2026-03-13T09:00:00Z"))),
                         1,
                         0,
@@ -90,7 +95,7 @@ class UserManagementControllerTest {
             .andExpect(jsonPath("$.code").value(0))
             .andExpect(jsonPath("$.data.items").isArray())
             .andExpect(jsonPath("$.data.total").value(1))
-            .andExpect(jsonPath("$.data.items[0].id").value("user-1"))
+            .andExpect(jsonPath("$.data.items[0].userId").value("user-1"))
             .andExpect(jsonPath("$.data.items[0].email").value("alice@example.com"))
             .andExpect(jsonPath("$.data.items[0].createdAt").value("2026-03-13T09:00:00Z"))
             .andExpect(jsonPath("$.data.items[0].platformRoles[0]").value("AUDITOR"));
@@ -264,5 +269,64 @@ class UserManagementControllerTest {
                 .andExpect(jsonPath("$.code").value(0));
 
         verify(passwordResetService).adminTriggerPasswordReset("user-123", "user-42");
+    }
+
+    @Test
+    void createUser_withUserAdminRole_returns200() throws Exception {
+        PlatformPrincipal principal = new PlatformPrincipal(
+            "user-42", "admin", "admin@example.com", "", "github", Set.of("USER_ADMIN")
+        );
+        var auth = new UsernamePasswordAuthenticationToken(
+            principal, null, List.of(new SimpleGrantedAuthority("ROLE_USER_ADMIN"))
+        );
+
+        when(adminUserAppService.createUser(any(AdminUserCreateRequest.class), eq(Set.of("USER_ADMIN"))))
+                .thenReturn(new AdminUserSummaryResponse(
+                        "user-123",
+                        "alice",
+                        "alice@example.com",
+                        null,
+                        List.of("USER_ADMIN"),
+                        "ACTIVE",
+                        Instant.parse("2026-03-13T09:00:00Z")));
+
+        String requestBody = "{\"username\":\"alice\",\"email\":\"alice@example.com\","
+                + "\"password\":\"Alice#2026x\",\"role\":\"USER_ADMIN\"}";
+
+        mockMvc.perform(post("/api/v1/admin/users")
+                .with(authentication(auth))
+                .with(csrf())
+                .contentType(APPLICATION_JSON)
+                .content(requestBody))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.code").value(0))
+            .andExpect(jsonPath("$.data.userId").value("user-123"))
+            .andExpect(jsonPath("$.data.displayName").value("alice"))
+            .andExpect(jsonPath("$.data.avatarUrl").doesNotExist())
+            .andExpect(jsonPath("$.data.platformRoles[0]").value("USER_ADMIN"))
+            .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+    }
+
+    @Test
+    void deleteUser_disablesUserAccount() throws Exception {
+        PlatformPrincipal principal = new PlatformPrincipal(
+            "user-42", "admin", "admin@example.com", "", "github", Set.of("USER_ADMIN")
+        );
+        var auth = new UsernamePasswordAuthenticationToken(
+            principal, null, List.of(new SimpleGrantedAuthority("ROLE_USER_ADMIN"))
+        );
+
+        when(adminUserAppService.deleteUser("user-123"))
+                .thenReturn(new AdminUserMutationResponse("user-123", null, "DISABLED"));
+
+        mockMvc.perform(delete("/api/v1/admin/users/user-123")
+                .with(authentication(auth))
+                .with(csrf()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.code").value(0))
+            .andExpect(jsonPath("$.data.userId").value("user-123"))
+            .andExpect(jsonPath("$.data.status").value("DISABLED"));
+
+        verify(adminUserAppService).deleteUser("user-123");
     }
 }

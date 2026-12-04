@@ -4,11 +4,12 @@ import java.time.Instant;
 import java.util.List;
 
 public record AdminUserSummaryResponse(
-        String id,
-        String username,
+        String userId,
+        String displayName,
         String email,
-        String status,
+        String avatarUrl,
         List<String> platformRoles,
+        String status,
         Instant createdAt
 ) {
 }

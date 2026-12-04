@@ -3,6 +3,7 @@ package com.iflytek.skillhub.controller.admin;
 import com.iflytek.skillhub.controller.BaseApiController;
 import com.iflytek.skillhub.auth.local.PasswordResetService;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
+import com.iflytek.skillhub.dto.AdminUserCreateRequest;
 import com.iflytek.skillhub.dto.AdminUserMutationResponse;
 import com.iflytek.skillhub.dto.AdminUserRoleUpdateRequest;
 import com.iflytek.skillhub.dto.AdminUserStatusUpdateRequest;
@@ -16,6 +17,7 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import java.util.Set;
 
 /**
  * Administrative endpoints for listing users and mutating user roles or
@@ -44,6 +46,21 @@ public class UserManagementController extends BaseApiController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ok("response.success.read", adminUserAppService.listUsers(search, status, page, size));
+    }
+
+    @PostMapping
+    @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
+    public ApiResponse<AdminUserSummaryResponse> createUser(
+            @AuthenticationPrincipal PlatformPrincipal principal,
+            @Valid @RequestBody AdminUserCreateRequest request) {
+        return ok("response.success.created",
+                adminUserAppService.createUser(request, principal == null ? Set.of() : principal.platformRoles()));
+    }
+
+    @DeleteMapping("/{userId}")
+    @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
+    public ApiResponse<AdminUserMutationResponse> deleteUser(@PathVariable String userId) {
+        return ok("response.success.deleted", adminUserAppService.deleteUser(userId));
     }
 
     @PutMapping("/{userId}/role")

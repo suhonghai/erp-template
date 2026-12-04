@@ -81,6 +81,14 @@ public class GlobalExceptionHandler {
                 apiResponseFactory.error(400, "error.badRequest"));
     }
 
+    @ExceptionHandler(CaptchaValidationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleCaptchaValidation(CaptchaValidationException ex,
+                                                                     HttpServletRequest request) {
+        logHandledException(HttpStatus.BAD_REQUEST, "error.captcha.invalid", request);
+        return ResponseEntity.badRequest().body(
+                apiResponseFactory.errorMessage(400, ex.getMessage()));
+    }
+
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<ApiResponse<Void>> handleForbidden(SecurityException ex, HttpServletRequest request) {
         logHandledException(HttpStatus.FORBIDDEN, "error.forbidden", request);
