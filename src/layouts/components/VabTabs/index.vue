@@ -53,7 +53,9 @@
 
 <script>
 import path from "path";
-import { mapGetters } from "vuex";
+// ★ ERP 模板改造点：Vuex → Pinia（Options API 组件用 setup() 取出 store 实例）
+import { useTabsBarStore } from "@/stores/tabsBar";
+import { useRoutesStore } from "@/stores/routes";
 import {
   ArrowDown,
   CircleClose,
@@ -74,6 +76,11 @@ import {
 
 export default {
   name: "VabTabs",
+  setup() {
+    const tabsBarStore = useTabsBarStore();
+    const routesStore = useRoutesStore();
+    return { tabsBarStore, routesStore };
+  },
   components: {
     ArrowDown,
     CircleClose,
@@ -99,10 +106,12 @@ export default {
   },
 
   computed: {
-    ...mapGetters({
-      visitedRoutes: "tabsBar/visitedRoutes",
-      routes: "routes/routes",
-    }),
+    visitedRoutes() {
+      return this.tabsBarStore.visitedRoutes;
+    },
+    routes() {
+      return this.routesStore.routes;
+    },
   },
   watch: {
     $route: {
@@ -131,10 +140,7 @@ export default {
           view = item;
         }
       });
-      const { visitedRoutes } = await this.$store.dispatch(
-        "tabsBar/delRoute",
-        view
-      );
+      const visitedRoutes = await this.tabsBarStore.delVisitedRoute(view);
       if (this.isActive(view)) {
         this.toLastTag(visitedRoutes, view);
       }
@@ -184,14 +190,14 @@ export default {
       const affixtabs = (this.affixtabs = this.filterAffixtabs(this.routes));
       for (const tag of affixtabs) {
         if (tag.name) {
-          this.$store.dispatch("tabsBar/addVisitedRoute", tag);
+          this.tabsBarStore.addVisitedRoute(tag);
         }
       }
     },
     addtabs() {
       const { name } = this.$route;
       if (name) {
-        this.$store.dispatch("tabsBar/addVisitedRoute", this.$route);
+        this.tabsBarStore.addVisitedRoute(this.$route);
       }
       return false;
     },
@@ -221,31 +227,26 @@ export default {
       // this.$baseEventBus.$emit('reloadrouter-view')
     },
     async closeSelectedTag(view) {
-      const { visitedRoutes } = await this.$store.dispatch(
-        "tabsBar/delRoute",
-        view
-      );
+      const visitedRoutes = await this.tabsBarStore.delVisitedRoute(view);
       if (this.isActive(view)) {
         this.toLastTag(visitedRoutes, view);
       }
     },
     async closeOtherstabs() {
       const view = await this.toThisTag();
-      await this.$store.dispatch("tabsBar/delOthersRoutes", view);
+      await this.tabsBarStore.delOthersVisitedRoute(view);
     },
     async closeLefttabs() {
       const view = await this.toThisTag();
-      await this.$store.dispatch("tabsBar/delLeftRoutes", view);
+      await this.tabsBarStore.delLeftVisitedRoute(view);
     },
     async closeRighttabs() {
       const view = await this.toThisTag();
-      await this.$store.dispatch("tabsBar/delRightRoutes", view);
+      await this.tabsBarStore.delRightVisitedRoute(view);
     },
     async closeAlltabs() {
       const view = await this.toThisTag();
-      const { visitedRoutes } = await this.$store.dispatch(
-        "tabsBar/delAllRoutes"
-      );
+      const visitedRoutes = await this.tabsBarStore.delAllVisitedRoutes();
       if (this.affixtabs.some((tag) => tag.path === view.path)) {
         return;
       }

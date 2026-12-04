@@ -1,0 +1,94 @@
+<template>
+  <el-tree-select
+    :model-value="innerValue"
+    :data="data"
+    :props="treeProps"
+    node-key="id"
+    :check-strictly="checkStrictly"
+    :placeholder="placeholder"
+    :disabled="disabled"
+    :clearable="clearable"
+    :multiple="multiple"
+    filterable
+    style="width: 100%"
+    @update:model-value="handleChange"
+  />
+</template>
+
+<script setup lang="ts">
+/**
+ * ★ ERP 树选择组件（基于 el-tree-select）
+ *   数据由父组件传入（一般是后端 /admin/depts/tree 这类接口的返回）。
+ */
+import { computed } from "vue";
+
+defineOptions({
+  name: "TreeSelect",
+});
+
+const props = defineProps({
+  /** 树数据 */
+  data: {
+    type: Array,
+    default: () => [],
+  },
+  /** 选中值（v-model） */
+  value: {
+    type: [String, Number, Array],
+    default: "",
+  },
+  /** 选中值（v-model 的另一种写法，二选一即可） */
+  modelValue: {
+    type: [String, Number, Array],
+    default: undefined,
+  },
+  placeholder: {
+    type: String,
+    default: "请选择",
+  },
+  disabled: {
+    type: Boolean,
+    default: false,
+  },
+  clearable: {
+    type: Boolean,
+    default: true,
+  },
+  multiple: {
+    type: Boolean,
+    default: false,
+  },
+  /** 是否父子不关联 */
+  checkStrictly: {
+    type: Boolean,
+    default: true,
+  },
+  /** 节点 label 字段名 */
+  labelKey: {
+    type: String,
+    default: "deptName",
+  },
+  /** 子节点字段名 */
+  childrenKey: {
+    type: String,
+    default: "children",
+  },
+});
+
+const emit = defineEmits(["update:value", "update:modelValue", "change"]);
+
+const innerValue = computed(() =>
+  props.modelValue !== undefined ? props.modelValue : props.value
+);
+
+const treeProps = computed(() => ({
+  label: props.labelKey,
+  children: props.childrenKey,
+}));
+
+const handleChange = (val: any) => {
+  emit("update:value", val);
+  emit("update:modelValue", val);
+  emit("change", val);
+};
+</script>

@@ -23,19 +23,22 @@
 // Vite 对「无 CSS 输出」的模块不会导出 default，这里改成副作用导入
 import "@/styles/variables.scss";
 import { computed } from "vue";
-import { useStore } from "vuex";
 import { useRoute } from "vue-router";
 import { defaultOopeneds } from "@/config";
+// ★ ERP 模板改造点：Vuex → Pinia
+import { useSettingsStore } from "@/stores/settings";
+import { useRoutesStore } from "@/stores/routes";
 
 defineOptions({
   name: "VabSide",
 });
 
-const store = useStore();
+const settingsStore = useSettingsStore();
+const routesStore = useRoutesStore();
 const route = useRoute();
 
-const collapse = computed(() => store.getters["settings/collapse"]);
-const routes = computed(() => store.getters["routes/routes"]);
+const collapse = computed(() => settingsStore.collapse);
+const routes = computed(() => routesStore.routes);
 
 const defaultOpens = computed(() => {
   // 使用配置文件中的defaultOopeneds

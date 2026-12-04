@@ -5,11 +5,15 @@
       :class="{ 'horizontal-layout': isHorizontalLayout }"
     >
       <div class="avatar-wrapper">
-        <img :src="avatar" alt="用户头像" class="user-avatar" />
+        <!-- ★ ERP 模板改造点：改用 el-avatar —— 后端没配头像时 avatarUrl 为空串，
+             <img src=""> 会渲染成破图，el-avatar 在没有 src 时自动显示默认头像图标 -->
+        <el-avatar :size="34" :src="avatar || undefined" class="user-avatar">
+          {{ avatarInitial }}
+        </el-avatar>
       </div>
       <div class="user-info">
-        <div class="username">{{ username }}</div>
-        <div class="user-role">管理员</div>
+        <div class="username">{{ displayName }}</div>
+        <div class="user-role">{{ roleText }}</div>
       </div>
       <!-- 直接使用图标组件 -->
       <ArrowDown class="avatar-dropdown-icon" />
@@ -18,10 +22,12 @@
     <template #dropdown>
       <el-dropdown-menu class="custom-dropdown">
         <div class="dropdown-header">
-          <img :src="avatar" alt="用户头像" class="header-avatar" />
+          <el-avatar :size="52" :src="avatar || undefined" class="header-avatar">
+            {{ avatarInitial }}
+          </el-avatar>
           <div class="header-info">
-            <div class="header-username">{{ username }}</div>
-            <div class="header-email">admin@example.com</div>
+            <div class="header-username">{{ displayName }}</div>
+            <div class="header-email">{{ email }}</div>
           </div>
         </div>
 
@@ -39,43 +45,9 @@
 
         <el-divider></el-divider>
 
-        <el-dropdown-item command="github" class="dropdown-item">
-          <!-- 直接使用图标组件 -->
-          <Link class="dropdown-icon" />
-          <span>GitHub 地址</span>
-        </el-dropdown-item>
-
-        <el-dropdown-item command="gitee" class="dropdown-item">
-          <!-- 直接使用图标组件 -->
-          <Link class="dropdown-icon" />
-          <span>码云地址</span>
-        </el-dropdown-item>
-
-        <el-dropdown-item command="pro" class="dropdown-item">
-          <!-- 直接使用图标组件 -->
-          <Link class="dropdown-icon" />
-          <span>Admin Pro 地址</span>
-        </el-dropdown-item>
-
-        <el-dropdown-item command="plus" class="dropdown-item">
-          <!-- 直接使用图标组件 -->
-          <Link class="dropdown-icon" />
-          <span>Admin Plus 地址</span>
-        </el-dropdown-item>
-
-        <el-dropdown-item command="shop" class="dropdown-item">
-          <!-- 直接使用图标组件 -->
-          <Link class="dropdown-icon" />
-          <span>Shop Vite 地址</span>
-        </el-dropdown-item>
-
-        <el-dropdown-item command="job" class="dropdown-item">
-          <!-- 直接使用图标组件 -->
-          <Link class="dropdown-icon" />
-          <span>好工作就业参考网</span>
-        </el-dropdown-item>
-
-        <el-divider></el-divider>
+        <!-- ★ ERP 模板改造点：删掉了上游的 6 个外链菜单项
+             （GitHub / 码云 / Admin Pro / Admin Plus / Shop Vite / 好工作就业参考网）
+             —— 那些是上游作者的推广链接，ERP 交付物里不该带别人的地址 -->
 
         <el-dropdown-item command="logout" class="dropdown-item logout-item">
           <!-- 直接使用图标组件 -->
@@ -89,15 +61,16 @@
 
 <script setup>
 import { computed } from "vue";
-import { useStore } from "vuex";
 import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import { recordRoute } from "@/config";
+// ★ ERP 模板改造点：Vuex → Pinia
+import { useUserStore } from "@/stores/user";
+import { useSettingsStore } from "@/stores/settings";
 import {
   ArrowDown,
   User,
   Setting,
-  Link,
   SwitchButton,
 } from "@element-plus/icons-vue";
 
@@ -105,14 +78,32 @@ defineOptions({
   name: "VabAvatar",
 });
 
-const store = useStore();
+const userStore = useUserStore();
+const settingsStore = useSettingsStore();
 const router = useRouter();
 const route = useRoute();
 
 // 计算属性
-const avatar = computed(() => store.getters["user/avatar"]);
-const username = computed(() => store.getters["user/username"]);
-const layout = computed(() => store.getters["settings/layout"]);
+const avatar = computed(
+  () => userStore.avatar || userStore.userInfo?.avatarUrl || ""
+);
+const username = computed(() => userStore.username);
+const displayName = computed(
+  () => userStore.userInfo?.displayName || userStore.username || "用户"
+);
+const email = computed(
+  () => userStore.userInfo?.email || "未绑定邮箱"
+);
+const roleText = computed(() => {
+  const roles = userStore.userInfo?.platformRoles || [];
+  return roles.length ? roles.join(" / ") : "未分配角色";
+});
+// 头像兜底文字：取显示名首字符
+const avatarInitial = computed(() => {
+  const name = displayName.value;
+  return name ? name.slice(0, 1).toUpperCase() : "U";
+});
+const layout = computed(() => settingsStore.layout);
 const isHorizontalLayout = computed(() => layout.value === "horizontal");
 
 // 方法
@@ -127,29 +118,16 @@ const handleCommand = (command) => {
     case "settings":
       settings();
       break;
-    case "github":
-      window.open("https://github.com/zxwk1998/vue-admin-better");
-      break;
-    case "gitee":
-      window.open("https://gitee.com/chu1204505056/vue-admin-better");
-      break;
-    case "pro":
-      window.open("https://vuejs-core.cn/admin-pro/");
-      break;
-    case "plus":
-      window.open("https://vuejs-core.cn/admin-plus/");
-      break;
-    case "shop":
-      window.open("https://vuejs-core.cn/shop-vite/");
-      break;
-    case "job":
-      window.open("https://job.vuejs-core.cn/");
-      break;
   }
 };
 
 const personalCenter = () => {
-  router.push("/personalCenter/personalCenter");
+  // ★ ERP 模板改造点：上游这里是 "/personalCenter/personalCenter"，
+  //   但那个页面在本 fork 里根本不存在（属于 Vue2 版仓库）→ 跳不过去。
+  //   改为跳本模板的个人中心页 /profile
+  router.push("/profile").catch(() => {
+    ElMessage.info("个人中心页面建设中...");
+  });
 };
 
 const settings = () => {
@@ -157,7 +135,7 @@ const settings = () => {
 };
 
 const logout = () => {
-  store.dispatch("user/logout");
+  userStore.logout();
   if (recordRoute) {
     const fullPath = route.fullPath;
     router.push(`/login?redirect=${fullPath}`);
@@ -197,6 +175,9 @@ const logout = () => {
       object-fit: cover;
       border: 2px solid rgba(255, 255, 255, 0.3);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      /* ★ el-avatar 无图时的默认底色，跟随主题 */
+      background-color: var(--el-fill-color-light);
+      font-weight: 600;
     }
   }
 
@@ -252,6 +233,10 @@ const logout = () => {
       border: 2px solid rgba(255, 255, 255, 0.3);
       margin-right: 12px;
       object-fit: cover;
+      /* ★ dropdown-header 是蓝色渐变底，头像底色要跟着调，否则看不清 */
+      background-color: rgba(255, 255, 255, 0.25);
+      color: #fff;
+      font-weight: 600;
     }
 
     .header-info {

@@ -49,8 +49,14 @@
 </template>
 
 <script>
+import { useTabsBarStore } from "@/stores/tabsBar";
+
 export default {
   name: "Page404",
+  setup() {
+    // ★ Vuex 已移除，多标签页状态改由 Pinia 提供
+    return { tabsBarStore: useTabsBarStore() };
+  },
   data() {
     return {
       jumpTime: 5,
@@ -74,9 +80,7 @@ export default {
           this.jumpTime--;
         } else {
           this.$router.push({ path: "/" });
-          this.$store.dispatch("tabsBar/delOthersRoutes", {
-            path: "/",
-          });
+          this.tabsBarStore.delOthersRoutes({ path: "/" });
           clearInterval(this.timer);
         }
       }, 1000);

@@ -50,6 +50,37 @@
             </span>
           </el-form-item>
 
+          <!-- ★ 图形验证码（上游 fork 下来就没有，这里补上） -->
+          <el-form-item prop="captcha" class="captcha-item">
+            <el-input
+              v-model="form.captcha"
+              placeholder="请输入验证码"
+              tabindex="3"
+              class="captcha-input"
+              @keyup.enter="handleLogin"
+            >
+              <template #prefix>
+                <el-icon><Key /></el-icon>
+              </template>
+            </el-input>
+            <img
+              v-if="captchaImage"
+              :src="captchaImage"
+              class="captcha-image"
+              alt="点击刷新验证码"
+              title="点击刷新"
+              @click="refreshCaptcha"
+            />
+            <el-button
+              v-else
+              class="captcha-image captcha-image--placeholder"
+              :loading="captchaLoading"
+              @click="refreshCaptcha"
+            >
+              获取
+            </el-button>
+          </el-form-item>
+
           <div class="form-actions">
             <el-checkbox v-model="rememberMe">记住我</el-checkbox>
             <a href="javascript:;" class="forgot-password">忘记密码?</a>
@@ -75,8 +106,8 @@
 
       <div class="login-image">
         <div class="overlay">
-          <h2 class="slogan">高效 · 便捷 · 安全</h2>
-          <p class="description">基于Vue3的现代化管理系统</p>
+          <h2 class="slogan">统一 · 高效 · 安全</h2>
+          <p class="description">企业资源管理系统</p>
         </div>
       </div>
     </div>
@@ -86,21 +117,24 @@
 <script setup>
 import { reactive, ref, toRefs, onMounted, computed, nextTick } from "vue";
 import { useRouter } from "vue-router";
-import { useStore } from "vuex";
+// ★ ERP 模板改造点：Vuex → Pinia
+import { useUserStore } from "@/stores/user";
 import { title } from "@/config";
 import { isPassword } from "@/utils/validate";
 import { ElMessage } from "element-plus";
-import { Hide, View, User, Lock } from "@element-plus/icons-vue";
+import { Hide, View, User, Lock, Key } from "@element-plus/icons-vue";
+import { getCaptcha } from "@/api/user";
 
 // 创建路由实例
 const router = useRouter();
-const store = useStore();
+const userStore = useUserStore();
 
 // 响应式状态
 const state = reactive({
   form: {
     username: "admin",
     password: "LocalDev@12345",
+    captcha: "",
   },
   rules: {
     username: [{ required: true, trigger: "blur", message: "请输入用户名" }],
@@ -117,11 +151,41 @@ const state = reactive({
         trigger: "blur",
       },
     ],
+    captcha: [{ required: true, trigger: "blur", message: "请输入验证码" }],
   },
   loading: false,
   passwordType: "password",
   redirect: undefined,
 });
+
+/* ------------------------------------------------ 图形验证码 */
+// ★ 注意：本文件的 <script setup> 没有 lang="ts"，所以这里不能用 TS 泛型
+//   （ref<string>("") 会被 esbuild 当 JS 解析成比较表达式，直接报 "string is not defined"）
+const captchaImage = ref("");
+const captchaId = ref("");
+const captchaLoading = ref(false);
+
+/** 拉取一张新验证码；失败不阻塞登录（后端对缺省验证码是放行的） */
+const refreshCaptcha = async () => {
+  captchaLoading.value = true;
+  try {
+    const res = await getCaptcha();
+    const data = (res && res.data) || {};
+    captchaId.value = data.captchaId || "";
+    const image = data.image || "";
+    captchaImage.value = image.startsWith("data:")
+      ? image
+      : image
+        ? `data:image/${data.imageType || "png"};base64,${image}`
+        : "";
+    state.form.captcha = "";
+  } catch (error) {
+    captchaImage.value = "";
+    captchaId.value = "";
+  } finally {
+    captchaLoading.value = false;
+  }
+};
 
 // 使用refs获取表单DOM引用
 const loginForm = ref(null);
@@ -158,8 +222,15 @@ const handleLogin = () => {
 
       state.loading = true;
       try {
-        // 使用命名空间调用login action
-        await store.dispatch("user/login", state.form);
+        // 调用 Pinia 的 login action
+        // ★ 带上验证码（captchaId + captcha）；后端对缺省验证码是放行的，
+        //   所以拿不到验证码图片时不会阻塞登录
+        await userStore.login({
+          username: state.form.username,
+          password: state.form.password,
+          captcha: state.form.captcha,
+          captchaId: captchaId.value,
+        });
 
         // 登录成功后，让导航守卫处理路由跳转
         // 不需要手动获取用户信息和添加路由，导航守卫会处理
@@ -177,6 +248,8 @@ const handleLogin = () => {
         // 失败提示由 request 拦截器统一弹出（用后端返回的 msg，更友好），这里只做收尾
         console.error("登录失败:", error);
         state.loading = false;
+        // ★ 验证码是一次性的，登录失败后必须换一张
+        refreshCaptcha();
       }
     }
   });
@@ -187,6 +260,8 @@ onMounted(() => {
   if (router.currentRoute.value.query.redirect) {
     state.redirect = router.currentRoute.value.query.redirect;
   }
+  // 进入登录页就拉一张验证码
+  refreshCaptcha();
 });
 
 // 暴露给模板的变量
@@ -439,6 +514,39 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 
     .forgot-password {
       margin-top: 8px;
+    }
+  }
+
+  // ★ 图形验证码：输入框 + 可点击刷新的图片（同一行）
+  .captcha-item {
+    :deep(.el-form-item__content) {
+      display: flex;
+      flex-wrap: nowrap; // ★ Element Plus 默认 wrap，输入框会被挤到下一行
+      align-items: center;
+      gap: 10px;
+    }
+  }
+
+  .captcha-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    // ★ el-input 默认 width:100%，不覆盖会占满整行把验证码图片挤下去
+    width: auto;
+  }
+
+  .captcha-image {
+    width: 110px;
+    height: 40px;
+    flex: 0 0 110px;
+    border-radius: 4px;
+    border: 1px solid #dcdfe6;
+    background-color: #f5f7fa;
+    cursor: pointer;
+    object-fit: cover;
+
+    &--placeholder {
+      font-size: 13px;
+      color: #909399;
     }
   }
 }

@@ -17,15 +17,17 @@ const setting = {
   // 进行编译的依赖
   transpileDependencies: [],
   //标题 （包括初次加载雪花屏的标题 页面的标题 浏览器的标题）
-  title: "Vue3 Admin Better",
+  // ★ ERP 模板改造点：品牌名集中在这里，页面里不要散落硬编码
+  title: "ERP 管理后台",
   //简写
-  abbreviation: "vab",
+  abbreviation: "erp",
   //开发环境端口号
   devPort: "8091",
   //路由 base（hash 模式）
   publicPath: "",
   //copyright
-  copyright: "zxwk1998",
+  // ★ ERP 模板改造点：去掉上游作者署名，交付方自行填写
+  copyright: "",
   //是否显示页面底部自定义版权信息
   footerCopyright: true,
   //是否显示顶部进度条

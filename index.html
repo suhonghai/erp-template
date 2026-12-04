@@ -7,35 +7,15 @@
       content="width=device-width,initial-scale=1.0"
       name="viewport"
     />
-    <title>%VUE_APP_TITLE%</title>
-    <meta
-      content="vue shop vite 源码,vue admin pro 源码,vue admin plus 源码"
-      name="keywords"
-    />
-    <meta content="%VUE_APP_AUTHOR%" name="author" />
-    <script type="module" src="/src/main.js"></script>
+    <!-- ★ ERP 模板改造点：上游用的是 Rspack 的 %VUE_APP_TITLE% 占位符，
+         Vite 不认这个语法（只认 %VITE_XXX%），不改的话浏览器标签会直接显示占位符原文 -->
+    <title>ERP 管理后台</title>
+    <meta content="ERP 管理后台,企业资源管理系统" name="keywords" />
+    <meta content="ERP 管理后台" name="author" />
+    <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <noscript
-      >非常抱歉鉴于安全考量,您无法查看%VUE_APP_TITLE%
-      源代码，该系统基于vue-admin-better开发</noscript
-    >
-    <div id="vue-admin-better"></div>
-    <script>
-      /^http(s*):\/\//.test(location.href) ||
-        alert("基于vue3 admin better 开源版开发的项目需要部署到服务器下访问");
-    </script>
-    <script>
-      if (window.location.hostname !== "localhost") {
-        var _hmt = _hmt || [];
-        (function () {
-          var hm = document.createElement("script");
-          hm.src =
-            "https://hm.baidu.com/hm.js?7174bade1219f9cc272e7978f9523fc8";
-          var s = document.getElementsByTagName("script")[0];
-          s.parentNode.insertBefore(hm, s);
-        })();
-      }
-    </script>
+    <noscript>非常抱歉，当前浏览器禁用了 JavaScript，无法使用本系统。</noscript>
+    <div id="erp-app"></div>
   </body>
 </html>

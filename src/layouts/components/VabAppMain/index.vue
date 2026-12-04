@@ -1,6 +1,7 @@
 <template>
   <div v-if="routerView" class="app-main-container">
-    <vab-github-corner />
+    <!-- ★ ERP 模板改造点：删掉了上游的 GitHub 角标组件（VabGithubCorner）——
+         那是上游作者的推广入口，ERP 交付物里不该带别人的 GitHub 链接 -->
     <transition mode="out-in" name="fade-transform">
       <keep-alive :include="cachedRoutes" :max="keepAliveMaxNum">
         <router-view :key="key" class="app-main-height" />
@@ -9,13 +10,18 @@
     <footer v-show="footerCopyright" class="footer-copyright">
       Copyright
       <el-icon><CopyDocument /></el-icon>
-      vue3-admin-better 开源免费版 {{ fullYear }}
+      <!-- ★ 版权文案取自 src/config/setting.config.js 的 copyright，
+           交付方自行填写；为空则不显示这段文字 -->
+      <template v-if="copyright">{{ copyright }} {{ fullYear }}</template>
+      <template v-else>{{ fullYear }}</template>
     </footer>
   </div>
 </template>
 
 <script>
-import { mapActions, mapGetters } from "vuex";
+// ★ ERP 模板改造点：Vuex → Pinia（Options API 组件用 setup() 取出 store 实例）
+import { useTabsBarStore } from "@/stores/tabsBar";
+import { useSettingsStore } from "@/stores/settings";
 import { copyright, footerCopyright, keepAliveMaxNum, title } from "@/config";
 import { CopyDocument } from "@element-plus/icons-vue";
 import eventBus from "@/utils/eventBus";
@@ -24,6 +30,11 @@ export default {
   name: "VabAppMain",
   components: {
     CopyDocument,
+  },
+  setup() {
+    const tabsBarStore = useTabsBarStore();
+    const settingsStore = useSettingsStore();
+    return { tabsBarStore, settingsStore };
   },
   data() {
     return {
@@ -37,10 +48,12 @@ export default {
     };
   },
   computed: {
-    ...mapGetters({
-      visitedRoutes: "tabsBar/visitedRoutes",
-      device: "settings/device",
-    }),
+    visitedRoutes() {
+      return this.tabsBarStore.visitedRoutes;
+    },
+    device() {
+      return this.settingsStore.device;
+    },
     cachedRoutes() {
       const cachedRoutesArr = [];
       this.visitedRoutes.forEach((item) => {
@@ -72,9 +85,9 @@ export default {
   },
   mounted() {},
   methods: {
-    ...mapActions({
-      foldSideBar: "settings/foldSideBar",
-    }),
+    foldSideBar() {
+      this.settingsStore.foldSideBar();
+    },
     // 重新加载路由视图
     reloadRouterView() {
       this.routerView = false;

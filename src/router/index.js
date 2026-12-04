@@ -71,38 +71,268 @@ export const asyncRoutes = [
   }, */
 
   {
-    path: "/external-store",
+    path: "/system",
     component: Layout,
+    name: "System",
+    redirect: "/system/user",
     meta: {
-      title: "",
-      icon: "",
+      title: "系统管理",
+      icon: "cog",
     },
     children: [
       {
-        path: "https://vuejs-core.cn/store",
+        path: "/system/user",
+        name: "SystemUser",
+        component: () => import("@/views/system/user/index.vue"),
         meta: {
-          title: "模板市场",
-          target: "_blank",
-          icon: "box-open",
+          title: "用户管理",
+          icon: "user",
+        },
+      },
+      {
+        path: "/system/role",
+        name: "SystemRole",
+        component: () => import("@/views/system/role/index.vue"),
+        meta: {
+          title: "角色权限",
+          icon: "shield",
+        },
+      },
+      {
+        path: "/system/dict",
+        name: "SystemDict",
+        component: () => import("@/views/system/dict/index.vue"),
+        meta: {
+          title: "字典管理",
+          icon: "list-ul",
+        },
+      },
+      {
+        path: "/system/dict-item",
+        name: "SystemDictItem",
+        component: () => import("@/views/system/dict/item.vue"),
+        hidden: true,
+        meta: {
+          title: "字典项",
+          icon: "list-ul",
+          activeMenu: "/system/dict",
+        },
+      },
+      {
+        path: "/system/config",
+        name: "SystemConfig",
+        component: () => import("@/views/system/config/index.vue"),
+        meta: {
+          title: "参数配置",
+          icon: "cogs",
+        },
+      },
+      {
+        path: "/system/notice",
+        name: "SystemNotice",
+        component: () => import("@/views/system/notice/index.vue"),
+        meta: {
+          title: "公告管理",
+          icon: "bell",
+        },
+      },
+      {
+        path: "/system/dept",
+        name: "SystemDept",
+        component: () => import("@/views/system/dept/index.vue"),
+        meta: {
+          title: "部门管理",
+          icon: "folder-open",
+        },
+      },
+      {
+        path: "/system/post",
+        name: "SystemPost",
+        component: () => import("@/views/system/post/index.vue"),
+        meta: {
+          title: "岗位管理",
+          icon: "table",
         },
       },
     ],
   },
   {
-    path: "/external-job",
+    path: "/profile",
     component: Layout,
+    name: "Profile",
+    redirect: "/profile/index",
     meta: {
-      title: "",
-      icon: "",
+      title: "个人中心",
+      icon: "user",
     },
     children: [
       {
-        path: "https://job.vuejs-core.cn/posts",
+        path: "/profile/index",
+        name: "ProfileIndex",
+        component: () => import("@/views/profile/index.vue"),
         meta: {
-          title: "找工作",
-          target: "_blank",
-          icon: "horse-head",
+          title: "个人中心",
+          icon: "user",
         },
+      },
+    ],
+  },
+  {
+    // ★ ERP 模板改造点：上游示例页面全部还原保留。
+    //   这些页面展示的是各种组件的写法（表格 / 表单 / 上传 / 富文本 / 树 / 图标 / 图表 …），
+    //   **页面里的数据是静态假数据**，只作参考用；正式开发请用 src/components/erp/ 那套自建组件。
+    path: "/examples",
+    component: Layout,
+    name: "Examples",
+    redirect: "/examples/table",
+    meta: {
+      title: "示例页面",
+      icon: "th-large",
+    },
+    children: [
+      {
+        path: "/examples/table",
+        name: "ExampleTable",
+        component: () => import("@/views/examples/table.vue"),
+        meta: { title: "表格示例", icon: "table" },
+      },
+      {
+        path: "/examples/form",
+        name: "ExampleForm",
+        component: () => import("@/views/examples/form.vue"),
+        meta: { title: "表单示例", icon: "file-alt" },
+      },
+      {
+        path: "/examples/upload",
+        name: "ExampleUpload",
+        component: () => import("@/views/examples/upload.vue"),
+        meta: { title: "上传下载", icon: "image" },
+      },
+      {
+        path: "/examples/editor",
+        name: "ExampleEditor",
+        component: () => import("@/views/examples/editor.vue"),
+        meta: { title: "富文本编辑器", icon: "edit" },
+      },
+      {
+        path: "/examples/tree",
+        name: "ExampleTree",
+        component: () => import("@/views/examples/tree.vue"),
+        meta: { title: "树形控件", icon: "folder" },
+      },
+      {
+        path: "/examples/icon",
+        name: "ExampleIcon",
+        component: () => import("@/views/examples/icon.vue"),
+        meta: { title: "图标库", icon: "star" },
+      },
+      {
+        path: "/examples/chart",
+        name: "ExampleChart",
+        component: () => import("@/views/examples/chart.vue"),
+        meta: { title: "图表示例", icon: "chart-pie" },
+      },
+      {
+        path: "/examples/statistics",
+        name: "ExampleStatistics",
+        component: () => import("@/views/examples/statistics.vue"),
+        meta: { title: "数据统计", icon: "chart-bar" },
+      },
+      {
+        path: "/examples/permissions",
+        name: "ExamplePermissions",
+        component: () => import("@/views/examples/permissions.vue"),
+        meta: { title: "权限按钮", icon: "lock" },
+      },
+      {
+        path: "/examples/workflow",
+        name: "ExampleWorkflow",
+        component: () => import("@/views/examples/workflow.vue"),
+        meta: { title: "工作流", icon: "code-branch" },
+      },
+      {
+        path: "/examples/order",
+        name: "ExampleOrder",
+        component: () => import("@/views/examples/order.vue"),
+        meta: { title: "订单示例", icon: "shopping-cart" },
+      },
+      {
+        path: "/examples/product",
+        name: "ExampleProduct",
+        component: () => import("@/views/examples/product.vue"),
+        meta: { title: "商品示例", icon: "store" },
+      },
+      {
+        path: "/examples/customer",
+        name: "ExampleCustomer",
+        component: () => import("@/views/examples/customer.vue"),
+        meta: { title: "客户示例", icon: "user" },
+      },
+      {
+        path: "/examples/project",
+        name: "ExampleProject",
+        component: () => import("@/views/examples/project.vue"),
+        meta: { title: "项目示例", icon: "folder" },
+      },
+      {
+        path: "/examples/task",
+        name: "ExampleTask",
+        component: () => import("@/views/examples/task.vue"),
+        meta: { title: "任务示例", icon: "th" },
+      },
+      {
+        path: "/examples/team",
+        name: "ExampleTeam",
+        component: () => import("@/views/examples/team.vue"),
+        meta: { title: "团队示例", icon: "users" },
+      },
+      {
+        path: "/examples/campaign",
+        name: "ExampleCampaign",
+        component: () => import("@/views/examples/campaign.vue"),
+        meta: { title: "活动示例", icon: "marker" },
+      },
+      {
+        path: "/examples/knowledge",
+        name: "ExampleKnowledge",
+        component: () => import("@/views/examples/knowledge.vue"),
+        meta: { title: "知识库示例", icon: "file-code" },
+      },
+      {
+        path: "/examples/calendar",
+        name: "ExampleCalendar",
+        component: () => import("@/views/examples/calendar.vue"),
+        meta: { title: "日历示例", icon: "calendar-alt" },
+      },
+      {
+        path: "/examples/notification",
+        name: "ExampleNotification",
+        component: () => import("@/views/examples/notification.vue"),
+        meta: { title: "通知示例", icon: "bell" },
+      },
+      {
+        path: "/examples/nested",
+        name: "ExampleNested",
+        component: () => import("@/views/examples/nested.vue"),
+        meta: { title: "多级菜单", icon: "folder-open" },
+      },
+      {
+        path: "/examples/settings",
+        name: "ExampleSettings",
+        component: () => import("@/views/examples/settings.vue"),
+        meta: { title: "设置示例", icon: "cog" },
+      },
+      {
+        path: "/examples/help",
+        name: "ExampleHelp",
+        component: () => import("@/views/examples/help.vue"),
+        meta: { title: "帮助示例", icon: "question-circle" },
+      },
+      {
+        path: "/examples/vue3-demo",
+        name: "ExampleVue3Demo",
+        component: () => import("@/views/examples/vue3Demo/index.vue"),
+        meta: { title: "Vue3 示例", icon: "code" },
       },
     ],
   },

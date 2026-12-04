@@ -24,20 +24,27 @@
   </div>
 </template>
 <script>
-import { mapGetters } from "vuex";
+// ★ ERP 模板改造点：Vuex → Pinia（Options API 组件用 setup() 取出 store 实例）
+import { useSettingsStore } from "@/stores/settings";
 
 export default {
   name: "VabLogo",
+  setup() {
+    const settingsStore = useSettingsStore();
+    return { settingsStore };
+  },
   data() {
     return {
       title: this.$baseTitle,
     };
   },
   computed: {
-    ...mapGetters({
-      logo: "settings/logo",
-      layout: "settings/layout",
-    }),
+    logo() {
+      return this.settingsStore.logo;
+    },
+    layout() {
+      return this.settingsStore.layout;
+    },
   },
 };
 </script>

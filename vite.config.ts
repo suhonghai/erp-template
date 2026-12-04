@@ -50,7 +50,8 @@ export default defineConfig(({ command }) => {
         { find: "vue$", replacement: "vue/dist/vue.esm-bundler.js" },
         { find: /^path$/, replacement: "path-browserify" },
       ],
-      extensions: [".js", ".vue", ".json"],
+      // ★ TypeScript 改造点：加上 .ts，否则无扩展名的 TS import（如 @/api/system）解析不到
+      extensions: [".js", ".ts", ".vue", ".json"],
     },
     define: {
       __VUE_OPTIONS_API__: JSON.stringify(true),

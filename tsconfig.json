@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "jsx": "preserve",
+
+    /* 严格模式 */
+    "strict": true,
+
+    /* ★ 项目里还有没转成 TS 的 .js 文件，必须允许 TS 读它们；
+       checkJs 关闭表示不在 .js 文件里报类型错误（第二阶段再逐步收紧） */
+    "allowJs": true,
+    "checkJs": false,
+
+    /* 只做类型检查，不产出 JS（编译交给 Vite/esbuild） */
+    "noEmit": true,
+
+    /* 编译期工具 */
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "useDefineForClassFields": true,
+
+    /* 路径别名，与 vite.config.ts 里的 @ -> src 保持一致 */
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+
+    "types": ["vite/client", "element-plus/global"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue"],
+  "exclude": ["node_modules", "dist"],
+  "references": [{ "path": "./tsconfig.node.json" }]
+}
