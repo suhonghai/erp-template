@@ -157,6 +157,14 @@
 import { useSettingsStore } from "@/stores/settings";
 import { layout as defaultLayout } from "@/config";
 import { Brush, Picture, Grid, Setting } from "@element-plus/icons-vue";
+// ★ 主题换色工具：上游只切 body 的 class，但仓库里没有对应的 CSS
+//   （src/styles/themes/*.scss 是空文件），所以点了主题一点变化都没有。
+//   真正生效的做法是改 Element Plus 的 CSS 变量 --el-color-primary。
+import {
+  THEME_PRESETS,
+  applyPrimaryColor,
+  saveThemePreference,
+} from "@/utils/theme";
 
 export default {
   name: "VabTheme",
@@ -226,15 +234,13 @@ export default {
     },
     handleSaveTheme() {
       let { name, layout, header, tabsBar } = this.theme;
-      localStorage.setItem(
-        "vue-admin-better-theme",
-        `{
-            "name":"${name}",
-            "layout":"${layout}",
-            "header":"${header}",
-            "tabsBar":"${tabsBar}"
-          }`
-      );
+      // ★ 真正让主题色生效：改 Element Plus 的 CSS 变量
+      //   （上游只切 body class，但仓库里没有对应 CSS，等于什么都没做）
+      const preset =
+        THEME_PRESETS.find((item) => item.name === name) || THEME_PRESETS[0];
+      applyPrimaryColor(preset.primary);
+      // 持久化（用统一工具写，避免和 main.ts 启动时的恢复逻辑格式不一致）
+      saveThemePreference({ name, layout, header, tabsBar });
       if (!this.handleIsMobile()) this.changeLayout(layout);
       this.changeHeader(header);
       this.changeTabsBar(tabsBar);

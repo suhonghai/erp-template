@@ -197,6 +197,20 @@ function normalizeRoutePath(path: any): string {
 }
 
 /** 路由 meta：标题 / 图标 / 权限标识 */
+/**
+ * ★ 这些菜单**不在侧边栏显示**，但路由要能访问。
+ *
+ *   典型场景：「个人中心」这种从头像下拉进入的页面 —— 它不该占侧边栏的位置，
+ *   但用户点头像→个人中心必须能跳过去（否则 404）。
+ *
+ *   ★ 为什么不能用后端的 `visible=false` 来实现：
+ *   转换函数里 `if (!isVisibleFlag(node.visible)) return` 会把这类菜单
+ *   **整个跳过**，路由根本不会注册 → 访问照样 404。
+ *   所以后端照常下发（visible=true，菜单管理里看得见、能随时启用禁用），
+ *   由前端在这里补一个 `meta.hidden`，侧边栏就不显示了。
+ */
+const HIDDEN_IN_MENU_PATHS = ['/profile']
+
 function buildMenuMeta(node: any): RouteItem {
   const meta: RouteItem = {
     title: node.menuName,
@@ -207,6 +221,10 @@ function buildMenuMeta(node: any): RouteItem {
   //   会导致路由被权限过滤误杀。
   if (node.permissionCode) {
     meta.permissions = [String(node.permissionCode)]
+  }
+  const path = normalizeRoutePath(node.path)
+  if (path && HIDDEN_IN_MENU_PATHS.includes(path)) {
+    meta.hidden = true
   }
   return meta
 }

@@ -5,7 +5,11 @@
 /* stylelint-disable */
 @charset "utf-8";
 //框架默认主题色
-$base-color-default: #409eff;
+// ★ 改成 CSS 变量：Element Plus 的主色本身就是一个 CSS 变量（--el-color-primary），
+//   写死成 #409eff 的话，用户在「主题配置」里换色时项目自身的按钮/选中态/边框
+//   都不会跟着变 —— 表现就是「点了主题一点变化都没有」。
+//   ★ 用 var() 引用后，两边共用同一个主色，换主题立刻全局生效。
+$base-color-default: var(--el-color-primary);
 //默认层级
 $base-z-index: 999;
 //横向布局纵向布局时菜单背景色

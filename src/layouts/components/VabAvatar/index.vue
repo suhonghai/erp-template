@@ -5,11 +5,15 @@
       :class="{ 'horizontal-layout': isHorizontalLayout }"
     >
       <div class="avatar-wrapper">
-        <!-- ★ ERP 模板改造点：改用 el-avatar —— 后端没配头像时 avatarUrl 为空串，
-             <img src=""> 会渲染成破图，el-avatar 在没有 src 时自动显示默认头像图标 -->
-        <el-avatar :size="34" :src="avatar || undefined" class="user-avatar">
-          {{ avatarInitial }}
-        </el-avatar>
+        <!-- ★ ERP 模板改造点：自绘头像，不要用 el-avatar ——
+             后端没配头像时 avatarUrl 为空串，<img src=""> 渲染成破图；
+             而 el-avatar 无 src 时会画 Element Plus 的默认人形图标（浅色），
+             在白色顶栏上几乎看不见（而且顶栏和下拉两处的渲染行为还不一致）。
+             这里自己画：主题色底 + 白字，必定清晰。 -->
+        <div class="user-avatar">
+          <img v-if="avatar" :src="avatar" alt="用户头像" />
+          <span v-else>{{ avatarInitial }}</span>
+        </div>
       </div>
       <div class="user-info">
         <div class="username">{{ displayName }}</div>
@@ -22,9 +26,10 @@
     <template #dropdown>
       <el-dropdown-menu class="custom-dropdown">
         <div class="dropdown-header">
-          <el-avatar :size="52" :src="avatar || undefined" class="header-avatar">
-            {{ avatarInitial }}
-          </el-avatar>
+          <div class="header-avatar">
+            <img v-if="avatar" :src="avatar" alt="用户头像" />
+            <span v-else>{{ avatarInitial }}</span>
+          </div>
           <div class="header-info">
             <div class="header-username">{{ displayName }}</div>
             <div class="header-email">{{ email }}</div>
@@ -35,12 +40,6 @@
           <!-- 直接使用图标组件 -->
           <User class="dropdown-icon" />
           <span>个人中心</span>
-        </el-dropdown-item>
-
-        <el-dropdown-item command="settings" class="dropdown-item">
-          <!-- 直接使用图标组件 -->
-          <Setting class="dropdown-icon" />
-          <span>系统设置</span>
         </el-dropdown-item>
 
         <el-divider></el-divider>
@@ -70,7 +69,6 @@ import { useSettingsStore } from "@/stores/settings";
 import {
   ArrowDown,
   User,
-  Setting,
   SwitchButton,
 } from "@element-plus/icons-vue";
 
@@ -115,9 +113,6 @@ const handleCommand = (command) => {
     case "personalCenter":
       personalCenter();
       break;
-    case "settings":
-      settings();
-      break;
   }
 };
 
@@ -128,10 +123,6 @@ const personalCenter = () => {
   router.push("/profile").catch(() => {
     ElMessage.info("个人中心页面建设中...");
   });
-};
-
-const settings = () => {
-  ElMessage.info("系统设置功能开发中...");
 };
 
 const logout = () => {
@@ -168,16 +159,29 @@ const logout = () => {
     position: relative;
     margin-right: 12px;
 
+    /* ★ 自绘头像：主题色底 + 白字，任何主题下都清晰 */
     .user-avatar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
       width: 40px;
       height: 40px;
       border-radius: 50%;
-      object-fit: cover;
+      overflow: hidden;
       border: 2px solid rgba(255, 255, 255, 0.3);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-      /* ★ el-avatar 无图时的默认底色，跟随主题 */
-      background-color: var(--el-fill-color-light);
+      background-color: var(--el-color-primary);
+      color: #fff;
       font-weight: 600;
+      font-size: 15px;
+      line-height: 1;
+      user-select: none;
+
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
     }
   }
 
@@ -226,17 +230,29 @@ const logout = () => {
     border-radius: 12px 12px 0 0;
     color: white;
 
+    /* ★ dropdown-header 是蓝色渐变底，头像用半透明白底 + 白字 */
     .header-avatar {
-      width: 48px;
-      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 52px;
+      height: 52px;
       border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.3);
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.35);
       margin-right: 12px;
-      object-fit: cover;
-      /* ★ dropdown-header 是蓝色渐变底，头像底色要跟着调，否则看不清 */
       background-color: rgba(255, 255, 255, 0.25);
       color: #fff;
       font-weight: 600;
+      font-size: 20px;
+      line-height: 1;
+      user-select: none;
+
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
     }
 
     .header-info {

@@ -55,6 +55,11 @@ function mix(colorA: string, colorB: string, weight: number): string {
 export function applyPrimaryColor(primary: string): void {
   const root = document.documentElement
   root.style.setProperty('--el-color-primary', primary)
+  // ★ Element Plus 把 --el-color-primary-rgb 写死在 :root 里（形如 "64, 158, 255"），
+  //   很多组件用它派生半透明色（rgba(var(--el-color-primary-rgb), .1) 之类）——
+  //   不一起改的话，按钮 hover、边框、浅色背景这些还是旧颜色。
+  const [r, g, b] = hexToRgb(primary)
+  root.style.setProperty('--el-color-primary-rgb', `${r}, ${g}, ${b}`)
   for (let i = 1; i <= 9; i += 1) {
     // light-3 是浅色按钮/hover，light-9 是表头底色，全部按 Element 的比例派生
     root.style.setProperty(`--el-color-primary-light-${i}`, mix(primary, '#ffffff', i * 0.1))
