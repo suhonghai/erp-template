@@ -516,38 +516,48 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
       margin-top: 8px;
     }
   }
+}
 
-  // ★ 图形验证码：输入框 + 可点击刷新的图片（同一行）
-  .captcha-item {
-    :deep(.el-form-item__content) {
-      display: flex;
-      flex-wrap: nowrap; // ★ Element Plus 默认 wrap，输入框会被挤到下一行
-      align-items: center;
-      gap: 10px;
-    }
+// ★ 图形验证码：输入框 + 可点击刷新的图片（同一行）
+//
+// ★ 这段样式必须放在 media query **外面** —— 写在响应式块里的话，
+//   宽屏（> 992px）根本不生效，验证码图片就会掉到输入框下面换行。
+//   （踩过一次：写在 `@media (max-width: 992px)` 里，宽屏完全没效果。）
+.captcha-item {
+  :deep(.el-form-item__content) {
+    // ★ 类名是 `el-form-item__content`（Element Plus 的前缀是 el-），
+    //   写成 `.captcha-item__content` 匹配不到任何元素，flex 布局压根不会生效
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
 
-  .captcha-input {
+  // ★ 用 `.el-input` 精确覆盖而不是 `.captcha-input`：
+  //   上面 `.login-form :deep(.el-input) { width: 100% }` 的特异性更高，
+  //   只写 `.captcha-input` 压不住，宽度还是 100% 会把图片挤下去
+  :deep(.el-input) {
+    // ★ 这里用 flex 自适应（而不是写 flex-wrap: nowrap）——
+    //   输入框会自动收缩、内容永远不溢出容器，所以无论多窄的窗口
+    //   输入框和验证码图片都保持同一行；用 nowrap 反而会在极窄时溢出。
     flex: 1 1 auto;
     min-width: 0;
-    // ★ el-input 默认 width:100%，不覆盖会占满整行把验证码图片挤下去
     width: auto;
   }
+}
 
-  .captcha-image {
-    width: 110px;
-    height: 40px;
-    flex: 0 0 110px;
-    border-radius: 4px;
-    border: 1px solid #dcdfe6;
-    background-color: #f5f7fa;
-    cursor: pointer;
-    object-fit: cover;
+.captcha-image {
+  width: 110px;
+  height: 40px;
+  flex: 0 0 110px;
+  border-radius: 4px;
+  border: 1px solid #dcdfe6;
+  background-color: #f5f7fa;
+  cursor: pointer;
+  object-fit: cover;
 
-    &--placeholder {
-      font-size: 13px;
-      color: #909399;
-    }
+  &--placeholder {
+    font-size: 13px;
+    color: #909399;
   }
 }
 
