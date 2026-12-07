@@ -7,7 +7,7 @@
  *   ★ 生成的代码是**骨架**，需要按实际业务补充（校验规则、权限码、枚举、关联查询等）。
  *   ★ 生成内容严格对齐本仓库现有约定：
  *     - 分层：domain（实体 + 端口）→ infra（JPA 实现）→ app（Service/Controller/DTO）
- *     - 包名 com.iflytek.skillhub.domain.<模块>
+ *     - 包名 com.suesea.erp.domain.<模块>
  *     - 统一响应 ApiResponse<T> / 分页 PageResponse<T>（items/total/page/size）
  *     - 后端分页 0-based，前端分页 1-based
  *     - 前端 Pinia + TypeScript + <script setup lang="ts">
@@ -274,7 +274,7 @@ export const generateSql = (model: CodegenModel): GeneratedFile => {
   lines.push(`-- ${model.module}:list / ${model.module}:create / ${model.module}:update / ${model.module}:delete`);
   return {
     name: `V${version}__create_${table}.sql`,
-    path: `backend/skillhub-app/src/main/resources/db/migration/V${version}__create_${table}.sql`,
+    path: `backend/erp-app/src/main/resources/db/migration/V${version}__create_${table}.sql`,
     content: lines.join("\n") + "\n",
   };
 };
@@ -288,7 +288,7 @@ export const generateEntity = (model: CodegenModel): GeneratedFile => {
   const hasStatus = fields.some((field) => field.column === "status");
   const imports = javaImports(fields);
   const lines: string[] = [];
-  lines.push(`package com.iflytek.skillhub.domain.${model.module};`);
+  lines.push(`package com.suesea.erp.domain.${model.module};`);
   lines.push("");
   lines.push(`import jakarta.persistence.Column;`);
   lines.push(`import jakarta.persistence.Entity;`);
@@ -381,7 +381,7 @@ export const generateEntity = (model: CodegenModel): GeneratedFile => {
   lines.push(`}`);
   return {
     name: `${entity}.java`,
-    path: `backend/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/${model.module}/${entity}.java`,
+    path: `backend/erp-domain/src/main/java/com/suesea/erp/domain/${model.module}/${entity}.java`,
     content: lines.join("\n") + "\n",
   };
 };
@@ -389,7 +389,7 @@ export const generateEntity = (model: CodegenModel): GeneratedFile => {
 export const generateRepositoryPort = (model: CodegenModel): GeneratedFile => {
   const { entity, module } = model;
   const lines: string[] = [];
-  lines.push(`package com.iflytek.skillhub.domain.${module};`);
+  lines.push(`package com.suesea.erp.domain.${module};`);
   lines.push("");
   lines.push(`import org.springframework.data.domain.Page;`);
   lines.push(`import org.springframework.data.domain.Pageable;`);
@@ -411,7 +411,7 @@ export const generateRepositoryPort = (model: CodegenModel): GeneratedFile => {
   lines.push(`}`);
   return {
     name: `${entity}Repository.java`,
-    path: `backend/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/${module}/${entity}Repository.java`,
+    path: `backend/erp-domain/src/main/java/com/suesea/erp/domain/${module}/${entity}Repository.java`,
     content: lines.join("\n") + "\n",
   };
 };
@@ -430,7 +430,7 @@ export const generateDto = (model: CodegenModel): GeneratedFile[] => {
   );
 
   const requestLines: string[] = [];
-  requestLines.push(`package com.iflytek.skillhub.dto;`);
+  requestLines.push(`package com.suesea.erp.dto;`);
   requestLines.push("");
   requestLines.push(`import jakarta.validation.constraints.NotBlank;`);
   requestLines.push(`import jakarta.validation.constraints.NotNull;`);
@@ -475,7 +475,7 @@ export const generateDto = (model: CodegenModel): GeneratedFile[] => {
     if (field.type === "Instant") responseImports.add("java.time.Instant");
   });
   const responseLines: string[] = [];
-  responseLines.push(`package com.iflytek.skillhub.dto;`);
+  responseLines.push(`package com.suesea.erp.dto;`);
   responseLines.push("");
   Array.from(responseImports)
     .sort()
@@ -496,12 +496,12 @@ export const generateDto = (model: CodegenModel): GeneratedFile[] => {
   return [
     {
       name: `${entity}Request.java`,
-      path: `backend/skillhub-app/src/main/java/com/iflytek/skillhub/dto/${entity}Request.java`,
+      path: `backend/erp-app/src/main/java/com/suesea/erp/dto/${entity}Request.java`,
       content: requestLines.join("\n") + "\n",
     },
     {
       name: `${entity}Response.java`,
-      path: `backend/skillhub-app/src/main/java/com/iflytek/skillhub/dto/${entity}Response.java`,
+      path: `backend/erp-app/src/main/java/com/suesea/erp/dto/${entity}Response.java`,
       content: responseLines.join("\n") + "\n",
     },
   ];
@@ -517,13 +517,13 @@ export const generateService = (model: CodegenModel): GeneratedFile[] => {
   const pascal = entity;
 
   const ifaceLines: string[] = [];
-  ifaceLines.push(`package com.iflytek.skillhub.service;`);
+  ifaceLines.push(`package com.suesea.erp.service;`);
   ifaceLines.push("");
-  ifaceLines.push(`import com.iflytek.skillhub.domain.${model.module}.${entity};`);
-  ifaceLines.push(`import com.iflytek.skillhub.domain.${model.module}.${entity}Repository;`);
-  ifaceLines.push(`import com.iflytek.skillhub.dto.${entity}Request;`);
-  ifaceLines.push(`import com.iflytek.skillhub.dto.${entity}Response;`);
-  ifaceLines.push(`import com.iflytek.skillhub.dto.PageResponse;`);
+  ifaceLines.push(`import com.suesea.erp.domain.${model.module}.${entity};`);
+  ifaceLines.push(`import com.suesea.erp.domain.${model.module}.${entity}Repository;`);
+  ifaceLines.push(`import com.suesea.erp.dto.${entity}Request;`);
+  ifaceLines.push(`import com.suesea.erp.dto.${entity}Response;`);
+  ifaceLines.push(`import com.suesea.erp.dto.PageResponse;`);
   ifaceLines.push("");
   ifaceLines.push(`/**`);
   ifaceLines.push(` * ${title}应用服务（代码生成器骨架，需要按实际业务补充校验与业务规则）。`);
@@ -544,15 +544,15 @@ export const generateService = (model: CodegenModel): GeneratedFile[] => {
   ifaceLines.push(`}`);
 
   const implLines: string[] = [];
-  implLines.push(`package com.iflytek.skillhub.service.impl;`);
+  implLines.push(`package com.suesea.erp.service.impl;`);
   implLines.push("");
-  implLines.push(`import com.iflytek.skillhub.domain.${model.module}.${entity};`);
-  implLines.push(`import com.iflytek.skillhub.domain.${model.module}.${entity}Repository;`);
-  implLines.push(`import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;`);
-  implLines.push(`import com.iflytek.skillhub.dto.${entity}Request;`);
-  implLines.push(`import com.iflytek.skillhub.dto.${entity}Response;`);
-  implLines.push(`import com.iflytek.skillhub.dto.PageResponse;`);
-  implLines.push(`import com.iflytek.skillhub.service.${pascal}Service;`);
+  implLines.push(`import com.suesea.erp.domain.${model.module}.${entity};`);
+  implLines.push(`import com.suesea.erp.domain.${model.module}.${entity}Repository;`);
+  implLines.push(`import com.suesea.erp.domain.shared.exception.DomainNotFoundException;`);
+  implLines.push(`import com.suesea.erp.dto.${entity}Request;`);
+  implLines.push(`import com.suesea.erp.dto.${entity}Response;`);
+  implLines.push(`import com.suesea.erp.dto.PageResponse;`);
+  implLines.push(`import com.suesea.erp.service.${pascal}Service;`);
   implLines.push(`import org.springframework.data.domain.Page;`);
   implLines.push(`import org.springframework.data.domain.PageRequest;`);
   implLines.push(`import org.springframework.data.domain.Pageable;`);
@@ -650,12 +650,12 @@ export const generateService = (model: CodegenModel): GeneratedFile[] => {
   return [
     {
       name: `${pascal}Service.java`,
-      path: `backend/skillhub-app/src/main/java/com/iflytek/skillhub/service/${pascal}Service.java`,
+      path: `backend/erp-app/src/main/java/com/suesea/erp/service/${pascal}Service.java`,
       content: ifaceLines.join("\n") + "\n",
     },
     {
       name: `${pascal}ServiceImpl.java`,
-      path: `backend/skillhub-app/src/main/java/com/iflytek/skillhub/service/impl/${pascal}ServiceImpl.java`,
+      path: `backend/erp-app/src/main/java/com/suesea/erp/service/impl/${pascal}ServiceImpl.java`,
       content: implLines.join("\n") + "\n",
     },
   ];
@@ -668,10 +668,10 @@ export const generateService = (model: CodegenModel): GeneratedFile[] => {
 export const generateJpaRepository = (model: CodegenModel): GeneratedFile => {
   const { entity, module, fields } = model;
   const lines: string[] = [];
-  lines.push(`package com.iflytek.skillhub.infra.jpa;`);
+  lines.push(`package com.suesea.erp.infra.jpa;`);
   lines.push("");
-  lines.push(`import com.iflytek.skillhub.domain.${module}.${entity};`);
-  lines.push(`import com.iflytek.skillhub.domain.${module}.${entity}Repository;`);
+  lines.push(`import com.suesea.erp.domain.${module}.${entity};`);
+  lines.push(`import com.suesea.erp.domain.${module}.${entity}Repository;`);
   lines.push(`import org.springframework.data.domain.Page;`);
   lines.push(`import org.springframework.data.domain.Pageable;`);
   lines.push(`import org.springframework.data.jpa.domain.Specification;`);
@@ -719,7 +719,7 @@ export const generateJpaRepository = (model: CodegenModel): GeneratedFile => {
   lines.push(`}`);
   return {
     name: `${entity}JpaRepository.java`,
-    path: `backend/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/${entity}JpaRepository.java`,
+    path: `backend/erp-infra/src/main/java/com/suesea/erp/infra/jpa/${entity}JpaRepository.java`,
     content: lines.join("\n") + "\n",
   };
 };
@@ -739,15 +739,15 @@ export const generateController = (model: CodegenModel): GeneratedFile => {
    */
   const perm = () => `hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')`;
   const lines: string[] = [];
-  lines.push(`package com.iflytek.skillhub.controller.admin;`);
+  lines.push(`package com.suesea.erp.controller.admin;`);
   lines.push("");
-  lines.push(`import com.iflytek.skillhub.controller.BaseApiController;`);
-  lines.push(`import com.iflytek.skillhub.dto.ApiResponse;`);
-  lines.push(`import com.iflytek.skillhub.dto.ApiResponseFactory;`);
-  lines.push(`import com.iflytek.skillhub.dto.PageResponse;`);
-  lines.push(`import com.iflytek.skillhub.dto.${entity}Request;`);
-  lines.push(`import com.iflytek.skillhub.dto.${entity}Response;`);
-  lines.push(`import com.iflytek.skillhub.service.${entity}Service;`);
+  lines.push(`import com.suesea.erp.controller.BaseApiController;`);
+  lines.push(`import com.suesea.erp.dto.ApiResponse;`);
+  lines.push(`import com.suesea.erp.dto.ApiResponseFactory;`);
+  lines.push(`import com.suesea.erp.dto.PageResponse;`);
+  lines.push(`import com.suesea.erp.dto.${entity}Request;`);
+  lines.push(`import com.suesea.erp.dto.${entity}Response;`);
+  lines.push(`import com.suesea.erp.service.${entity}Service;`);
   lines.push(`import jakarta.validation.Valid;`);
   lines.push(`import org.springframework.security.access.prepost.PreAuthorize;`);
   lines.push(`import org.springframework.web.bind.annotation.DeleteMapping;`);
@@ -764,7 +764,7 @@ export const generateController = (model: CodegenModel): GeneratedFile => {
   lines.push(` * ${title}管理接口（代码生成器骨架，权限码与消息码请按实际业务替换）。`);
   lines.push(` *`);
   lines.push(` * ★ 别忘了把新接口加进后端的路由鉴权白名单/角色表：`);
-  lines.push(` *   skillhub-auth 的 RouteSecurityPolicyRegistry 里补一条`);
+  lines.push(` *   erp-auth 的 RouteSecurityPolicyRegistry 里补一条`);
   lines.push(` *   RouteAuthorizationPolicy.roles(null, "${url}", "USER_ADMIN", "SUPER_ADMIN")`);
   lines.push(` *   以及 "${url}/**"，否则请求会被路由守卫拦掉。`);
   lines.push(` */`);
@@ -816,7 +816,7 @@ export const generateController = (model: CodegenModel): GeneratedFile => {
   lines.push(`}`);
   return {
     name: `${entity}Controller.java`,
-    path: `backend/skillhub-app/src/main/java/com/iflytek/skillhub/controller/admin/${entity}Controller.java`,
+    path: `backend/erp-app/src/main/java/com/suesea/erp/controller/admin/${entity}Controller.java`,
     content: lines.join("\n") + "\n",
   };
 };

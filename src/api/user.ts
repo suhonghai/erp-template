@@ -3,7 +3,7 @@ import type { ApiResponse } from "@/types/api";
 
 /**
  * ★ ERP 模板改造点：
- *   后端是 skillhub-me（Spring Security + Spring Session），接口前缀 /api/v1/auth/*，
+ *   后端是 ERP 模板后端（Spring Security + Spring Session），接口前缀 /api/v1/auth/*，
  *   登录响应里**没有 token**，而是下发 SESSION cookie 做鉴权。
  *   前端 baseURL 已经是 /api，所以这里只写 /v1/... 这一段。
  */
