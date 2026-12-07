@@ -31,7 +31,7 @@ check() {
   fi
 }
 
-echo "=== SkillHub Smoke Test ==="
+echo "=== Erp Smoke Test ==="
 echo "Target: $BASE_URL"
 echo
 

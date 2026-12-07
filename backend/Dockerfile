@@ -4,13 +4,13 @@ WORKDIR /app
 
 # Cache dependencies
 COPY pom.xml .
-COPY skillhub-domain/pom.xml skillhub-domain/
-COPY skillhub-auth/pom.xml skillhub-auth/
-COPY skillhub-search/pom.xml skillhub-search/
-COPY skillhub-infra/pom.xml skillhub-infra/
-COPY skillhub-storage/pom.xml skillhub-storage/
-COPY skillhub-notification/pom.xml skillhub-notification/
-COPY skillhub-app/pom.xml skillhub-app/
+COPY erp-domain/pom.xml erp-domain/
+COPY erp-auth/pom.xml erp-auth/
+COPY erp-search/pom.xml erp-search/
+COPY erp-infra/pom.xml erp-infra/
+COPY erp-storage/pom.xml erp-storage/
+COPY erp-notification/pom.xml erp-notification/
+COPY erp-app/pom.xml erp-app/
 COPY mvnw .
 COPY .mvn .mvn
 RUN ./mvnw dependency:go-offline -B
@@ -23,7 +23,7 @@ FROM eclipse-temurin:21-jre-alpine
 RUN addgroup -S app && adduser -S app -G app
 WORKDIR /app
 
-COPY --from=build /app/skillhub-app/target/*.jar app.jar
+COPY --from=build /app/erp-app/target/*.jar app.jar
 
 # Create the attachment storage directory and hand it to the runtime user.
 #

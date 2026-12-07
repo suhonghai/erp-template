@@ -1,6 +1,6 @@
 # Kubernetes 部署指南
 
-本文档说明如何在 Kubernetes 集群中部署 SkillHub。
+本文档说明如何在 Kubernetes 集群中部署 Erp。
 
 ## 前置条件
 
@@ -38,7 +38,7 @@ deploy/k8s/
 ### 1. 创建命名空间
 
 ```bash
-kubectl create namespace skillhub
+kubectl create namespace erp
 ```
 
 ### 2. 配置 Secret
@@ -86,7 +86,7 @@ redis-port: "6379"
 
 2. 修改 `base/secret.yaml` 中的数据库连接：
 ```yaml
-spring-datasource-url: jdbc:postgresql://your-postgres-host:5432/skillhub
+spring-datasource-url: jdbc:postgresql://your-postgres-host:5432/erp
 ```
 
 3. 部署：
@@ -98,10 +98,10 @@ kubectl apply -k overlays/external/
 
 ```bash
 # 检查 Pod 状态
-kubectl get pods -n skillhub
+kubectl get pods -n erp
 
 # 等待所有 Pod 就绪
-kubectl wait --for=condition=ready pod --all -n skillhub --timeout=300s
+kubectl wait --for=condition=ready pod --all -n erp --timeout=300s
 ```
 
 ### 5. 访问服务
@@ -110,10 +110,10 @@ kubectl wait --for=condition=ready pod --all -n skillhub --timeout=300s
 
 ```bash
 # 前端
-kubectl port-forward svc/skillhub-web -n skillhub 8080:80
+kubectl port-forward svc/erp-web -n erp 8080:80
 
 # 后端 API
-kubectl port-forward svc/skillhub-server -n skillhub 8081:8080
+kubectl port-forward svc/erp-server -n erp 8081:8080
 ```
 
 访问 http://localhost:8080
@@ -135,10 +135,10 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                        skillhub namespace                    │
+│                        erp namespace                    │
 ├─────────────────────────────────────────────────────────────┤
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐  │
-│  │ skillhub-web│  │skillhub-    │  │ skillhub-scanner    │  │
+│  │ erp-web│  │erp-    │  │ erp-scanner    │  │
 │  │   (前端)    │  │  server     │  │    (扫描器)         │  │
 │  │   :80       │  │  (后端)     │  │     :8000           │  │
 │  └─────────────┘  │   :8080     │  └─────────────────────┘  │
@@ -154,7 +154,7 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 │                                                              │
 │  ┌─────────────────────────────────────────────────────────┐ │
 │  │              PersistentVolumeClaims                      │ │
-│  │  - skillhub-storage-pvc (10Gi)                          │ │
+│  │  - erp-storage-pvc (10Gi)                          │ │
 │  │  - postgres-data-0 (10Gi) - with-infra only             │ │
 │  │  - redis-data-0 (5Gi) - with-infra only                 │ │
 │  └─────────────────────────────────────────────────────────┘ │
@@ -169,10 +169,10 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 |---|---|---|
 | redis-host | redis | Redis 主机地址 |
 | redis-port | 6379 | Redis 端口 |
-| storage-base-path | /var/lib/skillhub/storage | 技能存储路径 |
-| skillhub-storage-provider | local | 存储类型（local/s3） |
+| storage-base-path | /var/lib/erp/storage | 技能存储路径 |
+| erp-storage-provider | local | 存储类型（local/s3） |
 | skill-scanner-enabled | true | 是否启用扫描器 |
-| skill-scanner-url | http://skillhub-scanner:8000 | 扫描器地址 |
+| skill-scanner-url | http://erp-scanner:8000 | 扫描器地址 |
 | skill-scanner-mode | upload | 扫描模式 |
 | bootstrap-admin-enabled | true | 是否创建默认管理员 |
 | bootstrap-admin-user-id | docker-admin | 管理员用户 ID |
@@ -198,7 +198,7 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 
 **本地存储（默认）**
 
-默认使用本地文件存储，数据保存在 PVC `skillhub-storage-pvc` 中。
+默认使用本地文件存储，数据保存在 PVC `erp-storage-pvc` 中。
 
 **S3/OSS 存储**
 
@@ -206,22 +206,22 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 
 1. 修改 ConfigMap：
 ```yaml
-skillhub-storage-provider: s3
+erp-storage-provider: s3
 ```
 
 2. 在 Secret 中添加：
 ```yaml
-skillhub-storage-s3-access-key: your-access-key
-skillhub-storage-s3-secret-key: your-secret-key
+erp-storage-s3-access-key: your-access-key
+erp-storage-s3-secret-key: your-secret-key
 ```
 
 3. 在 backend-deployment.yaml 中添加环境变量：
 ```yaml
-- name: SKILLHUB_STORAGE_S3_ENDPOINT
+- name: ERP_STORAGE_S3_ENDPOINT
   value: https://oss-cn-shanghai.aliyuncs.com
-- name: SKILLHUB_STORAGE_S3_BUCKET
-  value: skillhub-prod
-- name: SKILLHUB_STORAGE_S3_REGION
+- name: ERP_STORAGE_S3_BUCKET
+  value: erp-prod
+- name: ERP_STORAGE_S3_REGION
   value: cn-shanghai
 ```
 
@@ -229,7 +229,7 @@ skillhub-storage-s3-secret-key: your-secret-key
 
 | PVC | 大小 | 说明 |
 |-----|------|------|
-| skillhub-storage-pvc | 10Gi | 技能文件存储 |
+| erp-storage-pvc | 10Gi | 技能文件存储 |
 | postgres-data-0 | 10Gi | PostgreSQL 数据（with-infra only） |
 | redis-data-0 | 5Gi | Redis 数据（with-infra only） |
 
@@ -237,9 +237,9 @@ skillhub-storage-s3-secret-key: your-secret-key
 
 | 组件 | 镜像 |
 |---|---|
-| 后端服务 | ghcr.io/iflytek/skillhub-server:latest |
-| 前端服务 | ghcr.io/iflytek/skillhub-web:latest |
-| 扫描器 | ghcr.io/iflytek/skillhub-scanner:latest |
+| 后端服务 | ghcr.io/iflytek/erp-server:latest |
+| 前端服务 | ghcr.io/iflytek/erp-web:latest |
+| 扫描器 | ghcr.io/iflytek/erp-scanner:latest |
 | PostgreSQL | postgres:16-alpine |
 | Redis | redis:7-alpine |
 
@@ -258,7 +258,7 @@ skillhub-storage-s3-secret-key: your-secret-key
 
 ```bash
 # 检查 PVC 是否绑定
-kubectl get pvc -n skillhub
+kubectl get pvc -n erp
 
 # 检查节点资源
 kubectl describe node <node-name>
@@ -273,30 +273,30 @@ kubectl create secret docker-registry ghcr-secret \
   --docker-server=ghcr.io \
   --docker-username=<GitHub用户名> \
   --docker-password=<GitHub Token> \
-  -n skillhub
+  -n erp
 ```
 
 ### 数据库连接失败
 
 ```bash
 # 检查 PostgreSQL 是否就绪
-kubectl logs postgres-0 -n skillhub
+kubectl logs postgres-0 -n erp
 
 # 检查 Secret 配置
-kubectl get secret skillhub-secret -n skillhub -o yaml
+kubectl get secret erp-secret -n erp -o yaml
 ```
 
 ### 查看日志
 
 ```bash
 # 后端日志
-kubectl logs -l app.kubernetes.io/name=skillhub-server -n skillhub -f
+kubectl logs -l app.kubernetes.io/name=erp-server -n erp -f
 
 # 前端日志
-kubectl logs -l app.kubernetes.io/name=skillhub-web -n skillhub -f
+kubectl logs -l app.kubernetes.io/name=erp-web -n erp -f
 
 # 扫描器日志
-kubectl logs -l app.kubernetes.io/name=skillhub-scanner -n skillhub -f
+kubectl logs -l app.kubernetes.io/name=erp-scanner -n erp -f
 ```
 
 ## 清理
@@ -306,5 +306,5 @@ kubectl logs -l app.kubernetes.io/name=skillhub-scanner -n skillhub -f
 kubectl delete -k overlays/with-infra/  # 或 overlays/external/
 
 # 删除命名空间
-kubectl delete namespace skillhub
+kubectl delete namespace erp
 ```

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Release entrypoint for the SkillHub CLI.
+# Release entrypoint for the Erp CLI.
 #
 # Runs local build-and-test (lint, typecheck, test, build), bumps the version
 # in cli/package.json, pushes a release branch, and opens a PR to main.
@@ -270,7 +270,7 @@ git tag $TAG origin/main
 git push origin $TAG
 \`\`\`
 
-Watch the release: https://github.com/iflytek/skillhub/actions/workflows/release-cli.yml"
+Watch the release: https://github.com/suesea/erp/actions/workflows/release-cli.yml"
 
 gh pr create \
     --base main \

@@ -12,8 +12,8 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.iflytek.skillhub</groupId>
-    <artifactId>skillhub-parent</artifactId>
+    <groupId>com.suesea.erp</groupId>
+    <artifactId>erp-parent</artifactId>
     <version>0.1.0</version>
     <packaging>pom</packaging>
 
@@ -25,45 +25,45 @@
     </properties>
 
     <modules>
-        <module>skillhub-app</module>
-        <module>skillhub-domain</module>
-        <module>skillhub-auth</module>
-        <module>skillhub-search</module>
-        <module>skillhub-storage</module>
-        <module>skillhub-infra</module>
-        <module>skillhub-notification</module>
+        <module>erp-app</module>
+        <module>erp-domain</module>
+        <module>erp-auth</module>
+        <module>erp-search</module>
+        <module>erp-storage</module>
+        <module>erp-infra</module>
+        <module>erp-notification</module>
     </modules>
 
     <dependencyManagement>
         <dependencies>
             <dependency>
-                <groupId>com.iflytek.skillhub</groupId>
-                <artifactId>skillhub-domain</artifactId>
+                <groupId>com.suesea.erp</groupId>
+                <artifactId>erp-domain</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.skillhub</groupId>
-                <artifactId>skillhub-auth</artifactId>
+                <groupId>com.suesea.erp</groupId>
+                <artifactId>erp-auth</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.skillhub</groupId>
-                <artifactId>skillhub-search</artifactId>
+                <groupId>com.suesea.erp</groupId>
+                <artifactId>erp-search</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.skillhub</groupId>
-                <artifactId>skillhub-storage</artifactId>
+                <groupId>com.suesea.erp</groupId>
+                <artifactId>erp-storage</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.skillhub</groupId>
-                <artifactId>skillhub-infra</artifactId>
+                <groupId>com.suesea.erp</groupId>
+                <artifactId>erp-infra</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.skillhub</groupId>
-                <artifactId>skillhub-notification</artifactId>
+                <groupId>com.suesea.erp</groupId>
+                <artifactId>erp-notification</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

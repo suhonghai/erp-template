@@ -38,13 +38,13 @@ erp-template/
 │   ├── src/api/                接口封装（/api 前缀，同源）
 │   └── src/utils/request.js    axios 封装（Session Cookie / 多成功码 / 401 跳登录）
 ├── backend/                    Spring Boot 后端（七模块）
-│   ├── skillhub-app/           → 待改名 erp-app
-│   ├── skillhub-auth/          → erp-auth
-│   ├── skillhub-domain/        → erp-domain
-│   ├── skillhub-infra/         → erp-infra
-│   ├── skillhub-search/        → erp-search
-│   ├── skillhub-storage/       → erp-storage
-│   └── skillhub-notification/  → erp-notification
+│   ├── erp-app/           → 待改名 erp-app
+│   ├── erp-auth/          → erp-auth
+│   ├── erp-domain/        → erp-domain
+│   ├── erp-infra/         → erp-infra
+│   ├── erp-search/        → erp-search
+│   ├── erp-storage/       → erp-storage
+│   └── erp-notification/  → erp-notification
 ├── deploy/
 │   ├── docker-compose.release.yml  生产编排（后端+前端+PG+Redis）
 │   ├── .env.release.example        全部配置项模板
@@ -118,7 +118,7 @@ erp-template/
 | **富文本编辑器** | ⬜ 只有示例页里的 textarea 版本，未接专业编辑器（按「不装第三方依赖」的约定留空） |
 | **库存 / 应收应付 / 报表** | ⬜ 未做 —— 单据引擎只到「单据 + 审批」，库存扣减与财务凭证还没写 |
 | **审批流的会签 / 或签 / 条件分支** | ⬜ 未做 —— 当前是「按节点顺序、按角色审批」的串行模型，COPY 节点只抄送不阻塞 |
-| **包名/模块名仍是 `skillhub-*`** | ⬜ 未改（见 `docs/extend.md` 的说明） |
+| **包名/模块名仍是 `erp-*`** | ⬜ 未改（见 `docs/extend.md` 的说明） |
 
 ## 二次开发
 
@@ -132,7 +132,7 @@ erp-template/
 | 来源 | 用途 | 许可 |
 |---|---|---|
 | [vue-admin-better](https://github.com/zxwk1998/vue-admin-better)（Vue3 版） | 前端基线 | MIT |
-| [skillhub-me](https://github.com/suhonghai/skillhub-me) 的 `server/` + `deploy/` | 后端与部署基线 | Apache-2.0 |
+| [erp-me](https://github.com/suhonghai/erp-me) 的 `server/` + `deploy/` | 后端与部署基线 | Apache-2.0 |
 
 许可证全文见 `deploy/LICENSE.frontend` 与 `deploy/LICENSE.backend`。
 ★ 两个许可都允许商用闭源分发，**保留上游版权声明与 LICENSE 文件**。

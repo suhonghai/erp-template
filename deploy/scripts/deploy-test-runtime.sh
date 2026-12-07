@@ -8,7 +8,7 @@ Usage: scripts/deploy-test-runtime.sh [options]
 
 Options:
   --host <host>              Remote SSH host
-  --user <user>              Remote SSH user. Default: skillhub-deploy
+  --user <user>              Remote SSH user. Default: erp-deploy
   --port <port>              Remote SSH port. Default: 22
   --key-file <path>          SSH private key for deployment
   --deploy-tag <tag>         Floating image tag to deploy
@@ -20,7 +20,7 @@ EOF
 }
 
 ssh_host=""
-ssh_user="skillhub-deploy"
+ssh_user="erp-deploy"
 ssh_port="22"
 ssh_key_file=""
 deploy_tag=""
@@ -119,7 +119,7 @@ merged_sha="$3"
 pr_csv="$4"
 run_url="${5:-}"
 
-sudo /usr/local/bin/skillhub-test-deploy \
+sudo /usr/local/bin/erp-test-deploy \
   --deploy-tag "${deploy_tag}" \
   --immutable-tag "${immutable_tag}" \
   --merged-sha "${merged_sha}" \
