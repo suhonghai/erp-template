@@ -72,17 +72,17 @@ run_db() {
   head_ "3. 关键表"
   local missing=0
   for t in user_account role permission sys_menu sys_role_menu \
-           sys_md_partner sys_md_item sys_md_warehouse sys_md_unit sys_md_currency \
-           sys_document sys_document_item sys_document_log sys_document_sequence \
-           sys_approval_template sys_approval_node sys_approval_instance sys_approval_record \
-           sys_attachment sys_dict_type sys_config sys_notice sys_dept sys_post audit_log; do
+           sys_attachment audit_log local_credential identity_binding api_token \
+           user_role_binding role_permission namespace namespace_member notification \
+           notification_preference idempotency_record profile_change_request \
+           password_reset_request account_merge_request; do
     exists=$(psql_ "SELECT count(*) FROM information_schema.tables WHERE table_name='$t'")
     if [ "${exists:-0}" != "1" ]; then
       bad "缺表：$t"
       missing=$((missing+1))
     fi
   done
-  [ "$missing" = "0" ] && ok "关键表齐全（24 张）"
+  [ "$missing" = "0" ] && ok "核心表齐全（模板底座必备）"
 
   head_ "4. skill 遗留表已清除"
   local leftover
@@ -135,24 +135,38 @@ except Exception:
     "/api/v1/auth/me" \
     "/api/v1/auth/menu" \
     "/api/v1/admin/menus/tree" \
-    "/api/v1/admin/md/partners?page=0&size=5" \
-    "/api/v1/admin/md/items?page=0&size=5" \
-    "/api/v1/admin/md/warehouses?page=0&size=5" \
-    "/api/v1/admin/md/units?page=0&size=5" \
-    "/api/v1/admin/md/currencies?page=0&size=5" \
-    "/api/v1/admin/documents?page=0&size=5" \
-    "/api/v1/admin/document-sequences?page=0&size=5" \
-    "/api/v1/admin/approval-templates?page=0&size=5" \
-    "/api/v1/admin/approval-instances?page=0&size=5" \
-    "/api/v1/admin/approval-tasks?page=0&size=5" \
-    "/api/v1/admin/dicts?page=0&size=5" \
-    "/api/v1/admin/depts/tree"; do
+    "/api/v1/admin/users?page=0&size=5" \
+    "/api/v1/admin/roles?page=0&size=5" \
+    "/api/v1/admin/permissions"; do
     c=$(curl -s -b "$cookie" -o /dev/null -w '%{http_code}' "$BASE_URL$ep")
     case "$c" in
       200) ok "GET $ep → 200" ;;
       401) bad "GET $ep → 401（Session 失效）" ;;
       *)   bad "GET $ep → $c" ;;
     esac
+  done
+
+  # ★ 已删除的业务模块：接口必须返回 404（确认真的删干净了，不是只删了菜单）
+  head_ "5b. 已删模块的接口应不可达（404）"
+  for ep in \
+    "/api/v1/admin/dicts" \
+    "/api/v1/admin/dict-items" \
+    "/api/v1/admin/configs" \
+    "/api/v1/admin/notices" \
+    "/api/v1/admin/depts/tree" \
+    "/api/v1/admin/posts" \
+    "/api/v1/admin/md/partners" \
+    "/api/v1/admin/documents" \
+    "/api/v1/admin/document-sequences" \
+    "/api/v1/admin/approval-templates" \
+    "/api/v1/admin/approval-instances" \
+    "/api/v1/admin/approval-tasks"; do
+    c=$(curl -s -b "$cookie" -o /dev/null -w '%{http_code}' "$BASE_URL$ep")
+    if [ "$c" = "404" ]; then
+      ok "GET $ep → 404（已删除）"
+    else
+      bad "GET $ep → $c（应该是 404，说明没删干净）"
+    fi
   done
 
   # 附件上传 → 下载

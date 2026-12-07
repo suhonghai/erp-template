@@ -22,6 +22,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Translates application, domain, auth, and infrastructure exceptions into the platform's JSON API
@@ -142,6 +144,20 @@ public class GlobalExceptionHandler {
         logHandledException(HttpStatus.REQUEST_TIMEOUT, "error.request.timeout", request);
         return ResponseEntity.status(HttpStatus.REQUEST_TIMEOUT).body(
                 apiResponseFactory.error(408, "error.request.timeout"));
+    }
+
+    /**
+     * 未匹配到任何 Controller 的请求路径。
+     *
+     * <p>没有这个处理器的话，未知路径会掉进 {@link #handleGlobalException} 的兜底分支，
+     * 统一返回 500 —— 「接口不存在」被伪装成「服务器炸了」。删掉某个模块的接口之后，
+     * 老前端调这些路径会拿到 500，排查成本很高。这里显式回 404。
+     */
+    @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
+    public ResponseEntity<ApiResponse<Void>> handleNotFound(Exception ex, HttpServletRequest request) {
+        logHandledException(HttpStatus.NOT_FOUND, "error.notFound", request);
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                apiResponseFactory.error(404, "error.notFound"));
     }
 
     @ExceptionHandler(Exception.class)
