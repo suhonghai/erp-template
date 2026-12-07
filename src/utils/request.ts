@@ -185,10 +185,13 @@ instance.interceptors.response.use(
     // ★ ERP 模板改造点：鉴权失败(401)、无权限(403)、限流(429)以及登录接口都不重试，
     // 否则一次密码错误会被放大成 4 次请求，容易触发后端的登录限流
     const errorStatus = error.response && error.response.status;
+    // ★ 4xx 全部不重试 —— 它是「请求本身有问题」（参数错、格式错、鉴权失败…），
+    //   重发同样的请求结果不会变，只会把 1 次失败放大成 4 次。
+    //   之前只排除了 401/403/429，结果注册页密码只有 6 位（后端要求 8 位）时
+    //   一次点击发了 4 个请求，Network 面板里一片红。
+    //   只有 5xx（服务端错误）和网络中断才值得重试。
     const noRetry =
-      errorStatus === 401 ||
-      errorStatus === 403 ||
-      errorStatus === 429 ||
+      (errorStatus >= 400 && errorStatus < 500) ||
       isLoginApi(config && config.url);
     if (config && (config as any).retry && !noRetry) {
       // 设置当前重试次数

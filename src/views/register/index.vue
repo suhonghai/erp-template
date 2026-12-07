@@ -133,8 +133,11 @@ const state = reactive({
       { required: true, trigger: "blur", message: "请输入密码" },
       {
         validator: (rule, value, callback) => {
-          if (!isPassword(value)) {
-            callback(new Error("密码不能少于6位"));
+          // ★ 规则与后端 PasswordPolicyValidator 一致：≥8 位 + ≥3 种字符类型
+          if (!value || value.length < 8) {
+            callback(new Error("密码至少需要 8 位"));
+          } else if (!isPassword(value)) {
+            callback(new Error("密码需包含数字、大小写字母、符号中的至少 3 种"));
           } else {
             callback();
           }

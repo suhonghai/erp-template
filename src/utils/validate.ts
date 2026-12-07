@@ -14,8 +14,20 @@ export function isExternal(path: string): boolean {
  * @param str 密码
  * @returns 是否满足长度要求
  */
+/**
+ * 判断密码是否符合后端的密码策略。
+ *
+ * ★ 与后端 `PasswordPolicyValidator` 保持一致：**至少 8 位 + 至少 3 种字符类型**
+ *   （数字 / 小写字母 / 大写字母 / 符号）。
+ *   之前这里只判 6 位，前端放行、后端拒绝 —— 用户点了才知道密码不合规，
+ *   还伴随 3 次无意义重试。
+ */
 export function isPassword(str: string): boolean {
-  return str.length >= 6
+  if (!str || str.length < 8) return false;
+  const types = [/[0-9]/, /[a-z]/, /[A-Z]/, /[^0-9a-zA-Z]/].filter((re) =>
+    re.test(str)
+  ).length;
+  return types >= 3;
 }
 
 /**

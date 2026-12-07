@@ -143,7 +143,7 @@ const state = reactive({
       {
         validator: (rule, value, callback) => {
           if (!isPassword(value)) {
-            callback(new Error("密码长度必须大于等于6位"));
+            callback(new Error("密码至少 8 位，且需包含 3 种字符类型"));
           } else {
             callback();
           }
@@ -216,7 +216,7 @@ const handleLogin = () => {
   loginForm.value?.validate(async (valid) => {
     if (valid) {
       if (!isPassword(state.form.password)) {
-        ElMessage.error("密码长度必须大于等于6位");
+        ElMessage.error("密码至少 8 位，且需包含 3 种字符类型");
         return;
       }
 
