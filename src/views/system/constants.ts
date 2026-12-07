@@ -1,6 +1,6 @@
 /**
  * ★ 系统管理模块公用常量
- *   后端新模块（字典/参数/公告/部门/岗位）的 status 取值约定为：
+ *   status 取值约定为：
  *     "1" = 启用，"0" = 停用
  *   如果后端改成 ACTIVE/DISABLED 或别的约定，只需要改这一个文件。
  */
@@ -9,12 +9,6 @@
 export const STATUS_OPTIONS = [
   { label: "启用", value: "1", type: "success" },
   { label: "停用", value: "0", type: "info" },
-];
-
-/** 公告类型 */
-export const NOTICE_TYPE_OPTIONS = [
-  { label: "通知公告", value: "1" },
-  { label: "系统公告", value: "2" },
 ];
 
 /** 用户状态（后端 UserStatus 枚举） */

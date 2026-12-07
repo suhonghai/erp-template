@@ -43,13 +43,6 @@
         clearable
         @update:model-value="setValue(field.prop, $event)"
       />
-      <dict-select
-        v-else-if="field.type === 'dict'"
-        :model-value="form[field.prop]"
-        :dict-type="field.dictType"
-        :placeholder="field.placeholder || `请选择${field.label}`"
-        @update:model-value="setValue(field.prop, $event)"
-      />
       <tree-select
         v-else-if="field.type === 'tree'"
         :model-value="form[field.prop]"
@@ -73,10 +66,9 @@
  * ★ ERP 通用查询区组件
  *   纯表单组件，不自带取数逻辑 —— 查询条件由父页面通过 v-model 持有。
  *   fields: [{ prop, label, type, options, placeholder }]
- *   type 支持 input / select / date / daterange / dict / tree
+ *   type 支持 input / select / date / daterange / tree
  */
 import { reactive, watch } from "vue";
-import DictSelect from "./DictSelect.vue";
 import TreeSelect from "./TreeSelect.vue";
 
 defineOptions({

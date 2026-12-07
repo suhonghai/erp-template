@@ -9,7 +9,7 @@
  *
  * 权限来源：`useUserStore().permissions`
  *   = 角色派生标识（admin / user…）+ 后端 /auth/me 下发的 RBAC 权限码
- *   （如 system:user:create、masterdata:product:list）。
+ *   （如 system:user:create、system:menu:create）。
  *
  * ★ 为什么用 mounted 而不是 inserted：
  *   `inserted` 是 Vue 2 的钩子，Vue 3 只认 mounted / updated，写 inserted 等于**永远不生效**。

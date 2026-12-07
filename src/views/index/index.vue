@@ -75,8 +75,8 @@
           </template>
           <ul class="tips">
             <li>
-              系统底座已内置：登录鉴权、角色权限、组织架构、数据字典、系统参数、
-              通知公告、审计日志、附件存储、限流幂等、多租户、Docker 部署与 HTTPS 证书。
+              系统底座已内置：登录鉴权、角色权限、菜单管理、审计日志、附件存储、
+              限流幂等、多租户、Docker 部署与 HTTPS 证书。
             </li>
             <li>
               业务模块（客户/商品/订单/出入库/应收应付…）默认为空，需要时告诉 AI
@@ -98,14 +98,9 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  Bell,
-  Collection,
-  Grid,
-  Postcard,
+  Key,
+  List,
   Refresh,
-  Setting,
-  Share,
-  Tools,
   User,
 } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
@@ -184,13 +179,8 @@ async function checkHealth() {
 /* ---------------------------------------------------------------- 快捷入口 */
 const shortcuts = [
   { name: '用户管理', desc: '账号与角色', path: '/system/user', icon: User },
-  { name: '数据字典', desc: '下拉选项来源', path: '/system/dict', icon: Collection },
-  { name: '参数配置', desc: '系统运行参数', path: '/system/config', icon: Tools },
-  { name: '部门架构', desc: '组织与层级', path: '/system/dept', icon: Share },
-  { name: '岗位管理', desc: '职务定义', path: '/system/post', icon: Postcard },
-  { name: '通知公告', desc: '全员公告', path: '/system/notice', icon: Bell },
-  { name: '组件示例', desc: '公共组件与代码', path: '/components/erp', icon: Grid },
-  { name: '系统设置', desc: '主题与偏好', path: '/settings/index', icon: Setting },
+  { name: '角色权限', desc: '角色与菜单分配', path: '/system/role', icon: Key },
+  { name: '菜单管理', desc: '侧边栏菜单配置', path: '/system/menu', icon: List },
 ]
 
 function go(item: { name: string; path: string }) {

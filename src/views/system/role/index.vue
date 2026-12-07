@@ -458,7 +458,6 @@ const GROUP_LABELS: Record<string, string> = {
   system: "系统管理",
   user: "用户与账号",
   audit: "审计",
-  masterdata: "主数据",
 };
 
 const permGroups = computed(() => {
