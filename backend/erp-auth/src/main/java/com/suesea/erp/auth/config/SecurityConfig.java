@@ -148,9 +148,14 @@ public class SecurityConfig {
                     new AntPathRequestMatcher("/api/**")
                 )
             )
+            // ★ logout 直接返回 200，不要用 logoutSuccessUrl("/") 的 302 重定向：
+            //   302 会让前端 axios 跟随重定向，而重定向目标 "/" 被解析成
+            //   http://localhost/（丢了端口）→ ERR_CONNECTION_REFUSED，
+            //   还可能触发前端重试，连累整个登出流程变慢。
             .logout(logout -> logout
                 .logoutUrl("/api/v1/auth/logout")
-                .logoutSuccessUrl("/")
+                .logoutSuccessHandler((request, response, authentication) ->
+                        response.setStatus(HttpServletResponse.SC_OK))
                 .invalidateHttpSession(true)
                 .deleteCookies("SESSION")
             )

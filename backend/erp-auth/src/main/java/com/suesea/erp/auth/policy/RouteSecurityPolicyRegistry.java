@@ -173,8 +173,29 @@ public class RouteSecurityPolicyRegistry {
         return path.startsWith("/api/");
     }
 
+    /**
+     * ★ 这些接口**不依赖登录上下文**，解析 session 反而有害。
+     *
+     *   背景：AuthContextFilter 对所有 /api/ 路径都会去读 session、解析当前用户。
+     *   但「图形验证码」这类接口是给登录页用的匿名接口 —— 如果浏览器还带着一个
+     *   **已失效**的 SESSION cookie（session 过期 / Redis TTL 到 / 换环境后残留），
+     *   解析 session 就会失败并返回 401，
+     *   结果是登录页连验证码都取不到，用户直接卡在登录页进不去。
+     *
+     *   这里把它们排除出上下文投影范围：匿名接口就让它匿名。
+     */
+    private static final Set<String> CONTEXT_FREE_PATHS = Set.of(
+            "/api/v1/auth/captcha",
+            "/api/v1/auth/providers",
+            "/api/v1/auth/methods",
+            "/api/v1/health",
+            "/api/v1/check");
+
     public boolean shouldProjectRequestContext(String path) {
-        return path != null && path.startsWith("/api/");
+        if (path == null || !path.startsWith("/api/")) {
+            return false;
+        }
+        return !CONTEXT_FREE_PATHS.contains(path);
     }
 
     private boolean isApiPath(String path) {
