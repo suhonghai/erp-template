@@ -66,6 +66,7 @@ import { recordRoute } from "@/config";
 // ★ ERP 模板改造点：Vuex → Pinia
 import { useUserStore } from "@/stores/user";
 import { useSettingsStore } from "@/stores/settings";
+import { resetRouter } from "@/router";
 import {
   ArrowDown,
   User,
@@ -125,12 +126,22 @@ const personalCenter = () => {
   });
 };
 
-const logout = () => {
-  userStore.logout();
-  if (recordRoute) {
-    const fullPath = route.fullPath;
-    router.push(`/login?redirect=${fullPath}`);
-  }
+const logout = async () => {
+  // ★ 顺序很重要：
+  //   1) 先**同步**清掉本地登录态 —— 否则路由守卫看到 accessToken 还在，
+  //      会把 /login 又弹回首页（用户看到的就是「点了没反应」）；
+  //   2) 重置动态路由；
+  //   3) ★ 等后端登出接口返回再跳转 —— 后端要靠这个请求清掉 SESSION cookie
+  //      （cookie 是 HttpOnly，前端删不掉）。如果先跳转再发请求，
+  //      组件卸载会中断请求，cookie 清不掉 → 登录页请求验证码会带失效 cookie → 401。
+  //      本地这个请求通常 100ms 内完成，比上游的整页 reload（2 秒+）快得多。
+  userStore.resetAccessToken();
+  await resetRouter();
+  await userStore.logout().catch(() => {
+    /* 后端登出失败无所谓，本地登录态已经清了 */
+  });
+  const target = recordRoute ? `/login?redirect=${route.fullPath}` : "/login";
+  await router.push(target);
 };
 </script>
 

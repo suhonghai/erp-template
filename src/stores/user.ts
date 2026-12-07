@@ -219,16 +219,24 @@ export const useUserStore = defineStore('user', {
     /**
      * 登出：调后端登出接口 → 清前端登录态 → 重置路由 → 刷新页面。
      */
+    /**
+     * 登出：清前端登录态 → 重置动态路由 → 调后端登出接口。
+     *
+     * ★ 这里**不再调 `location.reload()`**：
+     *   上游用它来清缓存，但整页刷新意味着所有 JS/CSS 重新下载执行 ——
+     *   实测要等 2 秒以上才看到登录页，而且会和调用方的 `router.push('/login')`
+     *   抢路（reload 把刚跳过去的路由又刷没了）。
+     *   现在改成：本地状态同步清掉、路由交给调用方跳转，接口请求放后台。
+     */
     async logout(): Promise<void> {
+      this.resetAccessToken()
+      await resetRouter()
       try {
         await logoutApi()
       } catch (error) {
         // 后端登出是 302 跳回前端首页，这里即使报错也要把前端登录态清掉
         console.warn('登出接口调用失败，仍在前端清理登录态:', error)
       }
-      await this.resetAccessToken()
-      await resetRouter()
-      location.reload()
     },
 
     /**

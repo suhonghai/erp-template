@@ -222,11 +222,19 @@ function buildMenuMeta(node: any): RouteItem {
   if (node.permissionCode) {
     meta.permissions = [String(node.permissionCode)]
   }
-  const path = normalizeRoutePath(node.path)
-  if (path && HIDDEN_IN_MENU_PATHS.includes(path)) {
-    meta.hidden = true
-  }
   return meta
+}
+
+/**
+ * ★ 判断某个菜单路径是否要「只在侧边栏隐藏、但路由仍可访问」。
+ *
+ *   侧边栏菜单项的渲染条件是 `v-if="!item.hidden"` ——
+ *   看的是**路由对象顶层的 hidden 属性**，不是 meta.hidden。
+ *   所以标记必须加在路由对象上，加在 meta 里不生效（踩过一次：
+ *   侧边栏照样显示「个人中心」）。
+ */
+function isHiddenInMenu(path: string): boolean {
+  return !!path && HIDDEN_IN_MENU_PATHS.includes(path)
 }
 
 /**
@@ -302,6 +310,7 @@ function convertMenuNodes(nodes: any[], topLevel: boolean): RouteItem[] {
         name: `Menu${node.id}`,
         component: () => import('@/layouts/index.vue'),
         meta,
+        hidden: isHiddenInMenu(menuPath),
         children: [
           {
             path: '',
@@ -317,6 +326,7 @@ function convertMenuNodes(nodes: any[], topLevel: boolean): RouteItem[] {
         name: `Menu${node.id}`,
         component: view,
         meta,
+        hidden: isHiddenInMenu(menuPath),
       })
     }
   })
