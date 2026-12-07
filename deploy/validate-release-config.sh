@@ -101,7 +101,7 @@ require_non_empty ERP_PUBLIC_BASE_URL
 validate_url ERP_PUBLIC_BASE_URL
 validate_no_trailing_slash ERP_PUBLIC_BASE_URL
 
-reject_values POSTGRES_PASSWORD "change-this-postgres-password" "replace-me-postgres-password" "erp_demo" "erp_dev" "skillhub_demo" "skillhub_dev"
+reject_values POSTGRES_PASSWORD "change-this-postgres-password" "replace-me-postgres-password" "erp_demo" "erp_dev" "erp_demo" "erp_dev"
 reject_values ERP_BOOTSTRAP_ADMIN_PASSWORD "replace-this-admin-password" "replace-me-admin-password" "ChangeMe!2026" "Admin@2026" "Admin@12345"
 if [ "${ERP_BOOTSTRAP_ADMIN_ENABLED:-false}" = "true" ]; then
   require_non_empty ERP_BOOTSTRAP_ADMIN_PASSWORD

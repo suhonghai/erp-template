@@ -5,11 +5,11 @@
 #   sh deploy/validate-release-config.sh deploy/.env   # 启动前校验
 #   docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
 #
-# ★ 相对上游 skillhub-me 的改造：
+# ★ 相对上游 erp-me 的改造：
 #   · 去掉 skill-scanner 服务（那是给「技能包」做安全扫描的，ERP 用不上）
-#   · 变量前缀 SKILLHUB_* → ERP_*
+#   · 变量前缀 ERP_* → ERP_*
 #   · 去掉 OAuth 的 local-placeholder 占位（不填就不启用）
-#   · 存储卷改名 skillhub_storage → erp_storage
+#   · 存储卷改名 erp_storage → erp_storage
 
 services:
   postgres:

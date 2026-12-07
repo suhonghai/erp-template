@@ -1,6 +1,6 @@
-# SkillHub — AGENTS.md
+# Erp — AGENTS.md
 
-**SkillHub** is an **enterprise-grade, self-hosted agent skill registry** for publishing,
+**Erp** is an **enterprise-grade, self-hosted agent skill registry** for publishing,
 discovering, and managing reusable skill packages across an organization. It provides a **REST API
 backend**, a **React web UI**, a **security scanner**, and a **ClawHub CLI compatibility layer**.
 
@@ -21,9 +21,9 @@ backend**, a **React web UI**, a **security scanner**, and a **ClawHub CLI compa
 ## Directory Map
 
 ```
-skillhub/
+erp/
 ├── server/                          # Maven multi-module Spring Boot backend
-│   ├── skillhub-app/                # Application layer: bootstrap, controllers, assembly
+│   ├── erp-app/                # Application layer: bootstrap, controllers, assembly
 │   │   ├── bootstrap/               # Bootstrap admin & local dev data initializers
 │   │   ├── compat/                  # ClawHub CLI compatibility layer controllers
 │   │   ├── config/                  # Spring configuration classes
@@ -43,9 +43,9 @@ skillhub/
 │   │   ├── service/                 # App services (workflow orchestration)
 │   │   ├── stream/                  # SSE streaming endpoints
 │   │   ├── task/                    # Background task scheduling
-│   │   └── SkillhubApplication.java # Spring Boot entry point
+│   │   └── ErpApplication.java # Spring Boot entry point
 │   │
-│   ├── skillhub-domain/             # Domain layer: entities, rules, services (innermost)
+│   ├── erp-domain/             # Domain layer: entities, rules, services (innermost)
 │   │   ├── audit/                   # AuditLog entity, repository, service
 │   │   ├── auth/                    # Password reset entities
 │   │   ├── event/                   # Domain event classes (SkillPublishedEvent, etc.)
@@ -65,7 +65,7 @@ skillhub/
 │   │   ├── social/                  # Star, rating, subscription entities
 │   │   └── user/                    # UserAccount, profile moderation
 │   │
-│   ├── skillhub-auth/               # Authentication & authorization
+│   ├── erp-auth/               # Authentication & authorization
 │   │   ├── config/                  # Spring Security configuration
 │   │   ├── device/                  # OAuth Device Flow for CLI auth
 │   │   ├── identity/                # Identity binding service
@@ -77,18 +77,18 @@ skillhub/
 │   │   ├── token/                   # API token management
 │   │   └── user/                    # User-related auth services
 │   │
-│   ├── skillhub-search/             # Search SPI + PostgreSQL full-text implementation
+│   ├── erp-search/             # Search SPI + PostgreSQL full-text implementation
 │   │   ├── postgres/                # PostgresFullTextIndexService, QueryService
 │   │   └── service/                 # Search SPI interfaces
 │   │
-│   ├── skillhub-storage/            # Object storage SPI
+│   ├── erp-storage/            # Object storage SPI
 │   │   ├── local/                   # LocalFileStorageService
 │   │   └── s3/                      # S3StorageService (AWS SDK v2)
 │   │
-│   ├── skillhub-infra/              # Infrastructure: JPA repos, utilities
+│   ├── erp-infra/              # Infrastructure: JPA repos, utilities
 │   │   └── repository/              # Spring Data JPA repository implementations
 │   │
-│   ├── skillhub-notification/       # Notification service (SSE, email)
+│   ├── erp-notification/       # Notification service (SSE, email)
 │   │   ├── domain/                  # Notification domain model
 │   │   ├── service/                 # Notification delivery services
 │   │   └── sse/                     # SSE endpoint support
@@ -146,7 +146,7 @@ skillhub/
 │
 ├── docs/                            # Design documents (source of truth)
 │   ├── prds/                        # Product requirement documents
-│   ├── skillhub/                    # VitePress user guide source
+│   ├── erp/                    # VitePress user guide source
 │   └── superpowers/                 # Internal tooling docs
 │
 ├── document/                        # VitePress documentation site (published)
@@ -190,20 +190,20 @@ skillhub/
 
 | Task | Where to Look |
 |------|---------------|
-| Add REST endpoint | `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/` |
-| Add domain entity/service | `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/` |
-| Add auth logic | `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/` |
-| Add search logic | `server/skillhub-search/src/main/java/com/iflytek/skillhub/search/` |
-| Add query repository | `server/skillhub-app/src/main/java/com/iflytek/skillhub/repository/` |
-| Change RBAC/roles | `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/rbac/` |
-| Change skill validation | `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/validation/` |
+| Add REST endpoint | `server/erp-app/src/main/java/com/suesea/erp/controller/` |
+| Add domain entity/service | `server/erp-domain/src/main/java/com/suesea/erp/domain/` |
+| Add auth logic | `server/erp-auth/src/main/java/com/suesea/erp/auth/` |
+| Add search logic | `server/erp-search/src/main/java/com/suesea/erp/search/` |
+| Add query repository | `server/erp-app/src/main/java/com/suesea/erp/repository/` |
+| Change RBAC/roles | `server/erp-auth/src/main/java/com/suesea/erp/auth/rbac/` |
+| Change skill validation | `server/erp-domain/src/main/java/com/suesea/erp/domain/skill/validation/` |
 | Add frontend page | `web/src/pages/` |
 | Add frontend feature | `web/src/features/` |
 | Add shared component | `web/src/shared/components/` |
 | Change API contract | Backend controller → run `make generate-api` → commit generated file |
 | Add smoke test | `scripts/` (new `.sh` file) |
 | Add E2E test | `web/e2e/` (Playwright) |
-| Add backend test | `server/skillhub-*/src/test/java/` (alongside source module) |
+| Add backend test | `server/erp-*/src/test/java/` (alongside source module) |
 
 ## Critical Rules
 
@@ -211,7 +211,7 @@ skillhub/
 
 - `web/src/api/generated/schema.d.ts` — regenerated via `make generate-api`
 - `document/docs/` — auto-generated user documentation (VitePress)
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/` — some DTOs may be generated
+- `server/erp-app/src/main/java/com/suesea/erp/dto/` — some DTOs may be generated
 
 ### After Making Changes
 
@@ -234,15 +234,15 @@ make staging            # Full staging regression + smoke test
 
 ### File-Specific Requirements
 
-- **Controllers** (`skillhub-app/controller/`) are transport only: extract auth context,
+- **Controllers** (`erp-app/controller/`) are transport only: extract auth context,
   bind request params, wrap responses. No business logic.
-- **App Services** (`skillhub-app/service/`) orchestrate workflows. Do not embed complex
+- **App Services** (`erp-app/service/`) orchestrate workflows. Do not embed complex
   read-model assembly here — extract to query repositories.
-- **Query Repositories** (`skillhub-app/repository/`) handle read-model joins and presentation
+- **Query Repositories** (`erp-app/repository/`) handle read-model joins and presentation
   projection. Named like `*QueryRepository`.
-- **Domain Services** (`skillhub-domain/*/service/`) contain business rules and state transitions.
+- **Domain Services** (`erp-domain/*/service/`) contain business rules and state transitions.
   Return domain objects, not DTOs.
-- **Repository Interfaces** are defined in `skillhub-domain`, implemented in `skillhub-infra`.
+- **Repository Interfaces** are defined in `erp-domain`, implemented in `erp-infra`.
 - **Domain Exceptions** use `LocalizedDomainException` for user-facing messages with i18n keys.
 - **Package-info files** (`package-info.java`) should exist for all packages.
 
@@ -286,7 +286,7 @@ make typecheck-web      # TypeScript check
 ### Testing
 
 ```bash
-make test-backend-app         # Backend unit tests (skillhub-app + dependencies)
+make test-backend-app         # Backend unit tests (erp-app + dependencies)
 make test-backend             # All backend module tests
 make test-frontend            # Frontend unit tests (Vitest)
 make test-e2e-frontend        # Frontend E2E tests (Playwright)
@@ -372,24 +372,24 @@ notification → domain
 storage → (independent) # pure SPI
 ```
 
-**Design intent**: `skillhub-domain` is the innermost layer. It defines entities, repository
+**Design intent**: `erp-domain` is the innermost layer. It defines entities, repository
 interfaces, and domain services without depending on infra, auth, search, or storage.
 
-**Code reality**: `skillhub-domain` declares a Maven dependency on `skillhub-storage`, and several
+**Code reality**: `erp-domain` declares a Maven dependency on `erp-storage`, and several
 domain services (`SkillHardDeleteService`, `SkillDownloadService`, `SkillPublishService`,
 `SkillGovernanceService`, `SkillQueryService`, `SkillStorageDeletionCompensationService`) import
-`com.iflytek.skillhub.storage.ObjectStorageService`. This is an existing deviation from the ideal.
+`com.suesea.erp.storage.ObjectStorageService`. This is an existing deviation from the ideal.
 New code should avoid adding further cross-module dependencies from domain.
 
 ### Repository / Query Boundary
 
 When adding new read logic, follow these rules:
 
-1. **Domain repository ports** (`skillhub-domain`): Aggregate reads, state transitions, rule
+1. **Domain repository ports** (`erp-domain`): Aggregate reads, state transitions, rule
    evaluation. Used by domain services.
-2. **App query repositories** (`com.iflytek.skillhub.repository`): Read-model assembly that joins
+2. **App query repositories** (`com.suesea.erp.repository`): Read-model assembly that joins
    multiple sources, presentation projection. Used by controllers and app services.
-3. **App services** (`com.iflytek.skillhub.service`): Workflow orchestration. Should express "what
+3. **App services** (`com.suesea.erp.service`): Workflow orchestration. Should express "what
    this endpoint does", not "how it assembles DTOs".
 4. **Direct SQL / EntityManager**: Only when necessary, with class-level comment explaining why.
 
@@ -419,12 +419,12 @@ governance overlay rather than a lifecycle state. The current code still defines
 
 ### Namespace Coordinate System
 
-SkillHub uses `@{namespace_slug}/{skill_slug}`:
+Erp uses `@{namespace_slug}/{skill_slug}`:
 - `@global/my-skill` — Platform-level public namespace
 - `@my-team/my-skill` — Team/department namespace
 
 ClawHub CLI compatibility maps:
-| SkillHub | Canonical Slug |
+| Erp | Canonical Slug |
 |----------|---------------|
 | `@global/my-skill` | `my-skill` |
 | `@team-name/my-skill` | `team-name--my-skill` |
@@ -483,7 +483,7 @@ Namespace roles: `OWNER`, `ADMIN`, `MEMBER`
 - Backend: JUnit 5 + Mockito + AssertJ
 - Frontend: Vitest for unit tests, Playwright for E2E
 - **Use `make test-backend-app`** (includes `-am` for dependent modules) — never run
-  `./mvnw -pl skillhub-app clean test` directly, as it can use stale Maven cache artifacts
+  `./mvnw -pl erp-app clean test` directly, as it can use stale Maven cache artifacts
 - Test behaviors, not implementations
 - Use Spring Boot test slices where possible (`@WebMvcTest`, `@DataJpaTest`)
 
@@ -515,19 +515,19 @@ make test-e2e-smoke-frontend  # Playwright smoke (subset of E2E)
 rg "@(Get|Post|Put|Delete|Patch)Mapping" --type java
 
 # Find domain services
-rg "class.*Service" server/skillhub-domain/
+rg "class.*Service" server/erp-domain/
 
 # Find query repositories
-rg "QueryRepository" server/skillhub-app/
+rg "QueryRepository" server/erp-app/
 
 # Find controllers
-rg "@RestController" server/skillhub-app/
+rg "@RestController" server/erp-app/
 
 # Find RBAC role checks
-rg "@PreAuthorize" server/skillhub-app/
+rg "@PreAuthorize" server/erp-app/
 
 # Find skill validation logic
-rg "SkillPackage" server/skillhub-domain/
+rg "SkillPackage" server/erp-domain/
 
 # Find frontend features
 rg "export" web/src/features/
@@ -559,11 +559,11 @@ rg "@EventListener" server/
 - **`.github/workflows/publish-images.yml`** — Docker image publish to GHCR
 
 ### Key Directories
-- **`server/skillhub-domain/`** — Core domain (entities, services, rules)
-- **`server/skillhub-app/controller/`** — REST API endpoints
-- **`server/skillhub-app/repository/`** — Query repositories
-- **`server/skillhub-app/compat/`** — ClawHub CLI compatibility layer
-- **`server/skillhub-auth/`** — Authentication and authorization
+- **`server/erp-domain/`** — Core domain (entities, services, rules)
+- **`server/erp-app/controller/`** — REST API endpoints
+- **`server/erp-app/repository/`** — Query repositories
+- **`server/erp-app/compat/`** — ClawHub CLI compatibility layer
+- **`server/erp-auth/`** — Authentication and authorization
 - **`web/src/features/`** — Frontend feature modules
 - **`web/src/api/generated/`** — Generated OpenAPI types
 - **`docs/`** — Design documents
@@ -591,8 +591,8 @@ rg "@EventListener" server/
 - **`dev-workflow.md`** — Local development workflow guide
 
 ### External Resources
-- **SkillHub Docs**: https://iflytek.github.io/skillhub/
-- **DeepWiki**: https://deepwiki.com/iflytek/skillhub
+- **Erp Docs**: https://iflytek.github.io/erp/
+- **DeepWiki**: https://deepwiki.com/suesea/erp
 - **Discord**: https://discord.gg/qHYvtDNPHS
 - **OpenSkills**: https://agents.md/ (skill package format reference)
 - **OpenClaw**: https://github.com/openclaw/openclaw (CLI compatibility)

@@ -4,7 +4,7 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: /usr/local/bin/skillhub-test-deploy [options]
+Usage: /usr/local/bin/erp-test-deploy [options]
 
 Options:
   --deploy-tag <tag>       Floating image tag to deploy
@@ -15,7 +15,7 @@ Options:
 EOF
 }
 
-runtime_dir="/opt/skillhub-runtime"
+runtime_dir="/opt/erp-runtime"
 deploy_tag=""
 immutable_tag=""
 merged_sha=""
@@ -135,9 +135,9 @@ wait_for_postgres_ready() {
 }
 
 ensure_postgres_password_matches_env() {
-  postgres_user="$(get_env_value "POSTGRES_USER" "skillhub")"
-  postgres_db="$(get_env_value "POSTGRES_DB" "skillhub")"
-  postgres_password="$(get_env_value "POSTGRES_PASSWORD" "skillhub_demo")"
+  postgres_user="$(get_env_value "POSTGRES_USER" "erp")"
+  postgres_db="$(get_env_value "POSTGRES_DB" "erp")"
+  postgres_password="$(get_env_value "POSTGRES_PASSWORD" "erp_demo")"
 
   if [[ -z "${postgres_password}" ]]; then
     echo "POSTGRES_PASSWORD must not be empty" >&2
@@ -168,7 +168,7 @@ test -f compose.release.yml
 
 cp .env.release ".env.release.bak.$(date +%Y%m%d%H%M%S)"
 
-set_env_value "SKILLHUB_VERSION" "${deploy_tag}"
+set_env_value "ERP_VERSION" "${deploy_tag}"
 
 cat > manual-test-deployment.txt <<METADATA
 deployed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)

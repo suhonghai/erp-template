@@ -1,22 +1,22 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: skillhub-scanner
+  name: erp-scanner
   labels:
-    app.kubernetes.io/name: skillhub-scanner
+    app.kubernetes.io/name: erp-scanner
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: skillhub-scanner
+      app.kubernetes.io/name: erp-scanner
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: skillhub-scanner
+        app.kubernetes.io/name: erp-scanner
     spec:
       containers:
         - name: scanner
-          image: ghcr.io/iflytek/skillhub-scanner:edge
+          image: ghcr.io/iflytek/erp-scanner:edge
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -25,13 +25,13 @@ spec:
             - name: SKILL_SCANNER_LLM_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: erp-secret
                   key: skill-scanner-llm-api-key
                   optional: true
             - name: SKILL_SCANNER_LLM_MODEL
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: erp-secret
                   key: skill-scanner-llm-model
                   optional: true
           readinessProbe:

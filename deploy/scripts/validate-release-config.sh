@@ -97,22 +97,22 @@ validate_port() {
   esac
 }
 
-require_non_empty SKILLHUB_PUBLIC_BASE_URL
-validate_url SKILLHUB_PUBLIC_BASE_URL
-validate_no_trailing_slash SKILLHUB_PUBLIC_BASE_URL
+require_non_empty ERP_PUBLIC_BASE_URL
+validate_url ERP_PUBLIC_BASE_URL
+validate_no_trailing_slash ERP_PUBLIC_BASE_URL
 
-reject_values POSTGRES_PASSWORD "change-this-postgres-password" "skillhub_demo" "skillhub_dev"
+reject_values POSTGRES_PASSWORD "change-this-postgres-password" "erp_demo" "erp_dev"
 reject_values BOOTSTRAP_ADMIN_PASSWORD "replace-this-admin-password" "ChangeMe!2026" "Admin@2026"
 if [ "${BOOTSTRAP_ADMIN_ENABLED:-false}" = "true" ]; then
   require_non_empty BOOTSTRAP_ADMIN_PASSWORD
 fi
-reject_values SKILLHUB_STORAGE_S3_ACCESS_KEY "replace-me"
-reject_values SKILLHUB_STORAGE_S3_SECRET_KEY "replace-me"
+reject_values ERP_STORAGE_S3_ACCESS_KEY "replace-me"
+reject_values ERP_STORAGE_S3_SECRET_KEY "replace-me"
 
 validate_boolean SESSION_COOKIE_SECURE
 validate_boolean BOOTSTRAP_ADMIN_ENABLED
-validate_boolean SKILLHUB_STORAGE_S3_FORCE_PATH_STYLE
-validate_boolean SKILLHUB_STORAGE_S3_AUTO_CREATE_BUCKET
+validate_boolean ERP_STORAGE_S3_FORCE_PATH_STYLE
+validate_boolean ERP_STORAGE_S3_AUTO_CREATE_BUCKET
 
 validate_port POSTGRES_PORT
 validate_port REDIS_PORT
@@ -123,31 +123,31 @@ require_non_empty POSTGRES_DB
 require_non_empty POSTGRES_USER
 require_non_empty POSTGRES_PASSWORD
 
-storage_provider="${SKILLHUB_STORAGE_PROVIDER:-}"
+storage_provider="${ERP_STORAGE_PROVIDER:-}"
 case "$storage_provider" in
   s3)
-    require_non_empty SKILLHUB_STORAGE_S3_ENDPOINT
-    require_non_empty SKILLHUB_STORAGE_S3_BUCKET
-    require_non_empty SKILLHUB_STORAGE_S3_ACCESS_KEY
-    require_non_empty SKILLHUB_STORAGE_S3_SECRET_KEY
-    require_non_empty SKILLHUB_STORAGE_S3_REGION
-    validate_url SKILLHUB_STORAGE_S3_ENDPOINT
-    validate_url SKILLHUB_STORAGE_S3_PUBLIC_ENDPOINT
+    require_non_empty ERP_STORAGE_S3_ENDPOINT
+    require_non_empty ERP_STORAGE_S3_BUCKET
+    require_non_empty ERP_STORAGE_S3_ACCESS_KEY
+    require_non_empty ERP_STORAGE_S3_SECRET_KEY
+    require_non_empty ERP_STORAGE_S3_REGION
+    validate_url ERP_STORAGE_S3_ENDPOINT
+    validate_url ERP_STORAGE_S3_PUBLIC_ENDPOINT
     ;;
   local)
-    warn "SKILLHUB_STORAGE_PROVIDER=local is only suitable for non-production or temporary validation"
+    warn "ERP_STORAGE_PROVIDER=local is only suitable for non-production or temporary validation"
     ;;
   "")
-    error "SKILLHUB_STORAGE_PROVIDER is required"
+    error "ERP_STORAGE_PROVIDER is required"
     ;;
   *)
-    error "SKILLHUB_STORAGE_PROVIDER must be either local or s3"
+    error "ERP_STORAGE_PROVIDER must be either local or s3"
     ;;
 esac
 
-if [ -n "${SKILLHUB_WEB_API_BASE_URL:-}" ]; then
-  validate_url SKILLHUB_WEB_API_BASE_URL
-  validate_no_trailing_slash SKILLHUB_WEB_API_BASE_URL
+if [ -n "${ERP_WEB_API_BASE_URL:-}" ]; then
+  validate_url ERP_WEB_API_BASE_URL
+  validate_no_trailing_slash ERP_WEB_API_BASE_URL
 fi
 
 if [ -n "${DEVICE_AUTH_VERIFICATION_URI:-}" ]; then

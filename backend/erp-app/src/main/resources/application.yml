@@ -1,0 +1,181 @@
+server:
+  port: 8080
+  shutdown: graceful
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      timeout: ${SERVER_SERVLET_SESSION_TIMEOUT:8h}
+      cookie:
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:false}
+        same-site: lax
+
+spring:
+  messages:
+    basename: messages
+  application:
+    name: erp
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          time_zone: UTC
+  jackson:
+    time-zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/erp}
+    username: ${SPRING_DATASOURCE_USERNAME:erp}
+    password: ${SPRING_DATASOURCE_PASSWORD:erp_dev}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:${REDIS_HOST:localhost}}
+      port: ${SPRING_DATA_REDIS_PORT:${REDIS_PORT:6379}}
+      password: ${SPRING_DATA_REDIS_PASSWORD:${REDIS_PASSWORD:}}
+  session:
+    store-type: redis
+    redis:
+      namespace: ${SESSION_REDIS_NAMESPACE:erp:session}
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            client-id: ${OAUTH2_GITHUB_CLIENT_ID:placeholder}
+            client-secret: ${OAUTH2_GITHUB_CLIENT_SECRET:placeholder}
+            scope:
+              - read:user
+              - user:email
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            client-name: GitHub
+            authorization-grant-type: authorization_code
+          gitlab:
+            client-id: ${OAUTH2_GITLAB_CLIENT_ID:placeholder}
+            client-secret: ${OAUTH2_GITLAB_CLIENT_SECRET:placeholder}
+            scope:
+              - read_user
+              - email
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            client-name: ${OAUTH2_GITLAB_DISPLAY_NAME:GitLab}
+        provider:
+          github:
+            user-info-uri: https://api.github.com/user
+          gitlab:
+            authorization-uri: ${OAUTH2_GITLAB_BASE_URI:https://gitlab.com}/oauth/authorize
+            token-uri: ${OAUTH2_GITLAB_BASE_URI:https://gitlab.com}/oauth/token
+            user-info-uri: ${OAUTH2_GITLAB_BASE_URI:https://gitlab.com}/api/v4/user
+            user-name-attribute: username
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
+  mail:
+    host: ${SPRING_MAIL_HOST:localhost}
+    port: ${SPRING_MAIL_PORT:25}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SPRING_MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${SPRING_MAIL_SMTP_STARTTLS_ENABLE:false}
+
+erp:
+  auth:
+    mock:
+      enabled: ${ERP_AUTH_MOCK_ENABLED:false}
+    direct:
+      enabled: ${ERP_AUTH_DIRECT_ENABLED:false}
+    session-bootstrap:
+      enabled: ${ERP_AUTH_SESSION_BOOTSTRAP_ENABLED:false}
+    password-reset:
+      code-expiry: ${ERP_AUTH_PASSWORD_RESET_CODE_EXPIRY:PT10M}
+      email-from-address: ${ERP_AUTH_PASSWORD_RESET_FROM_ADDRESS:noreply@erp.local}
+      email-from-name: ${ERP_AUTH_PASSWORD_RESET_FROM_NAME:Erp}
+  public:
+    base-url: ${ERP_PUBLIC_BASE_URL:}
+  access-policy:
+    mode: OPEN
+  storage:
+    provider: ${ERP_STORAGE_PROVIDER:local}
+    local:
+      base-path: ${STORAGE_BASE_PATH:/tmp/erp-storage}
+    s3:
+      endpoint: ${ERP_STORAGE_S3_ENDPOINT:}
+      public-endpoint: ${ERP_STORAGE_S3_PUBLIC_ENDPOINT:}
+      bucket: ${ERP_STORAGE_S3_BUCKET:erp}
+      access-key: ${ERP_STORAGE_S3_ACCESS_KEY:}
+      secret-key: ${ERP_STORAGE_S3_SECRET_KEY:}
+      region: ${ERP_STORAGE_S3_REGION:us-east-1}
+      force-path-style: ${ERP_STORAGE_S3_FORCE_PATH_STYLE:true}
+      disable-chunked-encoding: ${ERP_STORAGE_S3_DISABLE_CHUNKED_ENCODING:false}
+      auto-create-bucket: ${ERP_STORAGE_S3_AUTO_CREATE_BUCKET:false}
+      presign-expiry: ${ERP_STORAGE_S3_PRESIGN_EXPIRY:PT10M}
+      max-connections: ${ERP_STORAGE_S3_MAX_CONNECTIONS:100}
+      connection-acquisition-timeout: ${ERP_STORAGE_S3_CONNECTION_ACQUISITION_TIMEOUT:PT2S}
+      api-call-attempt-timeout: ${ERP_STORAGE_S3_API_CALL_ATTEMPT_TIMEOUT:PT10S}
+      api-call-timeout: ${ERP_STORAGE_S3_API_CALL_TIMEOUT:PT30S}
+  search:
+    engine: postgres
+    rebuild-on-startup: false
+    semantic:
+      enabled: true
+      weight: 0.35
+      candidate-multiplier: 8
+      max-candidates: 120
+  ratelimit:
+    download:
+      anonymous-cookie-name: ${ERP_DOWNLOAD_ANON_COOKIE_NAME:erp_anon_dl}
+      anonymous-cookie-max-age: ${ERP_DOWNLOAD_ANON_COOKIE_MAX_AGE:P30D}
+      anonymous-cookie-secret: ${ERP_DOWNLOAD_ANON_COOKIE_SECRET:change-me-in-production}
+  profile:
+    moderation:
+      machine-review: ${ERP_PROFILE_MACHINE_REVIEW_ENABLED:true} # Enable machine review (e.g. sensitive word detection)
+      human-review: ${ERP_PROFILE_HUMAN_REVIEW_ENABLED:true} # Enable human review queue
+    fields:
+      displayName:
+        editable: true
+        requires-review: ${ERP_PROFILE_HUMAN_REVIEW_ENABLED:true}
+      email:
+        editable: false
+        requires-review: false
+  device-auth:
+    verification-uri: ${DEVICE_AUTH_VERIFICATION_URI:${erp.public.base-url:}/cli/auth}
+  bootstrap:
+    admin:
+      enabled: ${BOOTSTRAP_ADMIN_ENABLED:false}
+      user-id: ${BOOTSTRAP_ADMIN_USER_ID:docker-admin}
+      username: ${BOOTSTRAP_ADMIN_USERNAME:admin}
+      password: ${BOOTSTRAP_ADMIN_PASSWORD:ChangeMe!2026}
+      display-name: ${BOOTSTRAP_ADMIN_DISPLAY_NAME:Admin}
+      email: ${BOOTSTRAP_ADMIN_EMAIL:admin@erp.local}
+
+management:
+  health:
+    mail:
+      enabled: ${MANAGEMENT_HEALTH_MAIL_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when-authorized
+  metrics:
+    tags:
+      application: erp
+    export:
+      prometheus:
+        enabled: false

@@ -8,17 +8,17 @@ if [ "$#" -gt 0 ] && [ "${1#-}" = "$1" ]; then
   shift
 fi
 
-SKILLHUB_REF="${SKILLHUB_REF:-main}"
-SKILLHUB_HOME_DEFAULT="${TMPDIR:-/tmp}/skillhub-runtime"
-SKILLHUB_HOME="${SKILLHUB_HOME:-$SKILLHUB_HOME_DEFAULT}"
-SKILLHUB_VERSION_VALUE="${SKILLHUB_VERSION:-}"
-SKILLHUB_PUBLIC_BASE_URL_VALUE="${SKILLHUB_PUBLIC_BASE_URL:-}"
-SKILLHUB_ALIYUN_REGISTRY="${SKILLHUB_ALIYUN_REGISTRY:-crpi-ptu2rqimrigtq0qx.cn-hangzhou.personal.cr.aliyuncs.com}"
-SKILLHUB_ALIYUN_NAMESPACE="${SKILLHUB_ALIYUN_NAMESPACE:-skill_hub}"
-SKILLHUB_MIRROR_REGISTRY_VALUE="${SKILLHUB_MIRROR_REGISTRY:-}"
-SKILLHUB_SERVER_IMAGE_VALUE="${SKILLHUB_SERVER_IMAGE:-}"
-SKILLHUB_WEB_IMAGE_VALUE="${SKILLHUB_WEB_IMAGE:-}"
-SKILLHUB_SCANNER_IMAGE_VALUE="${SKILLHUB_SCANNER_IMAGE:-}"
+ERP_REF="${ERP_REF:-main}"
+ERP_HOME_DEFAULT="${TMPDIR:-/tmp}/erp-runtime"
+ERP_HOME="${ERP_HOME:-$ERP_HOME_DEFAULT}"
+ERP_VERSION_VALUE="${ERP_VERSION:-}"
+ERP_PUBLIC_BASE_URL_VALUE="${ERP_PUBLIC_BASE_URL:-}"
+ERP_ALIYUN_REGISTRY="${ERP_ALIYUN_REGISTRY:-crpi-ptu2rqimrigtq0qx.cn-hangzhou.personal.cr.aliyuncs.com}"
+ERP_ALIYUN_NAMESPACE="${ERP_ALIYUN_NAMESPACE:-skill_hub}"
+ERP_MIRROR_REGISTRY_VALUE="${ERP_MIRROR_REGISTRY:-}"
+ERP_SERVER_IMAGE_VALUE="${ERP_SERVER_IMAGE:-}"
+ERP_WEB_IMAGE_VALUE="${ERP_WEB_IMAGE:-}"
+ERP_SCANNER_IMAGE_VALUE="${ERP_SCANNER_IMAGE:-}"
 POSTGRES_IMAGE_VALUE="${POSTGRES_IMAGE:-}"
 REDIS_IMAGE_VALUE="${REDIS_IMAGE:-}"
 DISABLE_SCANNER=false
@@ -28,41 +28,41 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --version)
       [ "$#" -ge 2 ] || { echo "Missing value for --version" >&2; exit 1; }
-      SKILLHUB_VERSION_VALUE="$2"
+      ERP_VERSION_VALUE="$2"
       shift 2
       ;;
     --aliyun)
-      if [ -z "$SKILLHUB_ALIYUN_REGISTRY" ] || [ -z "$SKILLHUB_ALIYUN_NAMESPACE" ]; then
-        echo "SKILLHUB_ALIYUN_REGISTRY and SKILLHUB_ALIYUN_NAMESPACE must be configured for --aliyun" >&2
+      if [ -z "$ERP_ALIYUN_REGISTRY" ] || [ -z "$ERP_ALIYUN_NAMESPACE" ]; then
+        echo "ERP_ALIYUN_REGISTRY and ERP_ALIYUN_NAMESPACE must be configured for --aliyun" >&2
         exit 1
       fi
-      SKILLHUB_MIRROR_REGISTRY_VALUE="${SKILLHUB_ALIYUN_REGISTRY%/}/${SKILLHUB_ALIYUN_NAMESPACE}"
+      ERP_MIRROR_REGISTRY_VALUE="${ERP_ALIYUN_REGISTRY%/}/${ERP_ALIYUN_NAMESPACE}"
       USE_ALIYUN=true
       shift
       ;;
     --mirror-registry)
       [ "$#" -ge 2 ] || { echo "Missing value for --mirror-registry" >&2; exit 1; }
-      SKILLHUB_MIRROR_REGISTRY_VALUE="$2"
+      ERP_MIRROR_REGISTRY_VALUE="$2"
       shift 2
       ;;
     --home)
       [ "$#" -ge 2 ] || { echo "Missing value for --home" >&2; exit 1; }
-      SKILLHUB_HOME="$2"
+      ERP_HOME="$2"
       shift 2
       ;;
     --ref)
       [ "$#" -ge 2 ] || { echo "Missing value for --ref" >&2; exit 1; }
-      SKILLHUB_REF="$2"
+      ERP_REF="$2"
       shift 2
       ;;
     --server-image)
       [ "$#" -ge 2 ] || { echo "Missing value for --server-image" >&2; exit 1; }
-      SKILLHUB_SERVER_IMAGE_VALUE="$2"
+      ERP_SERVER_IMAGE_VALUE="$2"
       shift 2
       ;;
     --web-image)
       [ "$#" -ge 2 ] || { echo "Missing value for --web-image" >&2; exit 1; }
-      SKILLHUB_WEB_IMAGE_VALUE="$2"
+      ERP_WEB_IMAGE_VALUE="$2"
       shift 2
       ;;
     --postgres-image)
@@ -77,7 +77,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     --scanner-image)
       [ "$#" -ge 2 ] || { echo "Missing value for --scanner-image" >&2; exit 1; }
-      SKILLHUB_SCANNER_IMAGE_VALUE="$2"
+      ERP_SCANNER_IMAGE_VALUE="$2"
       shift 2
       ;;
     --no-scanner)
@@ -86,7 +86,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     --public-url)
       [ "$#" -ge 2 ] || { echo "Missing value for --public-url" >&2; exit 1; }
-      SKILLHUB_PUBLIC_BASE_URL_VALUE="$2"
+      ERP_PUBLIC_BASE_URL_VALUE="$2"
       shift 2
       ;;
     --help|-h)
@@ -117,15 +117,15 @@ EOF
 done
 
 if [ "$USE_ALIYUN" = "true" ]; then
-  SKILLHUB_RAW_BASE="${SKILLHUB_RAW_BASE:-https://imageless.oss-cn-beijing.aliyuncs.com}"
-  echo "Using Aliyun OSS for runtime files: $SKILLHUB_RAW_BASE"
+  ERP_RAW_BASE="${ERP_RAW_BASE:-https://imageless.oss-cn-beijing.aliyuncs.com}"
+  echo "Using Aliyun OSS for runtime files: $ERP_RAW_BASE"
 else
-  SKILLHUB_RAW_BASE="${SKILLHUB_RAW_BASE:-https://raw.githubusercontent.com/iflytek/skillhub/$SKILLHUB_REF}"
-  echo "Using GitHub raw for runtime files: $SKILLHUB_RAW_BASE"
+  ERP_RAW_BASE="${ERP_RAW_BASE:-https://raw.githubusercontent.com/suesea/erp/$ERP_REF}"
+  echo "Using GitHub raw for runtime files: $ERP_RAW_BASE"
 fi
-COMPOSE_FILE="$SKILLHUB_HOME/compose.release.yml"
-ENV_EXAMPLE_FILE="$SKILLHUB_HOME/.env.release.example"
-ENV_FILE="$SKILLHUB_HOME/.env.release"
+COMPOSE_FILE="$ERP_HOME/compose.release.yml"
+ENV_EXAMPLE_FILE="$ERP_HOME/.env.release.example"
+ENV_FILE="$ERP_HOME/.env.release"
 
 find_compose() {
   if docker compose version >/dev/null 2>&1; then
@@ -200,9 +200,9 @@ wait_for_postgres_ready() {
 }
 
 ensure_postgres_password_matches_env() {
-  postgres_user="$(get_env_value "POSTGRES_USER" "skillhub")"
-  postgres_db="$(get_env_value "POSTGRES_DB" "skillhub")"
-  postgres_password="$(get_env_value "POSTGRES_PASSWORD" "skillhub_demo")"
+  postgres_user="$(get_env_value "POSTGRES_USER" "erp")"
+  postgres_db="$(get_env_value "POSTGRES_DB" "erp")"
+  postgres_password="$(get_env_value "POSTGRES_PASSWORD" "erp_demo")"
 
   if [ -z "$postgres_password" ]; then
     echo "POSTGRES_PASSWORD must not be empty." >&2
@@ -226,35 +226,35 @@ SQL
 }
 
 prepare_runtime_files() {
-  mkdir -p "$SKILLHUB_HOME"
-  download_file "$SKILLHUB_RAW_BASE/compose.release.yml" "$COMPOSE_FILE"
-  download_file "$SKILLHUB_RAW_BASE/.env.release.example" "$ENV_EXAMPLE_FILE"
+  mkdir -p "$ERP_HOME"
+  download_file "$ERP_RAW_BASE/compose.release.yml" "$COMPOSE_FILE"
+  download_file "$ERP_RAW_BASE/.env.release.example" "$ENV_EXAMPLE_FILE"
 
   if [ ! -f "$ENV_FILE" ]; then
     cp "$ENV_EXAMPLE_FILE" "$ENV_FILE"
   fi
 
-  if [ -n "$SKILLHUB_MIRROR_REGISTRY_VALUE" ]; then
-    mirror_registry="${SKILLHUB_MIRROR_REGISTRY_VALUE%/}"
+  if [ -n "$ERP_MIRROR_REGISTRY_VALUE" ]; then
+    mirror_registry="${ERP_MIRROR_REGISTRY_VALUE%/}"
     if [ -z "$POSTGRES_IMAGE_VALUE" ]; then
       POSTGRES_IMAGE_VALUE="$mirror_registry/postgres:16-alpine"
     fi
     if [ -z "$REDIS_IMAGE_VALUE" ]; then
       REDIS_IMAGE_VALUE="$mirror_registry/redis:7-alpine"
     fi
-    if [ -z "$SKILLHUB_SERVER_IMAGE_VALUE" ]; then
-      SKILLHUB_SERVER_IMAGE_VALUE="$mirror_registry/skillhub-server"
+    if [ -z "$ERP_SERVER_IMAGE_VALUE" ]; then
+      ERP_SERVER_IMAGE_VALUE="$mirror_registry/erp-server"
     fi
-    if [ -z "$SKILLHUB_WEB_IMAGE_VALUE" ]; then
-      SKILLHUB_WEB_IMAGE_VALUE="$mirror_registry/skillhub-web"
+    if [ -z "$ERP_WEB_IMAGE_VALUE" ]; then
+      ERP_WEB_IMAGE_VALUE="$mirror_registry/erp-web"
     fi
-    if [ -z "$SKILLHUB_SCANNER_IMAGE_VALUE" ]; then
-      SKILLHUB_SCANNER_IMAGE_VALUE="$mirror_registry/skillhub-scanner"
+    if [ -z "$ERP_SCANNER_IMAGE_VALUE" ]; then
+      ERP_SCANNER_IMAGE_VALUE="$mirror_registry/erp-scanner"
     fi
   fi
 
-  if [ -n "$SKILLHUB_VERSION_VALUE" ]; then
-    set_env_value "SKILLHUB_VERSION" "$SKILLHUB_VERSION_VALUE"
+  if [ -n "$ERP_VERSION_VALUE" ]; then
+    set_env_value "ERP_VERSION" "$ERP_VERSION_VALUE"
   fi
 
   if [ -n "$POSTGRES_IMAGE_VALUE" ]; then
@@ -265,20 +265,20 @@ prepare_runtime_files() {
     set_env_value "REDIS_IMAGE" "$REDIS_IMAGE_VALUE"
   fi
 
-  if [ -n "$SKILLHUB_SERVER_IMAGE_VALUE" ]; then
-    set_env_value "SKILLHUB_SERVER_IMAGE" "$SKILLHUB_SERVER_IMAGE_VALUE"
+  if [ -n "$ERP_SERVER_IMAGE_VALUE" ]; then
+    set_env_value "ERP_SERVER_IMAGE" "$ERP_SERVER_IMAGE_VALUE"
   fi
 
-  if [ -n "$SKILLHUB_WEB_IMAGE_VALUE" ]; then
-    set_env_value "SKILLHUB_WEB_IMAGE" "$SKILLHUB_WEB_IMAGE_VALUE"
+  if [ -n "$ERP_WEB_IMAGE_VALUE" ]; then
+    set_env_value "ERP_WEB_IMAGE" "$ERP_WEB_IMAGE_VALUE"
   fi
 
-  if [ -n "$SKILLHUB_SCANNER_IMAGE_VALUE" ]; then
-    set_env_value "SKILLHUB_SCANNER_IMAGE" "$SKILLHUB_SCANNER_IMAGE_VALUE"
+  if [ -n "$ERP_SCANNER_IMAGE_VALUE" ]; then
+    set_env_value "ERP_SCANNER_IMAGE" "$ERP_SCANNER_IMAGE_VALUE"
   fi
 
-  if [ -n "$SKILLHUB_PUBLIC_BASE_URL_VALUE" ]; then
-    set_env_value "SKILLHUB_PUBLIC_BASE_URL" "$SKILLHUB_PUBLIC_BASE_URL_VALUE"
+  if [ -n "$ERP_PUBLIC_BASE_URL_VALUE" ]; then
+    set_env_value "ERP_PUBLIC_BASE_URL" "$ERP_PUBLIC_BASE_URL_VALUE"
   fi
 }
 
@@ -295,22 +295,22 @@ case "$COMMAND" in
     run_compose up -d postgres
     ensure_postgres_password_matches_env
     if [ "$DISABLE_SCANNER" = "true" ]; then
-      SKILLHUB_SECURITY_SCANNER_ENABLED=false run_compose up -d --scale skill-scanner=0
+      ERP_SECURITY_SCANNER_ENABLED=false run_compose up -d --scale skill-scanner=0
     else
       run_compose up -d
     fi
-    PUBLIC_URL="${SKILLHUB_PUBLIC_BASE_URL_VALUE:-http://localhost}"
+    PUBLIC_URL="${ERP_PUBLIC_BASE_URL_VALUE:-http://localhost}"
     HOME_ARG=""
-    if [ "$SKILLHUB_HOME" != "$SKILLHUB_HOME_DEFAULT" ]; then
-      HOME_ARG=" --home $SKILLHUB_HOME"
+    if [ "$ERP_HOME" != "$ERP_HOME_DEFAULT" ]; then
+      HOME_ARG=" --home $ERP_HOME"
     fi
     cat <<EOF
-SkillHub runtime started.
+Erp runtime started.
 Web UI: $PUBLIC_URL
 Backend API: http://localhost:8080
-Runtime dir: $SKILLHUB_HOME
+Runtime dir: $ERP_HOME
 Stop with:
-  curl -fsSL $SKILLHUB_RAW_BASE/scripts/runtime.sh | sh -s -- down$HOME_ARG
+  curl -fsSL $ERP_RAW_BASE/scripts/runtime.sh | sh -s -- down$HOME_ARG
 EOF
     ;;
   down)
@@ -318,7 +318,7 @@ EOF
     ;;
   clean)
     run_compose down
-    rm -rf "$SKILLHUB_HOME"
+    rm -rf "$ERP_HOME"
     ;;
   ps)
     run_compose ps
