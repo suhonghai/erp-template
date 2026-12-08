@@ -249,6 +249,15 @@ run_trivy() {
     cmd+=(--offline-scan)
   fi
 
+  # ★ 忽略清单：.trivyignore.yaml
+  #   里面每条都写明了「为什么这个漏洞在本项目不可达」和「什么时候复查」，
+  #   不是"扫描器误报所以忽略"。
+  #   ★ Trivy **不会自动读 YAML 格式的 ignore 文件**（自动读的是纯文本
+  #     .trivyignore），必须显式传 --ignorefile —— 实测过。
+  if [ -f "${ROOT}/.trivyignore.yaml" ]; then
+    cmd+=(--ignorefile "${ROOT}/.trivyignore.yaml")
+  fi
+
   if [ "$DRY_RUN" = true ]; then
     printf '  %s[dry-run]%s trivy %s\n' "$C_YEL" "$C_OFF" "${cmd[*]}"
     return 0
