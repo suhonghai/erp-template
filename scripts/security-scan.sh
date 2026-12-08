@@ -232,6 +232,23 @@ run_trivy() {
     --skip-dirs '**/.git'
     "$(target_dir)")
 
+  # ★ 离线扫描：本地有 Maven 依赖缓存时，不再访问 Maven Central。
+  #   Trivy 扫 pom.xml 要去仓库解析**传递依赖**，而 GitHub 托管 runner 的
+  #   出口 IP 常年被 Maven Central 限流（429），扫描会直接失败。
+  #   CI 里已预先跑过 `mvn dependency:resolve` 填好 ~/.m2，所以可以离线。
+  #   开关：TRIVY_OFFLINE_SCAN=1 强制开，=0 强制关；不设则按 ~/.m2 是否存在自动判断。
+  local offline="${TRIVY_OFFLINE_SCAN:-auto}"
+  if [ "$offline" = "auto" ]; then
+    if [ -d "${HOME}/.m2/repository" ] && [ -n "$(ls -A "${HOME}/.m2/repository" 2>/dev/null)" ]; then
+      offline=1
+    else
+      offline=0
+    fi
+  fi
+  if [ "$offline" = "1" ]; then
+    cmd+=(--offline-scan)
+  fi
+
   if [ "$DRY_RUN" = true ]; then
     printf '  %s[dry-run]%s trivy %s\n' "$C_YEL" "$C_OFF" "${cmd[*]}"
     return 0

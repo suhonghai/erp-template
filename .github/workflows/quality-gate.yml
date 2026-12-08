@@ -115,15 +115,21 @@ jobs:
         with:
           # 缓存漏洞库，避免每次重新下载
           cache: 'true'
-          cache-repository: ${{ github.repository }}
 
-      - name: 安装 JDK 21（Dependency-Check 用）
+      - name: 安装 JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
           cache-dependency-path: backend/**/pom.xml
+
+      - name: 预填充 Maven 依赖缓存
+        # ★ Trivy 扫 pom.xml 时要去 Maven 仓库解析**传递依赖**。
+        #   GitHub 托管 runner 的出口 IP 常年被 Maven Central 限流（429），
+        #   扫描会直接失败（实测踩过）。
+        #   先把依赖拉到本地 ~/.m2，扫描时就能走离线模式，不再打 Maven Central。
+        run: cd backend && ./mvnw -q -B dependency:resolve -DincludeScope=test
 
       - name: 缓存 OWASP 漏洞库
         # Dependency-Check 的 NVD 库有几百 MB —— 缓存下来，不装 NVD_API_KEY 也能跑得动
@@ -150,9 +156,13 @@ jobs:
           # 依赖漏洞库需要 NVD API Key 才能跑得快；没有也能跑（慢一些）。
           # ★ 这是仓库级 secret，不要硬编码；没配也不影响门禁通过。
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-          # Trivy（快，Java + Node 都扫）+ OWASP Dependency-Check（Java 生态最准）都跑。
-          # 只想跑其中一个改成 trivy 或 dependency-check。
-          DEPS_SCANNER: both
+          # ★ 只跑 Trivy：它快、且能一次扫 Java + Node 两边的依赖。
+          #   OWASP Dependency-Check 更准，但首次要下几百 MB 的 NVD 库、
+          #   且依赖 Maven 仓库解析 —— 在 GitHub runner 上经常超时/被限流。
+          #   需要更深的扫描时本地跑：bash scripts/security-scan.sh --deps-scanner both
+          DEPS_SCANNER: trivy
+          # ★ 已有本地 Maven 缓存 → 走离线扫描，不再访问 Maven Central
+          TRIVY_OFFLINE_SCAN: '1'
         run: bash scripts/quality-gate.sh --security
 
       - name: 打印扫描详情
