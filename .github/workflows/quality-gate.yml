@@ -103,8 +103,12 @@ jobs:
           python3 -m venv /opt/semgrep
           /opt/semgrep/bin/pip install --quiet --upgrade pip
           /opt/semgrep/bin/pip install --quiet semgrep
+          # ★ 这里必须用**绝对路径**调 semgrep ——
+          #   写进 $GITHUB_PATH 的 PATH 只在**下一个 step** 生效，
+          #   同一个 step 里调 semgrep 会报 "command not found"（踩过一次）。
+          /opt/semgrep/bin/semgrep --version
+          # 放进 PATH，供后续 step 使用
           echo "/opt/semgrep/bin" >> "$GITHUB_PATH"
-          semgrep --version
 
       - name: 安装 Trivy（依赖 CVE）
         uses: aquasecurity/setup-trivy@v0.2.6
