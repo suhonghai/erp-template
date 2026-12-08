@@ -1,0 +1,9 @@
+window.__ERP_RUNTIME_CONFIG__ = {
+  apiBaseUrl: "${ERP_WEB_API_BASE_URL}",
+  appBaseUrl: "${ERP_PUBLIC_BASE_URL}",
+  authDirectEnabled: "${ERP_WEB_AUTH_DIRECT_ENABLED}",
+  authDirectProvider: "${ERP_WEB_AUTH_DIRECT_PROVIDER}",
+  authSessionBootstrapEnabled: "${ERP_WEB_AUTH_SESSION_BOOTSTRAP_ENABLED}",
+  authSessionBootstrapProvider: "${ERP_WEB_AUTH_SESSION_BOOTSTRAP_PROVIDER}",
+  authSessionBootstrapAuto: "${ERP_WEB_AUTH_SESSION_BOOTSTRAP_AUTO}"
+};
