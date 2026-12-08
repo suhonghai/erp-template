@@ -36,13 +36,20 @@
  *   fileSize —— 单个文件大小上限（MB）
  *   value    —— 已上传文件的地址（字符串或字符串数组），v-model
  */
-import { ref, watch } from "vue";
+import { ref, watch, type PropType } from "vue";
 import { Upload } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 
 defineOptions({
   name: "FileUpload",
 });
+
+/**
+ * el-upload 的列表类型。
+ * ★ Element Plus 只认这三种：text / picture / picture-card
+ *   （组件注释里写的 'picture-list' 并不是合法的 list-type）。
+ */
+type ListType = "text" | "picture" | "picture-card";
 
 const props = defineProps({
   /** 上传地址 */
@@ -75,9 +82,9 @@ const props = defineProps({
     type: String,
     default: "",
   },
-  /** 列表类型：text / picture-card / picture-list */
+  /** 列表类型：text / picture / picture-card */
   listType: {
-    type: String,
+    type: String as PropType<ListType>,
     default: "text",
   },
   disabled: {

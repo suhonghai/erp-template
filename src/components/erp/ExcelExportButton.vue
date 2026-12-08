@@ -26,19 +26,29 @@
  *   传 type="xlsx" 则表示导出 xlsx。
  *   想显式指定导出格式，用 `format` prop。
  */
-import { computed, ref } from "vue";
+import { computed, ref, type PropType } from "vue";
 import { Download } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
+import type { ButtonProps } from "element-plus";
 import { exportToExcel, type ExcelColumn } from "@/utils/xlsx";
 
 defineOptions({
   name: "ExcelExportButton",
 });
 
+/** el-button 的按钮类型 */
+type ButtonType = NonNullable<ButtonProps["type"]>;
+
+/**
+ * 按钮类型 prop 的取值：
+ *   除了 el-button 的按钮类型，还额外兼容 'csv' / 'xlsx' 两个导出格式值。
+ */
+type ExportButtonType = ButtonType | "csv" | "xlsx";
+
 const props = defineProps({
   /** 列定义 [{ prop, label }]，与 CrudTable 的 columns 保持一致即可 */
   columns: {
-    type: Array,
+    type: Array as PropType<ExcelColumn[]>,
     default: () => [],
   },
   /** 要导出的数据行 */
@@ -61,7 +71,7 @@ const props = defineProps({
    * ★ 兼容 'csv' / 'xlsx'：这两个值会被当成「导出格式」，不再是按钮类型。
    */
   type: {
-    type: String,
+    type: String as PropType<ExportButtonType>,
     default: "default",
   },
   /** 导出格式：'xlsx'（默认）| 'csv' */
@@ -76,7 +86,7 @@ const props = defineProps({
   },
   /** 按钮尺寸 */
   size: {
-    type: String,
+    type: String as PropType<ButtonProps["size"]>,
     default: "default",
   },
   disabled: {
@@ -90,7 +100,7 @@ const exporting = ref<boolean>(false);
 
 /** 只导出带 prop 的列 */
 const exportColumns = computed<ExcelColumn[]>(() =>
-  (props.columns || []).filter((column: any) => column && column.prop)
+  (props.columns || []).filter((column) => column && column.prop)
 );
 
 const rows = computed<any[]>(() => (Array.isArray(props.data) ? props.data : []));
@@ -106,13 +116,15 @@ const exportFormat = computed<"csv" | "xlsx">(() => {
   return props.format === "csv" ? "csv" : "xlsx";
 });
 
-/** 最终的按钮类型 */
-const buttonType = computed(() =>
-  typeIsFormat.value ? "default" : (props.type as string)
-);
+/** 最终的按钮类型（'csv' / 'xlsx' 不是合法按钮类型，统一按 default 处理） */
+const buttonType = computed<ButtonType>(() => {
+  const type = props.type;
+  if (type === "csv" || type === "xlsx") return "default";
+  return type;
+});
 
 /** 单个单元格取值：支持 column.formatter */
-const cellValue = (column: any, row: any) => {
+const cellValue = (column: ExcelColumn, row: any) => {
   const value = row ? row[column.prop] : "";
   if (typeof column.formatter === "function") {
     return column.formatter(row, value, column);
@@ -133,10 +145,10 @@ const escapeCell = (text: any) => {
 
 const buildCsv = () => {
   const header = exportColumns.value
-    .map((column: any) => escapeCell(column.label || column.prop))
+    .map((column) => escapeCell(column.label || column.prop))
     .join(",");
   const body = rows.value.map((row: any) =>
-    exportColumns.value.map((column: any) => escapeCell(cellValue(column, row))).join(",")
+    exportColumns.value.map((column) => escapeCell(cellValue(column, row))).join(",")
   );
   // ﻿ 是 UTF-8 BOM，Excel 打开 CSV 不乱码
   return `﻿${[header, ...body].join("\r\n")}`;

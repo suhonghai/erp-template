@@ -151,9 +151,10 @@
  *   ```
  *   父页面在 handleImported 里决定怎么落库（批量调接口 / 走后端导入接口）。
  */
-import { computed, ref } from "vue";
+import { computed, ref, type PropType } from "vue";
 import { Download, Upload } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
+import type { ButtonProps } from "element-plus";
 import {
   castValue,
   downloadCsv,
@@ -170,7 +171,7 @@ defineOptions({
 const props = defineProps({
   /** 列定义 [{ prop, label, required, type, example }] */
   columns: {
-    type: Array,
+    type: Array as PropType<ExcelImportColumn[]>,
     default: () => [],
   },
   /** 允许的文件类型 */
@@ -185,12 +186,12 @@ const props = defineProps({
   },
   /** 按钮类型 */
   buttonType: {
-    type: String,
+    type: String as PropType<ButtonProps["type"]>,
     default: "primary",
   },
   /** 按钮尺寸 */
   size: {
-    type: String,
+    type: String as PropType<ButtonProps["size"]>,
     default: "default",
   },
   disabled: {
@@ -221,10 +222,10 @@ const validating = ref<boolean>(false);
 const errors = ref<any[]>([]);
 
 const exportColumns = computed<ExcelImportColumn[]>(() =>
-  (props.columns || []).filter((column: any) => column && column.prop)
+  (props.columns || []).filter((column) => column && column.prop)
 );
 
-const columnLabel = (column: any) =>
+const columnLabel = (column: ExcelImportColumn) =>
   column.label ? `${column.label}（${column.prop}）` : column.prop;
 
 /** 名字归一化：去空格/标点/大小写差异，用于智能匹配 */
@@ -241,15 +242,15 @@ const guessMapping = (header: string) => {
   const normalized = normalize(header);
   if (!normalized) return "";
   const exactProp = exportColumns.value.find(
-    (column: any) => normalize(column.prop) === normalized
+    (column) => normalize(column.prop) === normalized
   );
   if (exactProp) return exactProp.prop;
   const exactLabel = exportColumns.value.find(
-    (column: any) => normalize(column.label) === normalized
+    (column) => normalize(column.label) === normalized
   );
   if (exactLabel) return exactLabel.prop;
   const fuzzy = exportColumns.value.find(
-    (column: any) =>
+    (column) =>
       normalize(column.prop).includes(normalized) ||
       normalized.includes(normalize(column.prop)) ||
       normalize(column.label).includes(normalized) ||
@@ -304,8 +305,8 @@ const handleFileChange = async (uploadFile: any) => {
 const unmappedRequired = computed<string[]>(() => {
   const mapped = new Set(Object.values(mapping.value));
   return exportColumns.value
-    .filter((column: any) => column.required && !mapped.has(column.prop))
-    .map((column: any) => column.label || column.prop);
+    .filter((column) => column.required && !mapped.has(column.prop))
+    .map((column) => column.label || column.prop);
 });
 
 /** 「开始导入」→ 生成对象数组 + 校验 */
@@ -330,7 +331,7 @@ const handleStartImport = async () => {
     objects.forEach((object, rowIndex) => {
       const excelRow = rowIndex + 2;
       const target: Record<string, any> = {};
-      exportColumns.value.forEach((column: any) => {
+      exportColumns.value.forEach((column) => {
         const columnIndex = propToIndex[column.prop];
         const raw =
           columnIndex === undefined ? "" : object[headers[columnIndex]] ?? "";
@@ -392,7 +393,7 @@ const handleDownloadTemplate = async () => {
   try {
     await downloadImportTemplate({
       filename: "数据导入模板",
-      columns: exportColumns.value as ExcelImportColumn[],
+      columns: exportColumns.value,
     });
   } catch (error: any) {
     ElMessage.error(`模板生成失败：${error?.message || error}`);

@@ -155,17 +155,15 @@ export function translateTreeToData(data: any[]): any[] {
 export function tenBitTimestamp(time: number): string {
   const date = new Date(time * 1000)
   const y = date.getFullYear()
-  let m = date.getMonth() + 1
-  m = m < 10 ? `${m}` : m
-  let d = date.getDate()
-  d = d < 10 ? `${d}` : d
-  let h = date.getHours()
-  h = h < 10 ? `0${h}` : h
-  let minute = date.getMinutes()
-  let second = date.getSeconds()
-  minute = minute < 10 ? `0${minute}` : minute
-  second = second < 10 ? `0${second}` : second
-  return `${y}年${m}月${d}日 ${h}:${minute}:${second}` //组合
+  const m = date.getMonth() + 1
+  const d = date.getDate()
+  const h = date.getHours()
+  const minute = date.getMinutes()
+  const second = date.getSeconds()
+  // ★ 输出与原实现逐字符一致：
+  //   时/分/秒补零；**月/日不补零**（原代码 `m = m < 10 ? `${m}` : m` 只是把数字
+  //   转成字符串，并没有补零，模板串里结果与直接用数字完全相同）。
+  return `${y}年${m}月${d}日 ${h < 10 ? `0${h}` : h}:${minute < 10 ? `0${minute}` : minute}:${second < 10 ? `0${second}` : second}` //组合
 }
 
 /**
@@ -177,17 +175,13 @@ export function tenBitTimestamp(time: number): string {
 export function thirteenBitTimestamp(time: number): string {
   const date = new Date(time / 1)
   const y = date.getFullYear()
-  let m = date.getMonth() + 1
-  m = m < 10 ? `${m}` : m
-  let d = date.getDate()
-  d = d < 10 ? `${d}` : d
-  let h = date.getHours()
-  h = h < 10 ? `0${h}` : h
-  let minute = date.getMinutes()
-  let second = date.getSeconds()
-  minute = minute < 10 ? `0${minute}` : minute
-  second = second < 10 ? `0${second}` : second
-  return `${y}年${m}月${d}日 ${h}:${minute}:${second}` //组合
+  const m = date.getMonth() + 1
+  const d = date.getDate()
+  const h = date.getHours()
+  const minute = date.getMinutes()
+  const second = date.getSeconds()
+  // ★ 输出与原实现逐字符一致（时/分/秒补零，月/日不补零）
+  return `${y}年${m}月${d}日 ${h < 10 ? `0${h}` : h}:${minute < 10 ? `0${minute}` : minute}:${second < 10 ? `0${second}` : second}` //组合
 }
 
 /**

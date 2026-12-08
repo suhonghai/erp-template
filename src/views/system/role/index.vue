@@ -246,12 +246,13 @@ import {
 } from "@/api/role";
 import { getMenuTree, getRoleMenuIds, updateRoleMenus } from "@/api/menu";
 import { STATUS_OPTIONS } from "../constants";
+import type { CrudColumn, SearchField } from "@/components/erp/types";
 
 defineOptions({
   name: "SystemRole",
 });
 
-const searchFields = [
+const searchFields: SearchField[] = [
   { prop: "search", label: "关键字", type: "input", placeholder: "角色编码/名称" },
   {
     prop: "status",
@@ -262,7 +263,7 @@ const searchFields = [
   },
 ];
 
-const columns = [
+const columns: CrudColumn[] = [
   { prop: "index", label: "序号", render: "index", width: 70, align: "center" },
   { prop: "roleCode", label: "角色编码", minWidth: 140 },
   { prop: "roleName", label: "角色名称", minWidth: 140 },

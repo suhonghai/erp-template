@@ -7,7 +7,7 @@ import request from '@/utils/request'
  *   （见 src/router/index.js 的 constantRoutes / asyncRoutes）。
  *   这里保留文件仅为兼容历史引用，调用会 404。
  */
-export function getRouterList(data) {
+export function getRouterList(data?: Record<string, any>) {
   return request({
     url: '/menu/navigate',
     method: 'post',

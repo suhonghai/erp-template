@@ -1,0 +1,24 @@
+{
+  /* ★ 测试专用 tsconfig
+   *
+   *   测试文件要访问 node API（node:fs / node:path / __dirname），
+   *   主 tsconfig.json 的 types 里刻意不引入 node ——
+   *   免得把 node 全局污染到浏览器代码上。
+   *
+   *   所以这里单独开一份：包含全部源码 + 测试，types 里加上 node。
+   */
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "element-plus/global", "node"],
+    "noEmit": true
+  },
+  /* 不继承主配置的 project references（主配置引用的是 vite.config.ts 的编译项目） */
+  "references": [],
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.d.ts",
+    "src/**/*.vue",
+    "src/test/**/*.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

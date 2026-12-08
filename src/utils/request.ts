@@ -137,8 +137,13 @@ instance.interceptors.response.use(
 
     // ★ ERP 模板改造点：后端登出是 302 跳回前端首页，最终响应是 HTML 而非 JSON，
     // 这类响应不做业务码校验
-    const contentType =
-      (response.headers && response.headers["content-type"]) || "";
+    //   （response.headers 的取值类型是联合类型，这里统一收敛成字符串）
+    const rawContentType = response.headers?.["content-type"];
+    const contentType = Array.isArray(rawContentType)
+      ? rawContentType.join(";")
+      : typeof rawContentType === "string"
+        ? rawContentType
+        : "";
     if (contentType.indexOf("application/json") === -1) {
       return { code: 0, msg: "success", data: response.data };
     }

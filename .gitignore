@@ -24,3 +24,8 @@ public/video
 /src/styles/themes/dark.scss
 /src/styles/themes/glory.scss
 /.history
+
+# 测试与覆盖率产物
+coverage/
+dist-check-*/
+/src/test/__snapshots__/*.snap.new

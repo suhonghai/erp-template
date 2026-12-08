@@ -24,7 +24,7 @@ const PAGE_OFFSET = 1;
  */
 function toPageParams(params: any = {}): any {
   const { page, size, ...rest } = params || {};
-  const query = {
+  const query: Record<string, any> = {
     page: Math.max(0, (Number(page) || 1) - PAGE_OFFSET),
     size: Number(size) || 10,
   };

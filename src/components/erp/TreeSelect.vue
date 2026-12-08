@@ -20,7 +20,8 @@
  * ★ ERP 树选择组件（基于 el-tree-select）
  *   数据由父组件传入（一般是后端 /admin/depts/tree 这类接口的返回）。
  */
-import { computed } from "vue";
+import { computed, type PropType } from "vue";
+import type { TreeNodeData } from "element-plus";
 
 defineOptions({
   name: "TreeSelect",
@@ -29,7 +30,7 @@ defineOptions({
 const props = defineProps({
   /** 树数据 */
   data: {
-    type: Array,
+    type: Array as PropType<TreeNodeData[]>,
     default: () => [],
   },
   /** 选中值（v-model） */

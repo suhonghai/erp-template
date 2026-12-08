@@ -9,14 +9,14 @@ import ElementPlus from "element-plus";
 import "element-plus/dist/index.css";
 import * as ElementPlusIconsVue from "@element-plus/icons-vue";
 import { faToElIcon } from "@/utils/vab";
-import { h } from "vue";
+import { defineComponent, h, type App, type PropType } from "vue";
 
 // 创建全局VabIcon组件，用于替换之前的vab-icon
-const VabIcon = {
+const VabIcon = defineComponent({
   name: "VabIcon",
   props: {
     icon: {
-      type: [String, Array],
+      type: [String, Array] as PropType<string | string[]>,
       required: true,
     },
   },
@@ -26,9 +26,9 @@ const VabIcon = {
       return h("el-icon", {}, [h(iconName)]);
     };
   },
-};
+});
 
-export default (app) => {
+export default (app: App) => {
   // 注册Element Plus
   app.use(ElementPlus);
 

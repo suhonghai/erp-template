@@ -68,8 +68,9 @@
  *   fields: [{ prop, label, type, options, placeholder }]
  *   type 支持 input / select / date / daterange / tree
  */
-import { reactive, watch } from "vue";
+import { reactive, watch, type PropType } from "vue";
 import TreeSelect from "./TreeSelect.vue";
+import type { SearchField, SearchFieldOption } from "./types";
 
 defineOptions({
   name: "SearchForm",
@@ -78,7 +79,7 @@ defineOptions({
 const props = defineProps({
   /** 字段定义 */
   fields: {
-    type: Array,
+    type: Array as PropType<SearchField[]>,
     default: () => [],
   },
   /** 查询条件（v-model） */
@@ -111,16 +112,16 @@ const syncFromProps = (value: any) => {
 watch(() => props.modelValue, syncFromProps, { immediate: true, deep: true });
 
 /** 统一兼容 [{label,value}] 与 ['a','b'] 两种 options 写法 */
-const normalizeOptions = (options: any) => {
+const normalizeOptions = (options: SearchField["options"]): SearchFieldOption[] => {
   if (!Array.isArray(options)) return [];
-  return options.map((option: any) =>
+  return options.map((option) =>
     option !== null && typeof option === "object"
       ? option
       : { label: String(option), value: option }
   );
 };
 
-const setValue = (prop: any, value: any) => {
+const setValue = (prop: string, value: any) => {
   form[prop] = value;
   emit("update:modelValue", { ...form });
 };

@@ -57,7 +57,9 @@ router.beforeEach(async (to, from, next) => {
   const userStore = useUserStore();
   const routesStore = useRoutesStore();
 
-  let hasToken = userStore.accessToken;
+  // ★ accessToken 只是「已登录」标记位（后端用 Session Cookie 鉴权），
+  //   这里只关心它的真值，所以显式转成 boolean。
+  let hasToken: boolean = Boolean(userStore.accessToken);
 
   if (!loginInterception) hasToken = true;
 
@@ -169,7 +171,9 @@ router.beforeEach(async (to, from, next) => {
 
     if (progressBar) VabProgress.done();
   }
-  document.title = getPageTitle(to.meta.title);
+  document.title = getPageTitle(
+    typeof to.meta.title === "string" ? to.meta.title : undefined
+  );
 });
 
 router.afterEach(() => {

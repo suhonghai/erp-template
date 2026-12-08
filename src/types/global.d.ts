@@ -14,6 +14,11 @@ declare global {
     $eventBus: any;
     /** 全局标题 */
     $baseTitle: string;
+    /**
+     * IE 专有的 ActiveXObject 构造函数。
+     * 现代浏览器没有它，src/plugins/support.ts 用它来检测 IE 并弹升级提示。
+     */
+    ActiveXObject?: unknown;
   }
 
   /** 运行时注入的全局常量 */

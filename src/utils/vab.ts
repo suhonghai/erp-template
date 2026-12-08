@@ -6,6 +6,7 @@ import {
   ElMessageBox,
   ElNotification,
 } from "element-plus";
+import type { MessageType } from "element-plus";
 import { getAccessToken } from "@/utils/accessToken";
 import type { App } from "vue";
 
@@ -168,7 +169,11 @@ const install = (app: App) => {
       return ElLoading.service({ ...defaultOptions, ...options });
     },
     /* 全局Message */
-    message: (message: string, type = "info", options: Record<string, any> = {}) => {
+    message: (
+      message: string,
+      type: MessageType = "info",
+      options: Record<string, any> = {}
+    ) => {
       if (message) {
         const defaultOptions = {
           message,

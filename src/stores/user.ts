@@ -63,6 +63,8 @@ export interface UserInfo {
   displayName?: string
   email?: string
   avatarUrl?: string
+  /** 登录来源：local / google / github …（后端 AuthMeResponse.oauthProvider） */
+  oauthProvider?: string
   platformRoles?: string[]
   /** 后端 RBAC 解析出的权限码，如 system:user:create */
   permissions?: string[]
@@ -201,6 +203,9 @@ export const useUserStore = defineStore('user', {
           displayName: data.displayName || data.username || '',
           email: data.email || '',
           avatarUrl: data.avatarUrl || '',
+          // ★ 别漏这个字段 —— 后端 AuthMeResponse 确实返回 oauthProvider，
+          //   漏映射会让「个人中心 → 登录方式」永远显示 local（OAuth 用户也显示 local）
+          oauthProvider: data.oauthProvider || 'local',
           platformRoles: Array.isArray(data.platformRoles) ? data.platformRoles : [],
           permissions: permissionCodes,
         }

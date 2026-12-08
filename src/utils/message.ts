@@ -3,6 +3,7 @@
  * 提供统一的消息提示方法，兼容Vue 3
  */
 import { ElMessage, ElNotification, ElMessageBox } from "element-plus";
+import type { MessageType } from "element-plus";
 import { messageDuration } from "@/config";
 
 /** 消息组件的配置项 */
@@ -11,10 +12,14 @@ type MessageOptions = Record<string, any>;
 /**
  * 消息提示
  * @param message 提示信息
- * @param type 消息类型
+ * @param type 消息类型（Element Plus 允许的 type 联合类型）
  * @param options 配置项
  */
-export function baseMessage(message: string, type = "info", options: MessageOptions = {}) {
+export function baseMessage(
+  message: string,
+  type: MessageType = "info",
+  options: MessageOptions = {}
+) {
   if (message) {
     const defaultOptions = {
       message,

@@ -53,10 +53,13 @@ export function convertRouter(asyncRoutes: RouteItem[]): RouteItem[] {
       if (!route) return null
 
       if (route.component) {
+        // ★ 动态 import 必须写成带 .vue 后缀的完整路径：
+        //   Vite 能静态分析这种写法并打成独立 chunk；
+        //   TS 侧也才能通过 env.d.ts 里的 `declare module "*.vue"` 解析到类型。
         if (route.component === 'Layout') {
-          route.component = () => import('@/layouts')
+          route.component = () => import('@/layouts/index.vue')
         } else if (route.component === 'EmptyLayout') {
-          route.component = () => import('@/layouts/EmptyLayout')
+          route.component = () => import('@/layouts/EmptyLayout.vue')
         } else {
           try {
             const index = route.component.indexOf('views')
@@ -66,11 +69,11 @@ export function convertRouter(asyncRoutes: RouteItem[]): RouteItem[] {
               route.component = loader
             } else {
               console.error(`路由组件未找到: @/${path}`)
-              route.component = () => import('@/views/404')
+              route.component = () => import('@/views/404.vue')
             }
           } catch (err) {
             console.error(`路由组件解析失败: ${route.component}`, err)
-            route.component = () => import('@/views/404')
+            route.component = () => import('@/views/404.vue')
           }
         }
       }

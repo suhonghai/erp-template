@@ -35,6 +35,14 @@
     "types": ["vite/client", "element-plus/global"]
   },
   "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue"],
-  "exclude": ["node_modules", "dist"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    /* ★ 测试文件单独用 tsconfig.vitest.json 检查：
+       它们要访问 node API（node:fs / __dirname），主 tsconfig 的 types
+       里刻意不引入 node —— 免得把 node 全局污染到浏览器代码上。 */
+    "src/**/*.test.ts",
+    "src/test/**"
+  ],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

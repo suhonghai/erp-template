@@ -101,9 +101,10 @@
  *   纯展示组件，不自带任何取数逻辑 —— 数据由父页面通过 props 传入。
  *   列内容可用具名插槽覆盖：`<template #col-xxx="{ row, value }">`
  */
-import { computed } from "vue";
+import { computed, type PropType } from "vue";
 import { Refresh } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
+import type { CrudColumn, TagType } from "./types";
 
 defineOptions({
   name: "CrudTable",
@@ -112,12 +113,12 @@ defineOptions({
 const props = defineProps({
   /** 列定义 [{ prop, label, width, minWidth, align, fixed, sortable, render, slot, options, formatter }] */
   columns: {
-    type: Array,
+    type: Array as PropType<CrudColumn[]>,
     default: () => [],
   },
   /** 表格数据 */
   data: {
-    type: Array,
+    type: Array as PropType<Record<string, any>[]>,
     default: () => [],
   },
   /** 总条数 */
@@ -195,7 +196,7 @@ const props = defineProps({
   },
   /** 每页条数候选 */
   pageSizes: {
-    type: Array,
+    type: Array as PropType<number[]>,
     default: () => [10, 20, 50, 100],
   },
   /** 空态文案 */
@@ -205,7 +206,7 @@ const props = defineProps({
   },
   /** 状态标签的视觉效果 */
   tagEffect: {
-    type: String,
+    type: String as PropType<"dark" | "light" | "plain">,
     default: "light",
   },
 });
@@ -245,7 +246,7 @@ const innerSize = computed({
 });
 
 /** 把列定义里自定义的字段剔除，剩下的直接透传给 el-table-column */
-const columnAttrs = (column: any) => {
+const columnAttrs = (column: CrudColumn) => {
   const {
     prop,
     label,
@@ -254,12 +255,12 @@ const columnAttrs = (column: any) => {
     formatter,
     options,
     ...rest
-  } = column || {};
+  } = column || ({} as CrudColumn);
   return { prop, label, ...rest };
 };
 
 /** 普通单元格文本 */
-const cellText = (column: any, row: any) => {
+const cellText = (column: CrudColumn, row: Record<string, any>) => {
   const value = row[column.prop];
   if (typeof column.formatter === "function") {
     return column.formatter(row, value, column);
@@ -269,16 +270,16 @@ const cellText = (column: any, row: any) => {
 };
 
 /** 状态标签文案：options 里找 value 相同的项 */
-const statusText = (column: any, value: any) => {
+const statusText = (column: CrudColumn, value: any) => {
   const options = column.options || [];
-  const hit = options.find((item: any) => String(item.value) === String(value));
+  const hit = options.find((item) => String(item.value) === String(value));
   return hit ? hit.label : value === undefined || value === null ? "" : String(value);
 };
 
 /** 状态标签颜色 */
-const statusType = (column: any, value: any) => {
+const statusType = (column: CrudColumn, value: any): TagType => {
   const options = column.options || [];
-  const hit = options.find((item: any) => String(item.value) === String(value));
+  const hit = options.find((item) => String(item.value) === String(value));
   return hit && hit.type ? hit.type : "info";
 };
 

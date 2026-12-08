@@ -155,12 +155,14 @@ import ExcelExportButton from "@/components/erp/ExcelExportButton.vue";
 import { getUserPage, updateUserRole, updateUserStatus } from "@/api/system";
 import { getRolePage } from "@/api/role";
 import { USER_ROLE_OPTIONS, USER_STATUS_OPTIONS } from "../constants";
+import type { CrudColumn, SearchField } from "@/components/erp/types";
+import type { ExcelColumn } from "@/utils/xlsx";
 
 defineOptions({
   name: "SystemUser",
 });
 
-const searchFields = [
+const searchFields: SearchField[] = [
   {
     prop: "search",
     label: "关键字",
@@ -176,7 +178,7 @@ const searchFields = [
   },
 ];
 
-const columns = [
+const columns: CrudColumn[] = [
   { prop: "index", label: "序号", render: "index", width: 70, align: "center" },
   { prop: "avatarUrl", label: "头像", width: 80, align: "center", slot: "avatarUrl" },
   {
@@ -212,7 +214,7 @@ const columns = [
 ];
 
 /** 导出用列（把展示格式固化下来） */
-const exportColumns = [
+const exportColumns: ExcelColumn[] = [
   { prop: "displayName", label: "用户", formatter: (row: any) => row.displayName || row.username || "" },
   { prop: "email", label: "邮箱" },
   { prop: "platformRoles", label: "角色", formatter: (row: any) => (row.platformRoles || []).join("、") },
