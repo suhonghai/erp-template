@@ -3,18 +3,30 @@
 # ★ 质量门禁 —— 一条命令跑完全部闸门，任何一项不达标就退出非 0。
 #
 #   用法：
-#     bash scripts/quality-gate.sh              # 全量（后端 + 前端）
-#     bash scripts/quality-gate.sh --fast       # 跳过慢的（覆盖率、变异测试）
+#     bash scripts/quality-gate.sh              # 全量（后端 + 前端 + 安全）
+#     bash scripts/quality-gate.sh --fast       # 跳过慢的（覆盖率、依赖 CVE 扫描）
 #     bash scripts/quality-gate.sh --backend
 #     bash scripts/quality-gate.sh --frontend
+#     bash scripts/quality-gate.sh --security   # 只跑安全扫描
+#     bash scripts/quality-gate.sh --skip-security   # 本地临时跳过第⑦道（CI 里直接被拒）
 #
-#   六道闸门（对应「靠机制不靠自觉」）：
+#   七道闸门（对应「靠机制不靠自觉」）：
 #     ① 测试分离      —— 实现的 agent 与写测试的 agent 分开，测试由契约/需求驱动
 #     ② 契约先行      —— contracts/openapi.yaml 是三方共用的唯一事实来源，漂移即失败
-#     ③ CI 门禁      —— 本脚本 + git pre-push hook，提交前自动跑
+#     ③ CI 门禁      —— 本脚本 + git pre-push hook + GitHub Actions，提交前自动跑
 #     ④ 覆盖率阈值    —— JaCoCo，低于阈值 BUILD FAILURE
 #     ⑤ 变异测试      —— PIT 配置就绪（只出报告，慢，不进默认门禁）
 #     ⑥ 人工验收      —— scripts/verify.sh（接口冒烟 + 部署后自检）
+#     ⑦ 安全扫描      —— SAST + 依赖 CVE + 密钥扫描（scripts/security-scan.sh）
+#
+#   ★ --fast 的语义（安全扫描怎么处理）：
+#     覆盖率要跑一遍完整构建，慢 —— 跳过。
+#     依赖 CVE 扫描要拉漏洞库，最慢 —— 跳过。
+#     但 SAST（Semgrep）和密钥扫描（Gitleaks）**始终跑** ——
+#     它们才是抓 AI 生成代码问题最快的一环，而且不依赖漏洞库。
+#     换句话说：--fast 只砍「慢」，不砍「关键」。
+#     本机没装这些工具时会优雅跳过（打印怎么装），不会让门禁假红；
+#     CI 里（CI=true）会自动切到严格模式，工具缺失直接失败。
 #
 set -uo pipefail
 
@@ -23,14 +35,23 @@ cd "$ROOT"
 
 MODE="all"
 FAST=0
+SKIP_SECURITY=0
 for arg in "$@"; do
   case "$arg" in
     --fast) FAST=1 ;;
     --backend) MODE="backend" ;;
     --frontend) MODE="frontend" ;;
+    --security) MODE="security" ;;
+    --skip-security) SKIP_SECURITY=1 ;;
     *) echo "未知参数：$arg"; exit 2 ;;
   esac
 done
+
+# ★ --skip-security 只给本地用；CI 里不接受任何绕过 —— 远端门禁必须是硬的
+if [ "$SKIP_SECURITY" -eq 1 ] && { [ "${CI:-}" = "true" ] || [ -n "${GITHUB_ACTIONS:-}" ]; }; then
+  echo "✗ CI 环境下不接受 --skip-security —— 远端门禁不允许绕过"
+  exit 2
+fi
 
 PASS=0
 FAIL=0
@@ -86,10 +107,35 @@ run_frontend() {
   fi
 }
 
+run_security() {
+  head_ "安全扫描（闸门⑦）"
+  if [ "$SKIP_SECURITY" -eq 1 ]; then
+    note "跳过（--skip-security）"
+    return 0
+  fi
+  # CI 里必须保证工具真的装上了：CI=true 时切严格模式，缺工具直接失败。
+  local extra=""
+  if [ "${CI:-}" = "true" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then
+    extra="--strict"
+  fi
+  # --fast 只跳过最慢的一环：依赖 CVE 扫描（要拉漏洞库）。
+  # SAST 和密钥扫描始终跑 —— 它们不依赖漏洞库，却是最快抓出问题的两项。
+  if [ "$FAST" -eq 1 ]; then
+    extra="$extra --skip-deps"
+  fi
+  if bash scripts/security-scan.sh $extra >/tmp/gate-security.log 2>&1; then
+    ok "安全扫描通过 —— $(grep -E '通过 [0-9]+ 项' /tmp/gate-security.log | tail -1 | tr -d ' ')"
+  else
+    bad "安全扫描未通过（详见 /tmp/gate-security.log）"
+    grep -E '✗|发现安全问题' /tmp/gate-security.log | head -10 || true
+  fi
+}
+
 case "$MODE" in
   backend)  run_backend ;;
   frontend) run_frontend ;;
-  *)        run_backend; run_frontend ;;
+  security) run_security ;;
+  *)        run_backend; run_frontend; run_security ;;
 esac
 
 head_ "汇总"

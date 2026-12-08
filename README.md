@@ -24,7 +24,7 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
 | **前端骨架** | Vue 3.5 + Element Plus + Pinia 4 + TypeScript、登录/注册/验证码/个人中心、用户/角色/菜单管理、**后端驱动的菜单与路由** |
 | **前端公用组件** | CRUD 表格、查询表单、树选择、文件上传、Excel 导入导出、富文本编辑器（见下） |
 | **一键部署** | Docker Compose（前后端 + PG + Redis）、宿主机 Nginx 反代、**HTTPS 证书申请与自动续期**、K8s 编排、Prometheus 监控 |
-| **质量门禁** | 六道机器可判定的闸门：测试分离 / 契约先行 / CI 门禁 / 覆盖率阈值 / 变异测试 / 人工验收（见 [docs/quality-gate.md](docs/quality-gate.md)） |
+| **质量门禁** | 七道机器可判定的闸门：测试分离 / 契约先行 / CI 门禁 / 覆盖率阈值 / 变异测试 / 人工验收 / **安全扫描**（见 [docs/quality-gate.md](docs/quality-gate.md)） |
 
 **不做**
 
@@ -88,7 +88,7 @@ erp-template/
 ├── docs/
 │   ├── extend.md               ★★ 二次开发指南 —— **AI 动手前先读这个**
 │   ├── deploy.md               裸机部署指南（含 HTTPS）
-│   ├── quality-gate.md         六道闸门怎么用
+│   ├── quality-gate.md         七道闸门怎么用
 │   └── rich-text.md            富文本组件用法
 └── backend/AGENTS.md           ★ 后端 AI 指南（硬约束 + 踩过的坑）
 ```
@@ -139,15 +139,21 @@ erp-template/
 |---|---|---|
 | ① | **测试分离** | 写实现的 agent 与写测试的 agent 分开 —— 同一个 agent 写实现又写测试，会为自己的 bug 写一个「证明 bug 不存在」的测试 |
 | ② | **契约先行** | `contracts/openapi.yaml` 自动生成 + **双向比对**（契约有代码没有 / 代码有契约没有，都失败） |
-| ③ | **CI 门禁** | `scripts/quality-gate.sh` + **git pre-push hook**（推不上去就是没达标） |
+| ③ | **CI 门禁** | `scripts/quality-gate.sh` + **git pre-push hook**（本地）+ **GitHub Actions**（远端 PR 也跑，agent 绕不过去） |
 | ④ | **覆盖率阈值** | JaCoCo，低于阈值 → `BUILD FAILURE`（阈值只许升不许降） |
 | ⑤ | **变异测试** | PIT，把代码故意改坏看测试能不能发现（只出报告） |
 | ⑥ | **人工验收** | `scripts/verify.sh` + 浏览器逐页实测（机器替不了人看一眼页面） |
+| ⑦ | **安全扫描** | `scripts/security-scan.sh`：Semgrep（SAST）+ Dependency-Check/Trivy（依赖 CVE）+ Gitleaks（密钥） |
 
 ```bash
-bash scripts/quality-gate.sh          # 全量
-bash scripts/quality-gate.sh --fast   # 跳过慢的覆盖率
+bash scripts/quality-gate.sh            # 全量
+bash scripts/quality-gate.sh --fast     # 跳过慢的覆盖率 + 依赖 CVE 扫描
+bash scripts/quality-gate.sh --security # 只跑安全扫描
 ```
+
+> ★ **为什么门禁要放在 CI**：本地 hook 可以被 `git push --no-verify` 绕过，
+> **AI agent 一定会绕过它**。只有远端的 required status check 是 agent 够不着的地方。
+> `.github/workflows/quality-gate.yml` 在 push 和 PR 时都跑**同一份** `scripts/quality-gate.sh`。
 
 **改了后端接口 → 必须重新生成契约**：
 

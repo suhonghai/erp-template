@@ -1,0 +1,152 @@
+name: Quality Gate
+
+# ★ 权威质量门禁 —— 和本地 git pre-push hook 跑的是同一份 scripts/quality-gate.sh。
+#
+#   为什么门禁必须放在 CI：
+#     本地 hook 可以被 `git push --no-verify` 绕过，AI agent 也一定会绕过它。
+#     只有 GitHub 分支保护里的 required status check 是 agent 够不着的地方 ——
+#     门禁没绿，PR 就合不进去。
+#
+#   触发：
+#     push 到 main          —— 主干不允许带病
+#     pull_request          —— ★ AI agent 提 PR 时门禁必须跑
+#
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# 同一分支/同一 PR 的新提交取消旧的旧跑批，省 CI 时间
+concurrency:
+  group: quality-gate-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ------------------------------------------------------------------ 后端
+  backend:
+    name: 后端门禁（测试 + 契约 + 覆盖率）
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          # PR 用 merge commit（校验的是「合进去之后」的样子，也是分支保护检查的状态）；
+          # push 用触发该次构建的 SHA。
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+      - name: 安装 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+
+      - name: 跑后端门禁
+        run: bash scripts/quality-gate.sh --backend
+
+  # ------------------------------------------------------------------ 前端
+  frontend:
+    name: 前端门禁（单元测试 + 类型检查）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          # 与 frontend/pnpm-lock.yaml 的 lockfileVersion 9 对应
+          version: '9'
+
+      - name: 安装 Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          # ★ 必须在 pnpm 装好之后 —— setup-node 的 pnpm 缓存要知道 store 路径
+          cache: 'pnpm'
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: 安装依赖
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: 跑前端门禁
+        run: bash scripts/quality-gate.sh --frontend
+
+  # ------------------------------------------------------------------ 安全
+  security:
+    name: 安全扫描（SAST + 依赖 CVE + 密钥）
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          # gitleaks 要扫 git 历史，必须拿全量历史
+          fetch-depth: 0
+
+      - name: 安装 Semgrep（SAST）
+        run: |
+          set -euo pipefail
+          # 装进独立 venv —— ubuntu runner 的系统 Python 是 externally-managed，
+          # 直接 pip install 会被拒
+          python3 -m venv /opt/semgrep
+          /opt/semgrep/bin/pip install --quiet --upgrade pip
+          /opt/semgrep/bin/pip install --quiet semgrep
+          echo "/opt/semgrep/bin" >> "$GITHUB_PATH"
+          semgrep --version
+
+      - name: 安装 Trivy（依赖 CVE）
+        uses: aquasecurity/setup-trivy@v0.2.6
+        with:
+          # 缓存漏洞库，避免每次重新下载
+          cache: 'true'
+          cache-repository: ${{ github.repository }}
+
+      - name: 安装 JDK 21（Dependency-Check 用）
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+
+      - name: 缓存 OWASP 漏洞库
+        # Dependency-Check 的 NVD 库有几百 MB —— 缓存下来，不装 NVD_API_KEY 也能跑得动
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: owasp-dependency-check-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml') }}
+          restore-keys: owasp-dependency-check-${{ runner.os }}-
+
+      - name: 安装 Gitleaks（密钥扫描）
+        run: |
+          set -euo pipefail
+          # 从 GitHub Releases 取最新版（不硬编码版本号）
+          tag=$(curl -sSfL -H "Authorization: Bearer ${{ github.token }}" \
+            https://api.github.com/repos/gitleaks/gitleaks/releases/latest \
+            | grep -o '"tag_name": *"v[^"]*"' | head -1 | sed 's/.*"v\([^"]*\)"/\1/')
+          echo "gitleaks version: $tag"
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${tag}/gitleaks_${tag}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+
+      - name: 跑安全扫描
+        env:
+          # 依赖漏洞库需要 NVD API Key 才能跑得快；没有也能跑（慢一些）。
+          # ★ 这是仓库级 secret，不要硬编码；没配也不影响门禁通过。
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          # Trivy（快，Java + Node 都扫）+ OWASP Dependency-Check（Java 生态最准）都跑。
+          # 只想跑其中一个改成 trivy 或 dependency-check。
+          DEPS_SCANNER: both
+        run: bash scripts/quality-gate.sh --security

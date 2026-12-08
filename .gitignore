@@ -30,3 +30,8 @@ deploy/certbot/webroot/
 
 # 运行时
 *.log
+
+# 安全扫描
+# ★ .semgrep-baseline.json 是要提交进版本库的（存量的 Semgrep 发现），
+#   不要忽略它
+.semgrep-lint/
