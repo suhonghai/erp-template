@@ -1,17 +1,7 @@
 services:
-  skill-scanner:
-    build: ./scanner
-    ports:
-      - "8000:8000"
-    environment:
-      SKILL_SCANNER_LLM_API_KEY: ${SKILL_SCANNER_LLM_API_KEY:-}
-      SKILL_SCANNER_LLM_BASE_URL: ${SKILL_SCANNER_LLM_BASE_URL:-}
-      SKILL_SCANNER_LLM_MODEL: ${SKILL_SCANNER_LLM_MODEL:-}
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+  # ★ 这里原本有个 skill-scanner 服务（build: ./scanner）——
+  #   技能包安全扫描是上游 skillhub 的能力，本项目已删除 skill 模块，
+  #   ./scanner 目录不存在，docker compose up 会直接报 build 失败，故移除。
 
   postgres:
     image: ${POSTGRES_IMAGE:-postgres:16-alpine}

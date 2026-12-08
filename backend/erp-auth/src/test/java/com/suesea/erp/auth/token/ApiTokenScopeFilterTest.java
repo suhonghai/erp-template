@@ -49,26 +49,26 @@ class ApiTokenScopeFilterTest {
             "alice@example.com",
             "",
             "api_token",
-            Set.of("SKILL_ADMIN")
+            Set.of("USER")
         );
         var authentication = new UsernamePasswordAuthenticationToken(
             principal,
             null,
             List.of(
-                new SimpleGrantedAuthority("ROLE_SKILL_ADMIN"),
-                new SimpleGrantedAuthority("SCOPE_skill:read")
+                new SimpleGrantedAuthority("ROLE_USER"),
+                new SimpleGrantedAuthority("SCOPE_token:read")
             )
         );
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/publish");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/tokens");
         MockHttpServletResponse response = new MockHttpServletResponse();
         FilterChain chain = mock(FilterChain.class);
 
         filter.doFilter(request, response, chain);
 
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
-        assertTrue(response.getErrorMessage().contains("Missing API token scope: skill:publish"));
+        assertTrue(response.getErrorMessage().contains("Missing API token scope: token:manage"));
         verify(chain, never()).doFilter(request, response);
     }
 
@@ -103,7 +103,7 @@ class ApiTokenScopeFilterTest {
     }
 
     @Test
-    void shouldDenyApiWebRequestsWithoutRequiredScope() throws Exception {
+    void shouldNotAllowApiWebRequestsForDeletedSkillEndpoints() throws Exception {
         AccessDeniedHandler handler = (request, response, accessDeniedException) -> {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, accessDeniedException.getMessage());
         };
@@ -131,12 +131,12 @@ class ApiTokenScopeFilterTest {
         filter.doFilter(request, response, chain);
 
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
-        assertTrue(response.getErrorMessage().contains("Missing API token scope: skill:publish"));
+        assertTrue(response.getErrorMessage().contains("API token cannot access endpoint"));
         verify(chain, never()).doFilter(request, response);
     }
 
     @Test
-    void shouldDenyApiCliRequestsWithoutRequiredScope() throws Exception {
+    void shouldNotAllowApiCliRequestsForDeletedSkillEndpoints() throws Exception {
         AccessDeniedHandler handler = (request, response, accessDeniedException) -> {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, accessDeniedException.getMessage());
         };
@@ -167,7 +167,7 @@ class ApiTokenScopeFilterTest {
         filter.doFilter(request, response, chain);
 
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
-        assertTrue(response.getErrorMessage().contains("Missing API token scope: skill:publish"));
+        assertTrue(response.getErrorMessage().contains("API token cannot access endpoint"));
         verify(chain, never()).doFilter(request, response);
     }
 }

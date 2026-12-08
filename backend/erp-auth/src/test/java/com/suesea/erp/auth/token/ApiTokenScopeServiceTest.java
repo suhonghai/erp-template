@@ -17,9 +17,9 @@ class ApiTokenScopeServiceTest {
 
     @Test
     void parseScopesShouldNormalizeJsonArray() {
-        Set<String> scopes = scopeService.parseScopes("[\"skill:read\", \"skill:publish\", \"skill:read\", \"  \"]");
+        Set<String> scopes = scopeService.parseScopes("[\"token:read\", \"token:manage\", \"token:read\", \"  \"]");
 
-        assertEquals(Set.of("skill:read", "skill:publish"), scopes);
+        assertEquals(Set.of("token:read", "token:manage"), scopes);
     }
 
     @Test
@@ -34,20 +34,20 @@ class ApiTokenScopeServiceTest {
     }
 
     @Test
-    void authorizeShouldRequirePublishScopeForPortalPublish() {
+    void authorizeShouldRequireManageScopeForTokenCreate() {
         ApiTokenScopeService.AuthorizationDecision denied = scopeService.authorize(
             "POST",
-            "/api/v1/skills/team-a/publish",
-            Set.of("skill:read")
+            "/api/v1/tokens",
+            Set.of("token:read")
         );
 
         assertFalse(denied.allowed());
-        assertEquals("skill:publish", denied.requiredScope());
+        assertEquals("token:manage", denied.requiredScope());
 
         ApiTokenScopeService.AuthorizationDecision allowed = scopeService.authorize(
             "POST",
-            "/api/v1/skills/team-a/publish",
-            Set.of("skill:publish")
+            "/api/v1/tokens",
+            Set.of("token:manage")
         );
 
         assertTrue(allowed.allowed());
@@ -57,17 +57,17 @@ class ApiTokenScopeServiceTest {
     void authorizeShouldRequireDeleteScopeForHardDeleteEndpoint() {
         ApiTokenScopeService.AuthorizationDecision denied = scopeService.authorize(
                 "DELETE",
-                "/api/v1/skills/team-a/demo-skill",
-                Set.of("skill:publish")
+                "/api/v1/tokens/42",
+                Set.of("token:read")
         );
 
         assertFalse(denied.allowed());
-        assertEquals("skill:delete", denied.requiredScope());
+        assertEquals("token:manage", denied.requiredScope());
 
         ApiTokenScopeService.AuthorizationDecision allowed = scopeService.authorize(
                 "DELETE",
-                "/api/v1/skills/team-a/demo-skill",
-                Set.of("skill:delete")
+                "/api/v1/tokens/42",
+                Set.of("token:manage")
         );
 
         assertTrue(allowed.allowed());

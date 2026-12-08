@@ -51,19 +51,19 @@ class ApiTokenScopeFilterDeleteTest {
                 null,
                 List.of(
                         new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"),
-                        new SimpleGrantedAuthority("SCOPE_skill:publish")
+                        new SimpleGrantedAuthority("SCOPE_token:read")
                 )
         );
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
-        MockHttpServletRequest request = new MockHttpServletRequest("DELETE", "/api/v1/skills/global/demo-skill");
+        MockHttpServletRequest request = new MockHttpServletRequest("DELETE", "/api/v1/tokens/42");
         MockHttpServletResponse response = new MockHttpServletResponse();
         FilterChain chain = mock(FilterChain.class);
 
         filter.doFilter(request, response, chain);
 
         assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
-        assertTrue(response.getErrorMessage().contains("Missing API token scope: skill:delete"));
+        assertTrue(response.getErrorMessage().contains("Missing API token scope: token:manage"));
         verify(chain, never()).doFilter(request, response);
     }
 }

@@ -21,7 +21,8 @@
 | 前端测试 | Vitest 5 + @vue/test-utils + jsdom |
 | 部署 | Docker Compose + **宿主机 Nginx** + **容器化 certbot**（webroot 模式，证书落宿主机） |
 
-★ `frontend/` 是 **git submodule**（上游 vue3-admin-better），改前端要单独提 PR。
+★ `frontend/` 在**仓库根目录**（`../frontend`），跟后端**同一个仓库**一起提交 —— 它不是 submodule 了
+（最早是从上游 vue3-admin-better 用 `git subtree` 合进来的）。改前端和改后端可以在同一次提交里完成。
 
 ---
 

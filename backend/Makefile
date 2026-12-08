@@ -1,4 +1,24 @@
-.PHONY: build build-backend build-backend-app build-cli build-frontend build-web check clean cli-install db-reset dev dev-all dev-all-down dev-all-reset dev-down dev-logs dev-server dev-server-restart dev-status dev-web docs-build docs-dev docs-preview generate-api help lint-cli lint-web namespace-smoke parallel-down parallel-init parallel-sync parallel-up pr publish-cli publish-cli-major publish-cli-minor staging staging-down staging-logs test test-backend test-backend-app test-cli test-e2e-frontend test-e2e-smoke-frontend test-frontend test-web typecheck-cli typecheck-web validate-release-config web-deps web-install web-install-ci
+# ★ ERP 模板 —— 开发命令入口
+#
+# ★★ 目录约定（★ 与上游 skillhub 项目不同，改之前先看清楚）★★
+#
+#     backend/            后端多模块 Maven 工程（本文件所在目录）
+#     frontend/           前端 Vue3 工程，在  ../frontend
+#     deploy/             Docker Compose / Nginx / 部署脚本，在  ../deploy
+#     scripts/            质量门禁与运维脚本，在  ../scripts
+#
+# ★ 上游遗留的 server/ web/ cli/ scanner/ 目录在本项目**已不存在**，
+#   依赖它们的目标（build-cli、publish-cli、test-e2e-*、generate-api、
+#   staging-*、parallel-*、docs-*）已一并删除 —— 留着只会让 make 报错。
+#
+#   前端的 package.json 里实际存在的 script 只有：
+#     dev / build / build:zip / preview / test / test:watch /
+#     test:coverage / typecheck / print-info / clear / update / module:update / push
+
+ROOT_DIR := ..
+FRONTEND_DIR := $(ROOT_DIR)/frontend
+DEPLOY_DIR := $(ROOT_DIR)/deploy
+SCRIPTS_DIR := $(ROOT_DIR)/scripts
 
 DEV_DIR := .dev
 DEV_SERVER_PID := $(DEV_DIR)/server.pid
@@ -7,178 +27,153 @@ DEV_SERVER_LOG := $(DEV_DIR)/server.log
 DEV_WEB_LOG := $(DEV_DIR)/web.log
 DEV_WEB_URL := http://localhost:3000
 DEV_API_URL := http://localhost:8080
-DEV_SCANNER_URL := http://localhost:8000
-STAGING_API_URL := http://localhost:8080
-STAGING_WEB_URL := http://localhost
-STAGING_SERVER_IMAGE := erp-server:staging
-DEV_PROCESS := bash scripts/dev-process.sh
-DEV_SERVER_PREPARE := true
-DEV_SERVER_CMD := ./scripts/run-dev-app.sh
-DEV_SERVER_SCANNER_ENV := ERP_SECURITY_SCANNER_ENABLED=true ERP_SECURITY_SCANNER_URL=$(DEV_SCANNER_URL) ERP_SECURITY_SCANNER_MODE=upload
-BACKEND_TEST_JAVA_OPTIONS ?= -XX:+EnableDynamicAgentLoading
-PARALLEL_BASE_REF ?= origin/main
-PARALLEL_WORKTREE_ROOT ?=
 DEV_COMPOSE_PROJECT_NAME ?= erp
-STAGING_COMPOSE_PROJECT_NAME ?= erp-staging
-DEV_COMPOSE := docker compose -p $(DEV_COMPOSE_PROJECT_NAME)
-STAGING_BASE_COMPOSE := docker compose -p $(STAGING_COMPOSE_PROJECT_NAME)
-STAGING_COMPOSE := $(STAGING_BASE_COMPOSE) -f docker-compose.yml -f docker-compose.staging.yml
+DEV_COMPOSE := docker compose -p $(DEV_COMPOSE_PROJECT_NAME) -f $(DEPLOY_DIR)/docker-compose.dev.yml
+BACKEND_TEST_JAVA_OPTIONS ?= -XX:+EnableDynamicAgentLoading
+
+.PHONY: help build build-backend build-backend-app build-frontend check clean \
+        contract-check coverage db-reset deploy-check dev dev-all dev-all-down \
+        dev-down dev-logs dev-server dev-server-restart dev-status dev-web \
+        pr quality-gate quality-gate-fast test test-backend test-backend-app \
+        test-frontend typecheck-web verify web-deps web-install web-install-ci
 
 help: ## 显示帮助
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
-		awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
+		awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
-dev: ## 启动本地开发环境（依赖服务，含 skill-scanner）
-	$(DEV_COMPOSE) up -d --wait --remove-orphans
+# ---------------------------------------------------------------- 后端
+
+build-backend: ## 构建后端（全部模块）
+	./mvnw clean package -DskipTests
+
+build-backend-app: ## 构建 erp-app 及其依赖模块
+	./mvnw -pl erp-app -am clean package -DskipTests
+
+test-backend: ## 运行后端单元测试
+	JDK_JAVA_OPTIONS="$(BACKEND_TEST_JAVA_OPTIONS)" ./mvnw test
+
+test-backend-app: ## 运行 erp-app 及其依赖模块测试
+	JDK_JAVA_OPTIONS="$(BACKEND_TEST_JAVA_OPTIONS)" ./mvnw -pl erp-app -am test
+
+clean-backend: ## 清理后端构建产物
+	./mvnw clean
+
+# ---------------------------------------------------------------- 前端
+
+web-install: ## 安装前端依赖
+	cd $(FRONTEND_DIR) && pnpm install
+
+web-install-ci: ## 以 CI 方式安装前端依赖（frozen lockfile）
+	cd $(FRONTEND_DIR) && CI=true pnpm install --frozen-lockfile
+
+web-deps: ## 确保前端依赖可用（优先复用现有 node_modules）
+	@if [ ! -d $(FRONTEND_DIR)/node_modules ]; then \
+		echo "Installing frontend dependencies (node_modules missing)..."; \
+		$(MAKE) web-install-ci; \
+	elif [ ! -f $(FRONTEND_DIR)/node_modules/.modules.yaml ]; then \
+		echo "Installing frontend dependencies (.modules.yaml missing)..."; \
+		$(MAKE) web-install-ci; \
+	elif [ $(FRONTEND_DIR)/pnpm-lock.yaml -nt $(FRONTEND_DIR)/node_modules/.modules.yaml ]; then \
+		echo "Installing frontend dependencies (lockfile changed)..."; \
+		$(MAKE) web-install-ci; \
+	else \
+		echo "Using existing frontend dependencies."; \
+	fi
+
+build-frontend: web-deps ## 构建前端
+	cd $(FRONTEND_DIR) && pnpm run build
+
+test-frontend: web-deps ## 运行前端单元测试
+	cd $(FRONTEND_DIR) && pnpm run test
+
+typecheck-web: ## 前端类型检查（vue-tsc）
+	cd $(FRONTEND_DIR) && pnpm run typecheck
+
+# ---------------------------------------------------------------- 组合
+
+build: build-backend build-frontend ## 完整构建前后端
+
+test: test-backend test-frontend ## 运行前后端完整单元测试
+
+check: build test ## 执行前后端完整构建和完整单元测试
+
+clean: clean-backend ## 清理构建产物
+	rm -rf $(DEV_DIR)
+
+# ---------------------------------------------------------------- 质量门禁
+# ★ 详细说明见 docs/quality-gate.md
+
+quality-gate: ## 跑完整质量门禁（后端测试 + 契约 + 覆盖率 + 前端测试 + 类型检查）
+	bash $(SCRIPTS_DIR)/quality-gate.sh
+
+quality-gate-fast: ## 跑快速质量门禁（跳过覆盖率）
+	bash $(SCRIPTS_DIR)/quality-gate.sh --fast
+
+contract-check: ## 校验接口契约与后端代码是否一致
+	bash $(SCRIPTS_DIR)/contract-check.sh
+
+coverage: ## 生成后端覆盖率报告
+	bash $(SCRIPTS_DIR)/coverage.sh
+
+verify: ## 编译 / 测试 / 迁移 / 关键表 / 接口冒烟 / 前端构建 自检
+	bash $(SCRIPTS_DIR)/verify.sh
+
+deploy-check: ## 校验部署配置（不真正部署）
+	bash $(SCRIPTS_DIR)/deploy.sh --check
+
+# ---------------------------------------------------------------- 本地开发
+
+dev: ## 启动本地依赖服务（postgres / redis / minio）
+	$(DEV_COMPOSE) up -d --wait postgres redis minio
 	@echo "Services ready."
 	@echo "Start backend with: make dev-server"
 	@echo "Start frontend with: make dev-web"
 
-dev-all: ## 一键启动本地开发环境（依赖 + scanner + 后端 + 前端）
-	@mkdir -p $(DEV_DIR)
-	@$(MAKE) dev
-	@$(MAKE) web-deps
-	@if $(DEV_PROCESS) status --pid-file $(DEV_SERVER_PID) >/dev/null 2>&1; then \
-		echo "Backend already running with PID $$(cat $(DEV_SERVER_PID))"; \
-	else \
-		echo "Starting backend..."; \
-		$(DEV_PROCESS) start --pid-file $(DEV_SERVER_PID) --log-file $(DEV_SERVER_LOG) --cwd server -- /bin/sh -lc '$(DEV_SERVER_PREPARE) && exec env $(DEV_SERVER_SCANNER_ENV) $(DEV_SERVER_CMD)' >/dev/null; \
-	fi
-	@if $(DEV_PROCESS) status --pid-file $(DEV_WEB_PID) >/dev/null 2>&1; then \
-		echo "Frontend already running with PID $$(cat $(DEV_WEB_PID))"; \
-	else \
-		echo "Starting frontend..."; \
-		$(DEV_PROCESS) start --pid-file $(DEV_WEB_PID) --log-file $(DEV_WEB_LOG) --cwd web -- pnpm exec vite --host 0.0.0.0 --strictPort >/dev/null; \
-	fi
-	@echo "Waiting for backend on $(DEV_API_URL) ..."
-	@backend_ready=0; \
-	for attempt in 1 2; do \
-		for i in $$(seq 1 30); do \
-			if curl -sf $(DEV_API_URL)/actuator/health >/dev/null; then \
-				echo "Backend ready."; \
-				backend_ready=1; \
-				break 2; \
-			fi; \
-			if ! $(DEV_PROCESS) status --pid-file $(DEV_SERVER_PID) >/dev/null 2>&1; then \
-				break; \
-			fi; \
-			sleep 2; \
-		done; \
-		if [ "$$attempt" -lt 2 ]; then \
-			echo "Backend did not become ready on attempt $$attempt. Restarting..."; \
-			$(DEV_PROCESS) stop --pid-file $(DEV_SERVER_PID); \
-			sleep 2; \
-			$(DEV_PROCESS) start --pid-file $(DEV_SERVER_PID) --log-file $(DEV_SERVER_LOG) --cwd server -- /bin/sh -lc '$(DEV_SERVER_PREPARE) && exec env $(DEV_SERVER_SCANNER_ENV) $(DEV_SERVER_CMD)' >/dev/null; \
-		fi; \
-	done; \
-		if [ "$$backend_ready" -ne 1 ]; then \
-			echo ""; \
-			echo "Backend failed to become ready. Check $(DEV_SERVER_LOG)"; \
-			echo ""; \
-			echo "Common issues:"; \
-			echo "  1. Maven dependency download failed (network timeout)"; \
-			echo "     -> Configure mirror in ~/.m2/settings.xml"; \
-			echo "     -> See: https://maven.aliyun.com/mvn/guide"; \
-			echo "  2. Java version mismatch (requires Java 21+)"; \
-			echo "     -> Run: java -version"; \
-			echo "  3. Port 8080 already in use"; \
-			echo "     -> Run: lsof -i :8080"; \
-			echo ""; \
-			exit 1; \
-		fi
-	@echo "Waiting for scanner on $(DEV_SCANNER_URL) ..."
-	@scanner_ready=0; \
-	for i in $$(seq 1 30); do \
-		if curl -sf $(DEV_SCANNER_URL)/health >/dev/null; then \
-			echo "Scanner ready."; \
-			scanner_ready=1; \
-			break; \
-		fi; \
-		sleep 2; \
-	done; \
-	if [ "$$scanner_ready" -ne 1 ]; then \
-		echo "Scanner failed to become ready. Check docker compose logs."; \
-		exit 1; \
-	fi
-	@echo "Waiting for frontend on $(DEV_WEB_URL) ..."
-	@frontend_ready=0; \
-	for i in $$(seq 1 60); do \
-		if curl -sf $(DEV_WEB_URL) >/dev/null; then \
-			echo "Frontend ready."; \
-			frontend_ready=1; \
-			break; \
-		fi; \
-		sleep 2; \
-	done; \
-	if [ "$$frontend_ready" -ne 1 ]; then \
-		echo "Frontend failed to become ready. Check $(DEV_WEB_LOG)"; \
-		exit 1; \
-	fi
-	@echo "Local environment is ready:"
-	@echo "  Web UI:  $(DEV_WEB_URL)"
-	@echo "  Backend: $(DEV_API_URL)"
-	@echo "  Scanner: $(DEV_SCANNER_URL)"
-	@echo "Mock auth users:"
-	@echo "  local-user  -> X-Mock-User-Id: local-user"
-	@echo "  local-admin -> X-Mock-User-Id: local-admin"
-	@echo "Logs:"
-	@echo "  Backend: $(DEV_SERVER_LOG)"
-	@echo "  Frontend: $(DEV_WEB_LOG)"
+dev-server: ## 启动后端开发服务器（前台）
+	./scripts/run-dev-app.sh
 
-dev-server: ## 启动后端开发服务器
-	cd server && /bin/sh -lc '$(DEV_SERVER_PREPARE) && exec $(DEV_SERVER_CMD)'
-
-dev-server-restart: ## 重启后端开发服务器
+dev-server-restart: ## 后台重启后端开发服务器
 	@mkdir -p $(DEV_DIR)
-	@$(DEV_PROCESS) stop --pid-file $(DEV_SERVER_PID)
-	@$(DEV_PROCESS) start --pid-file $(DEV_SERVER_PID) --log-file $(DEV_SERVER_LOG) --cwd server -- /bin/sh -lc '$(DEV_SERVER_PREPARE) && exec env $(DEV_SERVER_SCANNER_ENV) $(DEV_SERVER_CMD)' >/dev/null
+	@bash scripts/dev-process.sh stop --pid-file $(DEV_SERVER_PID) || true
+	@bash scripts/dev-process.sh start --pid-file $(DEV_SERVER_PID) --log-file $(DEV_SERVER_LOG) --cwd . -- ./scripts/run-dev-app.sh >/dev/null
 	@echo "Waiting for backend on $(DEV_API_URL) ..."
 	@for i in $$(seq 1 30); do \
 		if curl -sf $(DEV_API_URL)/actuator/health >/dev/null; then \
-			echo "Backend ready."; \
-			exit 0; \
+			echo "Backend ready."; exit 0; \
 		fi; \
 		sleep 2; \
 	done; \
-	echo "Backend failed to become ready. Check $(DEV_SERVER_LOG)"; \
-	exit 1
+	echo "Backend failed to become ready. Check $(DEV_SERVER_LOG)"; exit 1
 
-namespace-smoke: ## 运行命名空间工作流 smoke test
-	./scripts/namespace-smoke-test.sh $(DEV_API_URL)
+dev-web: ## 启动前端开发服务器
+	cd $(FRONTEND_DIR) && pnpm run dev
 
-dev-down: ## 停止本地开发环境（含 skill-scanner）
+dev-down: ## 停止本地依赖服务
 	$(DEV_COMPOSE) down --remove-orphans
 
-dev-all-down: ## 停止本地开发环境（依赖 + scanner + 后端 + 前端）
-	@$(DEV_PROCESS) stop --pid-file $(DEV_SERVER_PID)
-	@$(DEV_PROCESS) stop --pid-file $(DEV_WEB_PID)
+dev-all-down: ## 停止本地开发环境（依赖 + 后端 + 前端）
+	@bash scripts/dev-process.sh stop --pid-file $(DEV_SERVER_PID) || true
+	@bash scripts/dev-process.sh stop --pid-file $(DEV_WEB_PID) || true
 	@$(MAKE) dev-down
-
-dev-all-reset: ## 重置本地开发环境（清理依赖数据卷后重新启动）
-	@$(DEV_PROCESS) stop --pid-file $(DEV_SERVER_PID)
-	@$(DEV_PROCESS) stop --pid-file $(DEV_WEB_PID)
-	$(DEV_COMPOSE) down -v --remove-orphans
-	rm -rf $(DEV_DIR)
-	@$(MAKE) dev-all
 
 dev-status: ## 查看本地开发服务状态
 	@echo "=== Dependency Services ==="
 	@$(DEV_COMPOSE) ps
 	@echo ""
 	@echo "=== Backend ==="
-	@if $(DEV_PROCESS) status --pid-file $(DEV_SERVER_PID) >/dev/null 2>&1; then \
+	@if bash scripts/dev-process.sh status --pid-file $(DEV_SERVER_PID) >/dev/null 2>&1; then \
 		echo "  Running (PID $$(cat $(DEV_SERVER_PID)))"; \
 	else \
 		echo "  Not running"; \
 	fi
 	@echo "=== Frontend ==="
-	@if $(DEV_PROCESS) status --pid-file $(DEV_WEB_PID) >/dev/null 2>&1; then \
+	@if bash scripts/dev-process.sh status --pid-file $(DEV_WEB_PID) >/dev/null 2>&1; then \
 		echo "  Running (PID $$(cat $(DEV_WEB_PID)))"; \
 	else \
 		echo "  Not running"; \
 	fi
 
-dev-logs: ## 实时查看开发服务日志（backend/frontend，默认 backend）
+dev-logs: ## 实时查看开发服务日志（SERVICE=backend|frontend，默认 backend）
 	@SERVICE=$${SERVICE:-backend}; \
 	if [ "$$SERVICE" = "backend" ]; then \
 		tail -f $(DEV_SERVER_LOG); \
@@ -189,146 +184,13 @@ dev-logs: ## 实时查看开发服务日志（backend/frontend，默认 backend�
 		exit 1; \
 	fi
 
-build-backend: ## 构建后端
-	cd server && ./mvnw clean package -DskipTests
-
-test-backend: ## 运行后端单元测试
-	cd server && JDK_JAVA_OPTIONS="$(BACKEND_TEST_JAVA_OPTIONS)" ./mvnw test
-
-build-backend-app: ## 构建 erp-app 及其依赖模块
-	cd server && ./mvnw -pl erp-app -am clean package -DskipTests
-
-test-backend-app: ## 运行 erp-app 及其依赖模块测试
-	cd server && JDK_JAVA_OPTIONS="$(BACKEND_TEST_JAVA_OPTIONS)" ./mvnw -pl erp-app -am test
-
-build: build-backend build-frontend ## 完整构建前后端
-
-test: test-backend test-frontend ## 运行前后端完整单元测试
-
-check: build test ## 执行前后端完整构建和完整单元测试
-
-clean: ## 清理构建产物
-	cd server && ./mvnw clean
-	$(DEV_COMPOSE) down -v
-	rm -rf $(DEV_DIR)
-
-generate-api: ## 生成 OpenAPI 类型（前端用）
-	@echo "Generating OpenAPI types..."
-	cd web && pnpm run generate-api
-
-web-install: ## 安装前端依赖
-	cd web && pnpm install
-
-web-deps: ## 确保前端依赖可用（本地开发优先复用现有 node_modules）
-	@if [ ! -d web/node_modules ]; then \
-		echo "Installing frontend dependencies (node_modules missing)..."; \
-		$(MAKE) web-install-ci; \
-	elif [ ! -f web/node_modules/.modules.yaml ]; then \
-		echo "Installing frontend dependencies (.modules.yaml missing)..."; \
-		$(MAKE) web-install-ci; \
-	elif [ web/pnpm-lock.yaml -nt web/node_modules/.modules.yaml ]; then \
-		echo "Installing frontend dependencies (lockfile changed)..."; \
-		$(MAKE) web-install-ci; \
-	else \
-		echo "Using existing frontend dependencies."; \
-	fi
-
-web-install-ci: ## 以 CI 方式安装前端依赖
-	cd web && CI=true pnpm install --frozen-lockfile
-
-dev-web: ## 启动前端开发服务器
-	cd web && pnpm run dev
-
-build-frontend: web-deps ## 构建前端
-	cd web && pnpm run build
-
-test-frontend: web-deps ## 运行前端单元测试
-	cd web && pnpm run test
-
-test-e2e-frontend: web-deps ## 运行前端 E2E 测试（Playwright）
-	cd web && pnpm run test:e2e
-
-test-e2e-smoke-frontend: web-deps ## 运行前端 E2E smoke 测试（Playwright）
-	cd web && pnpm run test:e2e:smoke
-
-build-web: build-frontend ## 构建前端
-
-test-web: test-frontend ## 运行前端测试
-
-typecheck-web: ## 前端类型检查
-	cd web && pnpm run typecheck
-
-lint-web: ## 前端代码检查
-	cd web && pnpm run lint
-
-# CLI 相关目标
-
-cli-install: ## 安装 CLI 依赖
-	cd cli && bun install --frozen-lockfile
-
-build-cli: ## 构建 CLI
-	cd cli && bun run build
-
-test-cli: ## 运行 CLI 单元测试
-	cd cli && bun test
-
-lint-cli: ## CLI 代码检查
-	cd cli && bun run lint
-
-typecheck-cli: ## CLI 类型检查
-	cd cli && bun run typecheck
-
-publish-cli: ## 发布 CLI（patch 版本）- 本地 build+test → 推 release 分支 → 开 PR，合并后手动 tag 触发 CI
-	./scripts/publish-cli.sh patch
-
-publish-cli-minor: ## 发布 CLI（minor 版本）- 本地 build+test → 推 release 分支 → 开 PR，合并后手动 tag 触发 CI
-	./scripts/publish-cli.sh minor
-
-publish-cli-major: ## 发布 CLI（major 版本）- 本地 build+test → 推 release 分支 → 开 PR，合并后手动 tag 触发 CI
-	./scripts/publish-cli.sh major
-
-db-reset: ## 重置数据库
+db-reset: ## 重置本地数据库（清空数据卷后重新起 postgres）
 	$(DEV_COMPOSE) down -v --remove-orphans
-	$(DEV_COMPOSE) up -d --wait --remove-orphans postgres
-	cd server && ./mvnw flyway:migrate -pl erp-app
+	$(DEV_COMPOSE) up -d --wait postgres
+	@echo "数据库已重置。★ 迁移由应用启动时自动执行（Flyway），"
+	@echo "  跑 'make verify' 可以校验迁移与关键表是否就绪。"
 
-validate-release-config: ## 校验发布环境变量文件（默认 .env.release）
-	./scripts/validate-release-config.sh .env.release
-
-staging: ## 构建并启动 staging 环境，运行 smoke test（混合模式：后端镜像 + 前端静态文件）
-	@echo "=== [1/5] Building backend JAR and Docker image ==="
-	cd server && ./mvnw package -DskipTests -B -q
-	docker build -t $(STAGING_SERVER_IMAGE) -f server/Dockerfile.dev server
-	@echo "=== [2/5] Building frontend static files ==="
-	cd web && pnpm run build
-	@echo "=== [3/5] Starting dependency services ==="
-	$(STAGING_BASE_COMPOSE) up -d --wait
-	@echo "=== [4/5] Starting staging services ==="
-	$(STAGING_COMPOSE) up -d --wait server web
-	@echo "=== [5/5] Running smoke tests ==="
-	@if BOOTSTRAP_ADMIN_USERNAME=admin BOOTSTRAP_ADMIN_PASSWORD='Admin@staging2026' \
-		bash scripts/smoke-test.sh $(STAGING_API_URL); then \
-		echo ""; \
-		echo "Staging passed. Environment is running:"; \
-		echo "  Web UI:  $(STAGING_WEB_URL)"; \
-		echo "  Backend: $(STAGING_API_URL)"; \
-		echo ""; \
-		echo "Run 'make staging-down' to stop."; \
-		echo "Run 'make pr' to create a pull request."; \
-	else \
-		echo ""; \
-		echo "Smoke tests FAILED. Printing logs..."; \
-		$(STAGING_COMPOSE) logs server; \
-		$(MAKE) staging-down; \
-		exit 1; \
-	fi
-
-staging-down: ## 停止 staging 环境
-	$(STAGING_COMPOSE) down --remove-orphans
-
-staging-logs: ## 查看 staging 服务日志（SERVICE=server|web，默认 server）
-	@SERVICE=$${SERVICE:-server}; \
-	$(STAGING_COMPOSE) logs -f $$SERVICE
+# ---------------------------------------------------------------- GitHub
 
 pr: ## 推送当前分支并创建 Pull Request（需要 gh CLI，仅限交互式终端）
 	@if ! command -v gh >/dev/null 2>&1; then \
@@ -368,28 +230,3 @@ pr: ## 推送当前分支并创建 Pull Request（需要 gh CLI，仅限交互�
 		exit 0; \
 	fi
 	@gh pr create --fill --web || gh pr create --fill
-
-parallel-init: ## 创建 Claude/Codex/integration 并行 worktree（TASK=<slug>）
-	@if [ -z "$(TASK)" ]; then \
-		echo "Usage: make parallel-init TASK=<task-slug> [PARALLEL_BASE_REF=origin/main] [PARALLEL_WORKTREE_ROOT=/path]"; \
-		exit 1; \
-	fi
-	./scripts/parallel-init.sh "$(TASK)" "$(PARALLEL_BASE_REF)" "$(PARALLEL_WORKTREE_ROOT)"
-
-parallel-sync: ## 在 integration worktree 合并 Claude/Codex 分支（自动识别当前 task）
-	PARALLEL_WORKTREE_ROOT="$(PARALLEL_WORKTREE_ROOT)" ./scripts/parallel-sync.sh $(SOURCES)
-
-parallel-up: ## 在 integration worktree 合并并启动联调环境（自动识别当前 task）
-	PARALLEL_WORKTREE_ROOT="$(PARALLEL_WORKTREE_ROOT)" ./scripts/parallel-up.sh $(SOURCES)
-
-parallel-down: ## 在 integration worktree 停止联调环境
-	./scripts/parallel-down.sh
-
-docs-dev: ## 启动文档开发服务器
-	cd docs/erp && npm run dev
-
-docs-build: ## 构建文档站点
-	cd docs/erp && npm run build
-
-docs-preview: ## 预览构建后的文档站点
-	cd docs/erp && npm run preview
