@@ -127,9 +127,15 @@ jobs:
       - name: 预填充 Maven 依赖缓存
         # ★ Trivy 扫 pom.xml 时要去 Maven 仓库解析**传递依赖**。
         #   GitHub 托管 runner 的出口 IP 常年被 Maven Central 限流（429），
-        #   扫描会直接失败（实测踩过）。
-        #   先把依赖拉到本地 ~/.m2，扫描时就能走离线模式，不再打 Maven Central。
-        run: cd backend && ./mvnw -q -B dependency:resolve -DincludeScope=test
+        #   扫描会直接失败（实测踩过）。先把依赖拉到本地 ~/.m2，扫描就能离线。
+        #
+        # ★ 用 install 而不是 dependency:resolve ——
+        #   dependency:resolve 是**单 goal**，不走 reactor 生命周期，
+        #   解析不到本项目的兄弟模块（erp-domain 依赖 erp-storage，
+        #   而那个 jar 只存在于 reactor 里、没被 install 到本地仓库），
+        #   会报 "Could not find artifact com.suesea.erp:erp-storage"。
+        #   install 能把外部依赖和兄弟模块一起放进 ~/.m2，trivy 才解析得完整。
+        run: cd backend && ./mvnw -q -B install -DskipTests -Dmaven.test.skip=true
 
       - name: 缓存 OWASP 漏洞库
         # Dependency-Check 的 NVD 库有几百 MB —— 缓存下来，不装 NVD_API_KEY 也能跑得动
