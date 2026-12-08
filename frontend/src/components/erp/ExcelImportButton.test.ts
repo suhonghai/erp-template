@@ -412,20 +412,62 @@ describe("ExcelImportButton —— 必填列校验", () => {
     expect(vmOf(wrapper).unmappedRequired).toEqual(["编码"]);
   });
 
-  it("★ 已知缺口：列定义里 label 为空时，任意表头都会被模糊匹配到这一列", async () => {
-    // 这条用例记录的是**现状**而不是期望行为：
-    // 模糊匹配里有 `normalized.includes(normalize(column.label))`，
-    // 而 normalize("") 是空串 —— 「任何字符串都包含空串」恒为 true，
-    // 所以只要某一列没写 label，所有表头都会被匹配到它头上（第一个匹配到的列）。
-    // 已作为缺陷上报，修复后本用例需要同步改。
+  it("★ 空 label 的列不再吞掉所有表头", async () => {
+    // 回归用例：模糊匹配里 `normalized.includes(normalize(column.label))`
+    // 在 label 为空时恒为 true（任何字符串都包含空串），
+    // 一旦某列没写 label，所有表头都会被它抢走、后面的列反而匹配不上。
+    // 现在空 label 的列不参与模糊匹配。
     xlsxMock.matrix = [["x"], ["1"]];
     const wrapper = mountImport({
       columns: [{ prop: "code", label: "", required: true }] as ExcelImportColumn[],
     });
     await selectFile(wrapper);
 
-    expect(vmOf(wrapper).mapping).toEqual({ 0: "code" });
-    expect(vmOf(wrapper).unmappedRequired).toEqual([]);
+    expect(vmOf(wrapper).mapping).toEqual({});
+    expect(vmOf(wrapper).unmappedRequired).toEqual(["code"]);
+  });
+
+  it("★ 空 label 的列不参与模糊匹配，但有 label 的列仍能正常模糊匹配", () => {
+    const vm = vmOf(
+      mountImport({
+        columns: [
+          { prop: "code", label: "" },
+          { prop: "name", label: "姓名" },
+        ] as ExcelImportColumn[],
+      })
+    );
+    // 空 label 的列抢不走表头
+    expect(vm.guessMapping("x")).toBe("");
+    // 后面的列照常模糊匹配
+    expect(vm.guessMapping("用户姓名")).toBe("name");
+    expect(vm.guessMapping("姓名")).toBe("name");
+  });
+
+  it("★ 空 label 的列仍然能按 prop 参与模糊匹配", () => {
+    const vm = vmOf(
+      mountImport({
+        columns: [{ prop: "user_name", label: "" }] as ExcelImportColumn[],
+      })
+    );
+    // prop 有值 → 照样能按 prop 模糊匹配上（归一化后 username 包含 user）
+    expect(vm.guessMapping("user")).toBe("user_name");
+    // 匹配不上的表头依然不映射
+    expect(vm.guessMapping("不相关")).toBe("");
+  });
+
+  it("★ 没有 prop 的列不参与任何匹配（exportColumns 已经先把它滤掉了）", () => {
+    const vm = vmOf(
+      mountImport({
+        columns: [
+          { prop: "", label: "姓名" },
+          { prop: "age", label: "年龄" },
+        ] as ExcelImportColumn[],
+      })
+    );
+    // 空 prop 的列压根进不了 exportColumns，也就无从匹配
+    expect(vm.exportColumns.map((c) => c.prop)).toEqual(["age"]);
+    expect(vm.guessMapping("姓名")).toBe("");
+    expect(vm.guessMapping("年龄")).toBe("age");
   });
 });
 

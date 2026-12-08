@@ -36,7 +36,8 @@ interface UploadProps {
     disabled: boolean;
     listType: string;
     fileList: Array<{ name: string; url: string; status: string; uid: string }>;
-    beforeUpload: (file: { size: number }) => boolean;
+    /** beforeUpload 收到的是原始 File 对象（大小校验 + 类型校验都用它） */
+    beforeUpload: (file: { size: number; name?: string; type?: string }) => boolean;
     onSuccess: (response: unknown, file: unknown) => void;
     onRemove: (file: unknown) => void;
     onExceed: (files: unknown[]) => void;
@@ -305,12 +306,135 @@ describe("FileUpload —— 上传前校验", () => {
     expect(wrapper.find('input[type="file"]').attributes("accept")).toBe(".png,.jpg");
   });
 
-  it("★ 已知缺口：组件自己不校验文件类型（accept 只是浏览器选择框的提示）", () => {
-    // 这条用例记录的是**现状**而不是期望行为：
-    // beforeUpload 只看文件大小，类型完全交给浏览器原生 input[accept]，
-    // 组件内部没有任何类型校验。已作为缺陷上报，修复后本用例需要同步改。
-    const wrapper = mountUpload({ accept: ".png" });
-    expect(uploadOf(wrapper).$props.beforeUpload({ size: 100 })).toBe(true);
+  it("★ accept 为空时不做类型校验，什么文件都放行", () => {
+    const wrapper = mountUpload();
+    expect(
+      uploadOf(wrapper).$props.beforeUpload({
+        size: 100,
+        name: "a.exe",
+        type: "application/x-msdownload",
+      })
+    ).toBe(true);
+  });
+
+  it("★ .pdf 后缀规则：扩展名对得上就放行", () => {
+    const wrapper = mountUpload({ accept: ".pdf" });
+    expect(
+      uploadOf(wrapper).$props.beforeUpload({
+        size: 100,
+        name: "报表.pdf",
+        type: "application/pdf",
+      })
+    ).toBe(true);
+  });
+
+  it("★ 后缀对不上时被拦下并提示", () => {
+    const error = vi.spyOn(ElMessage, "error").mockImplementation(() => messageStub);
+    const wrapper = mountUpload({ accept: ".pdf" });
+    const beforeUpload = uploadOf(wrapper).$props.beforeUpload;
+
+    expect(
+      beforeUpload({ size: 100, name: "a.exe", type: "application/x-msdownload" })
+    ).toBe(false);
+    expect(error).toHaveBeenCalledWith("只允许上传 .pdf 类型的文件");
+  });
+
+  it("★ image/* 通配规则：image 开头的 MIME 都放行", () => {
+    const wrapper = mountUpload({ accept: "image/*" });
+    const beforeUpload = uploadOf(wrapper).$props.beforeUpload;
+
+    expect(beforeUpload({ size: 100, name: "a.png", type: "image/png" })).toBe(true);
+    expect(beforeUpload({ size: 100, name: "a.jpg", type: "image/jpeg" })).toBe(true);
+    expect(beforeUpload({ size: 100, name: "a.pdf", type: "application/pdf" })).toBe(false);
+  });
+
+  it("★ 精确 MIME 规则：type 必须完全一致", () => {
+    const wrapper = mountUpload({ accept: "application/pdf" });
+    const beforeUpload = uploadOf(wrapper).$props.beforeUpload;
+
+    expect(beforeUpload({ size: 100, name: "a.pdf", type: "application/pdf" })).toBe(true);
+    expect(
+      beforeUpload({ size: 100, name: "a.doc", type: "application/msword" })
+    ).toBe(false);
+  });
+
+  it("★ 大小写不敏感（accept、文件名、MIME 都不区分大小写）", () => {
+    const suffix = mountUpload({ accept: ".PDF" });
+    expect(
+      uploadOf(suffix).$props.beforeUpload({
+        size: 100,
+        name: "报表.PDF",
+        type: "application/pdf",
+      })
+    ).toBe(true);
+
+    const wildcard = mountUpload({ accept: "IMAGE/*" });
+    expect(
+      uploadOf(wildcard).$props.beforeUpload({
+        size: 100,
+        name: "a.PNG",
+        type: "IMAGE/PNG",
+      })
+    ).toBe(true);
+
+    const mime = mountUpload({ accept: "APPLICATION/PDF" });
+    expect(
+      uploadOf(mime).$props.beforeUpload({
+        size: 100,
+        name: "a.pdf",
+        type: "application/pdf",
+      })
+    ).toBe(true);
+  });
+
+  it("★ 多个规则逗号分隔，命中任意一条即可", () => {
+    const wrapper = mountUpload({ accept: ".png,.jpg" });
+    const beforeUpload = uploadOf(wrapper).$props.beforeUpload;
+
+    expect(beforeUpload({ size: 100, name: "a.png", type: "image/png" })).toBe(true);
+    expect(beforeUpload({ size: 100, name: "a.jpg", type: "image/jpeg" })).toBe(true);
+    expect(beforeUpload({ size: 100, name: "a.gif", type: "image/gif" })).toBe(false);
+  });
+
+  it("★ 类型不符时不会发起上传（不触发成功回调、v-model 不变）", () => {
+    const error = vi.spyOn(ElMessage, "error").mockImplementation(() => messageStub);
+    const wrapper = mountUpload({ accept: ".pdf", limit: 1 });
+    const beforeUpload = uploadOf(wrapper).$props.beforeUpload;
+
+    expect(
+      beforeUpload({ size: 100, name: "a.exe", type: "application/x-msdownload" })
+    ).toBe(false);
+    // 上传被拦下 → 后面 onSuccess 不会发生 → 组件不会 emit 任何值
+    expect(wrapper.emitted("update:modelValue")).toBeFalsy();
+    expect(wrapper.emitted("update:value")).toBeFalsy();
+    expect(wrapper.emitted("success")).toBeFalsy();
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it("★ 用真实的 File 对象校验类型同样生效", () => {
+    const wrapper = mountUpload({ accept: ".pdf" });
+    const beforeUpload = uploadOf(wrapper).$props.beforeUpload;
+
+    const good = new File(["x"], "报表.pdf", { type: "application/pdf" });
+    const bad = new File(["x"], "病毒.exe", { type: "application/x-msdownload" });
+
+    expect(beforeUpload(good)).toBe(true);
+    expect(beforeUpload(bad)).toBe(false);
+  });
+
+  it("★ 大小与类型同时不合法时，先报大小错误", () => {
+    const error = vi.spyOn(ElMessage, "error").mockImplementation(() => messageStub);
+    const wrapper = mountUpload({ accept: ".pdf", fileSize: 1 });
+    const beforeUpload = uploadOf(wrapper).$props.beforeUpload;
+
+    expect(
+      beforeUpload({
+        size: 1024 * 1024 + 1,
+        name: "a.exe",
+        type: "application/x-msdownload",
+      })
+    ).toBe(false);
+    expect(error).toHaveBeenCalledWith("文件大小不能超过 1MB");
   });
 });
 

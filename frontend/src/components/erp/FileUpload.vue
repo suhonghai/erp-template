@@ -152,10 +152,44 @@ const extractUrl = (response: any) => {
   return "";
 };
 
+/**
+ * 文件类型是否被 accept 允许。
+ *
+ * ★ accept 只是给浏览器的**提示**（input[type=file] 的 accept 属性），
+ *   用户仍可以「所有文件」绕过它 —— 所以组件内部必须自己再校验一次，
+ *   否则一个 .exe 能直接传到后端。
+ *
+ * accept 的写法跟 input 一样，逗号分隔，支持：
+ *   ·image/*   .pdf   .png,.jpg
+ */
+const isTypeAllowed = (file: any) => {
+  const accept = (props.accept || "").trim();
+  if (!accept) return true;
+  const name = String(file?.name || "").toLowerCase();
+  const type = String(file?.type || "").toLowerCase();
+  return accept
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean)
+    .some((rule) => {
+      if (rule.startsWith(".")) {
+        return name.endsWith(rule);
+      }
+      if (rule.endsWith("/*")) {
+        return type.startsWith(rule.slice(0, -1));
+      }
+      return type === rule;
+    });
+};
+
 const beforeUpload = (file: any) => {
   const limitMb = props.fileSize * 1024 * 1024;
   if (file.size > limitMb) {
     ElMessage.error(`文件大小不能超过 ${props.fileSize}MB`);
+    return false;
+  }
+  if (!isTypeAllowed(file)) {
+    ElMessage.error(`只允许上传 ${props.accept} 类型的文件`);
     return false;
   }
   return true;

@@ -249,13 +249,21 @@ const guessMapping = (header: string) => {
     (column) => normalize(column.label) === normalized
   );
   if (exactLabel) return exactLabel.prop;
-  const fuzzy = exportColumns.value.find(
-    (column) =>
-      normalize(column.prop).includes(normalized) ||
-      normalized.includes(normalize(column.prop)) ||
-      normalize(column.label).includes(normalized) ||
-      normalized.includes(normalize(column.label))
-  );
+  /**
+   * 模糊匹配：互相包含。
+   *
+   * ★ 空值必须跳过 —— `"任何字符串".includes("")` 恒为 true。
+   *   只要 columns 里有一列没写 label（或 prop），它就会**吞掉所有表头**，
+   *   后面的列反而匹配不上（表现为「所有数据都导到了同一列」）。
+   */
+  const fuzzy = exportColumns.value.find((column) => {
+    const prop = normalize(column.prop);
+    const label = normalize(column.label);
+    if (!prop && !label) return false;
+    if (prop && (prop.includes(normalized) || normalized.includes(prop))) return true;
+    if (label && (label.includes(normalized) || normalized.includes(label))) return true;
+    return false;
+  });
   return fuzzy ? fuzzy.prop : "";
 };
 
