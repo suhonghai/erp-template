@@ -12,6 +12,11 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
 # 打开 http://localhost → 用 .env 里的管理员账号登录 → 看到欢迎页
 ```
 
+> ★ **用 HTTP 调试时，`deploy/.env` 里的 `SESSION_COOKIE_SECURE` 必须保持 `false`**。
+> 设成 `true` 的话，浏览器收到带 `Secure` 的会话 cookie 后在 HTTP 下**不会回传**，
+> 表现是「登录接口返回 200，但页面立刻被踢回登录页」—— 很难查。
+> 真正上了 HTTPS 之后再改成 `true`（见 [docs/deploy.md](docs/deploy.md)）。
+
 ---
 
 ## ★ 这个项目做什么、不做什么

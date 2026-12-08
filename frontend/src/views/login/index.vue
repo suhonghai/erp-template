@@ -132,8 +132,13 @@ const userStore = useUserStore();
 // 响应式状态
 const state = reactive({
   form: {
-    username: "admin",
-    password: "LocalDev@12345",
+    // ★ 刻意**不预填**用户名和密码。
+    //   原来这里预填的是 admin / LocalDev@12345 —— 那是 local profile 的
+    //   开发凭证，生产环境（docker profile）根本不跑 LocalDevDataInitializer，
+    //   预填的是一个**无效且误导**的密码，还等于把开发凭证摆在了页面上。
+    //   管理员账号与密码在 deploy/.env 里，用户从那里抄。
+    username: "",
+    password: "",
     captcha: "",
   },
   rules: {
