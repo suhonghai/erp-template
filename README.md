@@ -103,7 +103,7 @@ erp-template/
 |---|---|---|
 | `CrudTable` | 表格 + 分页 + 加载态 + 多选 + 树形行 | `columns` / `data` / `total` / `page`+`size`(v-model) / `loading` / `rowKey` / `selection` / `treeProps` / `edit-permission` / `delete-permission`；插槽 `col-{prop}` |
 | `SearchForm` | 查询表单区（自己不取数） | `fields` / `modelValue`(v-model) / `inline` / `loading`；发 `search` 事件；`type` ∈ input/select/date/daterange/tree |
-| `TreeSelect` | `el-tree-select` 封装 | `data` / `value`+`modelValue` / `treeProps` / `checkStrictly` / `multiple` / `clearable` |
+| `TreeSelect` | `el-tree-select` 封装 | `data` / `value`+`modelValue` / `checkStrictly` / `multiple` / `clearable` / `labelKey` / `childrenKey` / `nodeKey`（节点主键字段名，默认 `id`） |
 | `FileUpload` | 文件上传 | `action`(必填) / `value`+`modelValue` / `limit` / `fileSize` / `accept` / `listType` / `tip` |
 | `ExcelExportButton` | 前端导出 | `columns` / `data` / `filename` / `format`(xlsx\|csv) / `sheetName` / `disabled` |
 | `ExcelImportButton` | 导入 + 字段映射弹窗 + 模板下载 | `columns`(`{prop,label,required,type,example}`) / `accept` / `loading` |

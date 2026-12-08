@@ -134,13 +134,24 @@ const cellValue = (column: ExcelColumn, row: any) => {
   return String(value);
 };
 
-/** CSV 字段转义：含逗号/引号/换行时用双引号包起来 */
+/**
+ * CSV 字段转义：含逗号/引号/换行时用双引号包起来。
+ *
+ * ★ 还要防 **CSV 公式注入**（OWASP CSV Injection）：
+ *   值以 `=` `+` `-` `@` 开头时，Excel / LibreOffice 打开会**当成公式执行**。
+ *   攻击者只要让某个字段的值是 `=cmd|' /c calc'!A1`，用户下载并打开文件
+ *   就可能执行命令。所以这类值统一前置一个单引号（Excel 会当普通文本显示）。
+ *
+ *   注意：这个处理只对 CSV 生效 —— xlsx 走的是另一条分支（见 exportToExcel）。
+ */
 const escapeCell = (text: any) => {
   const str = text === undefined || text === null ? "" : String(text);
-  if (/[",\n\r]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
+  // 公式注入防护：前置单引号，把公式降级成纯文本
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  if (/[",\n\r]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
   }
-  return str;
+  return safe;
 };
 
 const buildCsv = () => {
@@ -169,7 +180,22 @@ const downloadCsvFile = (filename: string) => {
 
 const handleExport = async () => {
   if (!rows.value.length) return;
-  const stamp = new Date().toISOString().slice(0, 10);
+  // ★ 没有可导出的列时要拦下来并提示 ——
+  //   xlsx 分支（exportToExcel）本来就会抛「没有可导出的列」，
+  //   但 CSV 分支是自己拼的，会静默产出一个只有空表头行的垃圾文件。
+  //   同一个输入两种格式行为不一致，这里统一成「都拦下来 + 都提示」。
+  if (!exportColumns.value.length) {
+    ElMessage.error("没有可导出的列（至少要有一列带 prop）");
+    return;
+  }
+  // ★ 用**本地日期**而不是 UTC 日期 ——
+  //   toISOString() 取的是 UTC，东八区凌晨 0~8 点导出会比当天早一天。
+  const now = new Date();
+  const stamp = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
   const name = `${props.filename}_${stamp}`;
   exporting.value = true;
   try {

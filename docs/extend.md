@@ -234,7 +234,7 @@ role（角色） → permission（权限码，如 system:user:create）
 |---|---|---|---|
 | `CrudTable.vue` | 表格 + 分页 + 加载态 + 空态 + 多选 + 树形行 | `columns`(`CrudColumn[]`)、`data`、`total`、`loading`、`rowKey`、`selection`、`showEdit`/`showDelete`、`edit-permission`/`delete-permission`、`treeProps`、`showPagination`、`pageSizes`、`emptyText`、`tagEffect` | `v-model:page` / `v-model:size`；事件 `query`、`refresh`、`row-edit`、`row-delete`、`selection-change`；插槽 `col-{prop}` |
 | `SearchForm.vue` | 查询表单（**只渲染表单，不取数**） | `fields`(`SearchField[]`)、`inline`、`loading` | `v-model`（整个查询条件对象）；事件 `search`、`reset` |
-| `TreeSelect.vue` | `el-tree-select` 封装 | `data`、`checkStrictly`、`multiple`、`clearable`、`labelKey`、`childrenKey` | `v-model`（`value` / `modelValue` 二选一） |
+| `TreeSelect.vue` | `el-tree-select` 封装 | `data`、`checkStrictly`、`multiple`、`clearable`、`labelKey`、`childrenKey`、`nodeKey` | `v-model`（`value` / `modelValue` 二选一） |
 | `FileUpload.vue` | 文件上传 | `action`（**必填**）、`limit`、`fileSize`、`accept`、`listType`、`tip` | `v-model`（`value` / `modelValue` 二选一） |
 | `ExcelExportButton.vue` | 前端导出（xlsx / csv） | `columns`、`data`、`filename`、`text`、`format`(`xlsx`\|`csv`)、`sheetName`、`size`、`disabled` | 无 v-model |
 | `ExcelImportButton.vue` | 导入 + 字段映射弹窗 + 模板下载 | `columns`(`{prop,label,required,type,example}`)、`accept`、`text`、`buttonType`、`loading` | 无 v-model；事件 `success`、`error`、`cancel` |

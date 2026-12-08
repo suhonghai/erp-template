@@ -3,7 +3,7 @@
     :model-value="innerValue"
     :data="data"
     :props="treeProps"
-    node-key="id"
+    :node-key="nodeKey"
     :check-strictly="checkStrictly"
     :placeholder="placeholder"
     :disabled="disabled"
@@ -73,6 +73,16 @@ const props = defineProps({
   childrenKey: {
     type: String,
     default: "children",
+  },
+  /**
+   * ★ 节点主键字段名（对应 el-tree-select 的 node-key）。
+   *   后端树接口的主键不一定叫 id（部门树常是 deptId）——
+   *   写死 "id" 的话 el-tree-select 找不到节点，**选中项回显和高亮会失效**
+   *   （modelValue 传得再对也没用）。
+   */
+  nodeKey: {
+    type: String,
+    default: "id",
   },
 });
 

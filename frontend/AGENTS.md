@@ -156,6 +156,10 @@ const query = toPageParams({ page, size, ...filters });
 7 个组件 + `types.ts`，**业务页面直接用，别自己再造**。
 props 契约见 `../README.md` 的组件表，用法示例看 `src/views/system/**`（三个页面用全了）。
 
+★ **`TreeSelect` 的 `nodeKey` 要跟后端树接口的主键字段对上**（默认 `id`）。
+后端部门树之类的主键常叫 `deptId` —— 对不上的话 el-tree-select 找不到节点，
+**选中项回显和高亮会失效**（`modelValue` 传得再对也没用）。
+
 ★ **组件声明的类型和页面传的数据是同一份契约** —— 都从 `components/erp/types.ts` 引。
 改列定义只改 `types.ts`，两边同时生效。
 
