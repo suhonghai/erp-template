@@ -25,6 +25,8 @@
 #   --skip-swap           跳过 swap 创建
 #   --skip-sysctl         跳过内核参数调优
 #   --skip-cert           跳过证书准备
+#   --print-nginx-conf    只把宿主机 Nginx 反代配置打到 stdout（不碰系统）
+#                         —— nginx 想部署在别处、或想先 nginx -t 验证时用
 #   --yes                 所有确认一律跳过（★ 破坏性操作会直接执行）
 #   --dry-run             只打印将要执行的命令，不真执行
 #   -h, --help            显示本帮助
@@ -46,6 +48,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/_common.sh
 . "$ROOT/scripts/_common.sh"
+# ★ 宿主机 nginx 配置生成（单独拆一个文件，好让 --print-nginx-conf 也能用）
+# shellcheck source=scripts/_nginx_conf.sh
+. "$ROOT/scripts/_nginx_conf.sh"
 
 ENV_FILE="${ERP_ENV_FILE:-$ROOT/deploy/.env}"
 CERTBOT_COMPOSE="$ROOT/deploy/certbot/docker-compose.certbot.yml"
@@ -72,6 +77,7 @@ SKIP_FIREWALL=false
 SKIP_SWAP=false
 SKIP_SYSCTL=false
 SKIP_CERT=false
+PRINT_NGINX_CONF=false
 
 usage() {
   sed -n '2,${/^#/!q;s/^# \?//;p;}' "$0"
@@ -134,6 +140,7 @@ while [ $# -gt 0 ]; do
     --skip-swap)     SKIP_SWAP=true ;;
     --skip-sysctl)   SKIP_SYSCTL=true ;;
     --skip-cert)     SKIP_CERT=true ;;
+    --print-nginx-conf) PRINT_NGINX_CONF=true ;;
     --yes|-y)        ASSUME_YES=true ;;
     --dry-run)       DRY_RUN=true ;;
     -h|--help)       usage; exit 0 ;;
@@ -176,6 +183,19 @@ fi
 if [ "$SSL_MODE" = "letsencrypt" ] && [ "$SKIP_CERT" = false ]; then
   [ -n "$DOMAIN" ] || die "--ssl letsencrypt 需要 --domain"
   [ -n "$EMAIL" ]  || die "--ssl letsencrypt 需要 --email"
+fi
+
+# ------------------------------------------------------------ --print-nginx-conf
+# ★ 只把「宿主机 nginx 反代配置」打到 stdout —— 不碰系统、不装任何东西。
+#   用途：
+#     1. nginx 想部署在别的地方（另一台机器 / 负载均衡 / K8s Ingress）
+#     2. 先 nginx -t 验证配置对不对
+#     3. 自动化：生成 → 模板化 → 部署
+if [ "$PRINT_NGINX_CONF" = true ]; then
+  resolve_cert_paths
+  generate_nginx_conf
+  printf '%s\n' "$NGINX_CONF"
+  exit 0
 fi
 
 # ------------------------------------------------------------ 小工具
@@ -411,8 +431,7 @@ if [ "$SKIP_CERT" = true ]; then
 elif [ "$SSL_MODE" = "none" ]; then
   info "--ssl none：只跑 HTTP"
 elif [ "$SSL_MODE" = "self-signed" ]; then
-  CERT_FILE="${SSL_DIR}/erp-selfsigned.crt"
-  KEY_FILE="${SSL_DIR}/erp-selfsigned.key"
+  resolve_cert_paths
   if [ -f "$CERT_FILE" ] && [ -f "$KEY_FILE" ] && ! is_dry; then
     ok "自签证书已存在：${CERT_FILE}"
   else
@@ -432,8 +451,7 @@ else
   # letsencrypt —— 走仓库里的 certbot 编排，证书落在 deploy/certbot/conf
   CERTBOT_CONF="$ROOT/deploy/certbot/conf"
   run mkdir -p "$CERTBOT_CONF"
-  CERT_FILE="${CERTBOT_CONF}/live/${DOMAIN}/fullchain.pem"
-  KEY_FILE="${CERTBOT_CONF}/live/${DOMAIN}/privkey.pem"
+  resolve_cert_paths
   if [ -f "$CERT_FILE" ] && [ -f "$KEY_FILE" ] && ! is_dry; then
     ok "证书已存在：${CERT_FILE}"
   else
@@ -458,81 +476,9 @@ fi
 # ------------------------------------------------------------ 步骤 8：Nginx 配置
 step "步骤 8/8 · 生成宿主机 Nginx 反代配置"
 
-PROXY_BLOCK="    location / {
-        proxy_pass http://127.0.0.1:${WEB_PORT};
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_read_timeout 120s;
-        client_max_body_size 100M;
-    }"
-
-ACME_BLOCK="    location /.well-known/acme-challenge/ {
-        root ${CERTBOT_DIR};
-        default_type \"text/plain\";
-    }"
-
-if [ "$SSL_MODE" = "none" ]; then
-  NGINX_CONF="server {
-    listen ${HTTP_PORT};
-    server_name ${DOMAIN:-_};
-
-    ${ACME_BLOCK}
-
-${PROXY_BLOCK}
-}"
-elif [ -z "$DOMAIN" ]; then
-  # 没给域名 —— 不做 https 跳转，直接用 IP/hosts 访问
-  NGINX_CONF="server {
-    listen ${HTTP_PORT};
-    server_name _;
-
-    ${ACME_BLOCK}
-
-${PROXY_BLOCK}
-}
-
-server {
-    listen ${HTTPS_PORT} ssl;
-    server_name _;
-
-    ssl_certificate     ${CERT_FILE};
-    ssl_certificate_key ${KEY_FILE};
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_session_cache shared:ERP:10m;
-    ssl_session_timeout 1d;
-    ssl_prefer_server_ciphers off;
-
-${PROXY_BLOCK}
-}"
-else
-  NGINX_CONF="server {
-    listen ${HTTP_PORT};
-    server_name ${DOMAIN};
-
-    ${ACME_BLOCK}
-
-    location / {
-        return 301 https://${DOMAIN}\$request_uri;
-    }
-}
-
-server {
-    listen ${HTTPS_PORT} ssl;
-    server_name ${DOMAIN};
-
-    ssl_certificate     ${CERT_FILE};
-    ssl_certificate_key ${KEY_FILE};
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_session_cache shared:ERP:10m;
-    ssl_session_timeout 1d;
-    ssl_prefer_server_ciphers off;
-
-${PROXY_BLOCK}
-}"
-fi
+# 配置生成逻辑在 scripts/_nginx_conf.sh（跟 --print-nginx-conf 共用同一份）
+resolve_cert_paths
+generate_nginx_conf
 
 write_file "$NGINX_SITE_CONF" "$NGINX_CONF" 644
 
