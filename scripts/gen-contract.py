@@ -151,7 +151,11 @@ def collect_dtos():
     """
     dtos = {}
     # Controller 内部定义的 record
-    for dirpath, _dirs, files in os.walk(CTRL_DIR):
+    for dirpath, dirs, files in os.walk(CTRL_DIR):
+        # ★ 目录顺序必须显式排序 —— os.walk 的子目录顺序依赖文件系统返回顺序，
+        #   macOS(APFS) 和 Linux(ext4) 不一样。不排序的话同一份代码
+        #   在两个平台生成的契约文件顺序不同，CI 上会误报「契约漂移」。
+        dirs.sort()
         for fn in sorted(files):
             if not fn.endswith(".java"):
                 continue
@@ -166,7 +170,7 @@ def collect_dtos():
     for d in (DTO_DIR, AUTH_DTO_DIR):
         if not os.path.isdir(d):
             continue
-        for fn in os.listdir(d):
+        for fn in sorted(os.listdir(d)):  # ★ 目录项顺序也要排序
             if not fn.endswith(".java"):
                 continue
             src = open(os.path.join(d, fn), encoding="utf-8").read()
@@ -193,7 +197,8 @@ def extract_params(src, start):
 def collect_endpoints():
     """扫描 Controller，提取每个映射方法。"""
     endpoints = []
-    for dirpath, _dirs, files in os.walk(CTRL_DIR):
+    for dirpath, dirs, files in os.walk(CTRL_DIR):
+        dirs.sort()  # ★ 见上方说明：目录顺序必须排序
         for fn in sorted(files):
             if not fn.endswith("Controller.java"):
                 continue
@@ -446,6 +451,20 @@ def build(dtos, endpoints):
     }
     doc["servers"] = [{"url": "http://localhost:8092", "description": "本地环境"}]
     doc["tags"] = []
+    # ★ paths 必须显式排序：to_yaml 用的是 sort_keys=False（保持插入顺序），
+    #   不排序的话输出会跟着文件系统的遍历顺序变 —— 同一份代码在 macOS 和
+    #   Linux 上生成的文件不一样，CI 上就会误报「契约漂移」。
+    #   同一路径下的 verb 也按固定顺序（get→post→put→patch→delete），不跟扫描顺序走。
+    verb_order = {"get": 0, "post": 1, "put": 2, "patch": 3, "delete": 4}
+    ordered_paths = OrderedDict()
+    for spec_path in sorted(paths.keys()):
+        ops = paths[spec_path]
+        ordered_paths[spec_path] = OrderedDict(
+            (verb, ops[verb])
+            for verb in sorted(ops.keys(), key=lambda v: (verb_order.get(v, 99), v))
+        )
+    paths = ordered_paths
+
     doc["paths"] = paths
     doc["components"] = {"schemas": schemas}
     return doc

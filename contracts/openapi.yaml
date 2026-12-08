@@ -9,6 +9,62 @@ servers:
   description: 本地环境
 tags: []
 paths:
+  /api/cli/v1/auth/whoami:
+    get:
+      tags:
+      - CliAuthController
+      operationId: CliAuthController_whoami
+      summary: CliAuthController.whoami
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/CliWhoAmIResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/account/merge/confirm:
+    post:
+      tags:
+      - AccountMergeController
+      operationId: AccountMergeController_confirm
+      summary: AccountMergeController.confirm
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmMergeRequest'
   /api/v1/account/merge/initiate:
     post:
       tags:
@@ -71,164 +127,67 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/MergeVerifyRequest'
-  /api/v1/account/merge/confirm:
-    post:
-      tags:
-      - AccountMergeController
-      operationId: AccountMergeController_confirm
-      summary: AccountMergeController.confirm
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ConfirmMergeRequest'
-  /api/v1/attachments:
-    post:
-      tags:
-      - AttachmentController
-      operationId: AttachmentController_upload
-      summary: AttachmentController.upload
-      parameters:
-      - name: file
-        in: formData
-        required: true
-        schema:
-          type: string
-          format: binary
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/AttachmentResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/attachments/{id}:
+  /api/v1/admin/audit-logs:
     get:
       tags:
-      - AttachmentController
-      operationId: AttachmentController_download
-      summary: AttachmentController.download
+      - AuditLogController
+      operationId: AuditLogController_listAuditLogs
+      summary: AuditLogController.listAuditLogs
       parameters:
-      - name: id
-        in: path
-        required: true
+      - name: page
+        in: query
+        required: false
         schema:
           type: integer
-          format: int64
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/auth/me:
-    get:
-      tags:
-      - AuthController
-      operationId: AuthController_me
-      summary: AuthController.me
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/AuthMeResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/auth/providers:
-    get:
-      tags:
-      - AuthController
-      operationId: AuthController_providers
-      summary: AuthController.providers
-      parameters:
-      - name: returnTo
+          format: int32
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - name: userId
         in: query
         required: false
         schema:
           type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/AuthProviderResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/auth/methods:
-    get:
-      tags:
-      - AuthController
-      operationId: AuthController_methods
-      summary: AuthController.methods
-      parameters:
-      - name: returnTo
+      - name: action
         in: query
         required: false
         schema:
           type: string
+      - name: requestId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: ipAddress
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: resourceType
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: resourceId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: startTime
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: endTime
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
       responses:
         '200':
           description: 成功
@@ -240,21 +199,20 @@ paths:
                 - type: object
                   properties:
                     data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/AuthMethodResponse'
+                      $ref: '#/components/schemas/PageResponseOfAuditLogItemResponse'
         '400':
           description: 参数或业务校验失败
         '401':
           description: 未认证或会话失效
         '403':
           description: 无权限
-  /api/v1/auth/session/bootstrap:
+      description: 需要权限：hasAnyRole('AUDITOR', 'SUPER_ADMIN')
+  /api/v1/admin/menus:
     post:
       tags:
-      - AuthController
-      operationId: AuthController_bootstrapSession
-      summary: AuthController.bootstrapSession
+      - SysMenuController
+      operationId: SysMenuController_createMenu
+      summary: SysMenuController.createMenu
       parameters: []
       responses:
         '200':
@@ -267,348 +225,26 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/AuthMeResponse'
+                      $ref: '#/components/schemas/SysMenuResponse'
         '400':
           description: 参数或业务校验失败
         '401':
           description: 未认证或会话失效
         '403':
           description: 无权限
+      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SessionBootstrapRequest'
-  /api/v1/auth/direct/login:
-    post:
-      tags:
-      - AuthController
-      operationId: AuthController_directLogin
-      summary: AuthController.directLogin
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/AuthMeResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DirectLoginRequest'
-  /api/v1/auth/captcha:
+              $ref: '#/components/schemas/SysMenuRequest'
+  /api/v1/admin/menus/tree:
     get:
       tags:
-      - CaptchaController
-      operationId: CaptchaController_captcha
-      summary: CaptchaController.captcha
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/CaptchaResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/auth/device/code:
-    post:
-      tags:
-      - DeviceAuthController
-      operationId: DeviceAuthController_requestDeviceCode
-      summary: DeviceAuthController.requestDeviceCode
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/DeviceCodeResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/auth/device/token:
-    post:
-      tags:
-      - DeviceAuthController
-      operationId: DeviceAuthController_pollToken
-      summary: DeviceAuthController.pollToken
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/DeviceTokenResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TokenRequest'
-  /api/v1/device/authorize:
-    post:
-      tags:
-      - DeviceAuthWebController
-      operationId: DeviceAuthWebController_authorizeDevice
-      summary: DeviceAuthWebController.authorizeDevice
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AuthorizeRequest'
-  /api/v1/health:
-    get:
-      tags:
-      - HealthController
-      operationId: HealthController_health
-      summary: HealthController.health
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/auth/local/register:
-    post:
-      tags:
-      - LocalAuthController
-      operationId: LocalAuthController_register
-      summary: LocalAuthController.register
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/AuthMeResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LocalRegisterRequest'
-  /api/v1/auth/local/login:
-    post:
-      tags:
-      - LocalAuthController
-      operationId: LocalAuthController_login
-      summary: LocalAuthController.login
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/AuthMeResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LocalLoginRequest'
-  /api/v1/auth/local/change-password:
-    post:
-      tags:
-      - LocalAuthController
-      operationId: LocalAuthController_changePassword
-      summary: LocalAuthController.changePassword
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/Void'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ChangePasswordRequest'
-  /api/v1/auth/local/password-reset/request:
-    post:
-      tags:
-      - LocalAuthController
-      operationId: LocalAuthController_requestPasswordReset
-      summary: LocalAuthController.requestPasswordReset
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/Void'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PasswordResetRequestDto'
-  /api/v1/auth/local/password-reset/confirm:
-    post:
-      tags:
-      - LocalAuthController
-      operationId: LocalAuthController_confirmPasswordReset
-      summary: LocalAuthController.confirmPasswordReset
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/Void'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PasswordResetConfirmRequest'
-  /api/v1/auth/menu:
-    get:
-      tags:
-      - MenuController
-      operationId: MenuController_currentUserMenu
-      summary: MenuController.currentUserMenu
+      - SysMenuController
+      operationId: SysMenuController_menuTree
+      summary: SysMenuController.menuTree
       parameters: []
       responses:
         '200':
@@ -630,105 +266,13 @@ paths:
           description: 未认证或会话失效
         '403':
           description: 无权限
-  /api/v1/tokens:
-    post:
-      tags:
-      - TokenController
-      operationId: TokenController_create
-      summary: TokenController.create
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/TokenCreateResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TokenCreateRequest'
-    get:
-      tags:
-      - TokenController
-      operationId: TokenController_list
-      summary: TokenController.list
-      parameters:
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/PageResponseOfTokenSummaryResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/tokens/{id}:
-    delete:
-      tags:
-      - TokenController
-      operationId: TokenController_revoke
-      summary: TokenController.revoke
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        '200':
-          description: 成功
-          content:
-            text/event-stream:
-              schema:
-                type: string
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/tokens/{id}/expiration:
+      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
+  /api/v1/admin/menus/{id}:
     put:
       tags:
-      - TokenController
-      operationId: TokenController_updateExpiration
-      summary: TokenController.updateExpiration
+      - SysMenuController
+      operationId: SysMenuController_updateMenu
+      summary: SysMenuController.updateMenu
       parameters:
       - name: id
         in: path
@@ -747,314 +291,32 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/TokenSummaryResponse'
+                      $ref: '#/components/schemas/SysMenuResponse'
         '400':
           description: 参数或业务校验失败
         '401':
           description: 未认证或会话失效
         '403':
           description: 无权限
+      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TokenExpirationUpdateRequest'
-  /api/v1/user/profile:
-    get:
-      tags:
-      - UserProfileController
-      operationId: UserProfileController_getProfile
-      summary: UserProfileController.getProfile
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/UserProfileResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-    patch:
-      tags:
-      - UserProfileController
-      operationId: UserProfileController_updateProfile
-      summary: UserProfileController.updateProfile
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/UpdateProfileResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateProfileRequest'
-  /api/v1/namespaces:
-    get:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_listNamespaces
-      summary: NamespaceController.listNamespaces
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/PageResponseOfNamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_createNamespace
-      summary: NamespaceController.createNamespace
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/NamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NamespaceRequest'
-  /api/web/namespaces:
-    get:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_listNamespaces
-      summary: NamespaceController.listNamespaces
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/PageResponseOfNamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_createNamespace
-      summary: NamespaceController.createNamespace
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/NamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NamespaceRequest'
-  /api/v1/me/namespaces:
-    get:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_listMyNamespaces
-      summary: NamespaceController.listMyNamespaces
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/MyNamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/web/me/namespaces:
-    get:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_listMyNamespaces
-      summary: NamespaceController.listMyNamespaces
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/MyNamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/namespaces/{slug}:
-    get:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_getNamespace
-      summary: NamespaceController.getNamespace
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/NamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-    put:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_updateNamespace
-      summary: NamespaceController.updateNamespace
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/NamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NamespaceRequest'
+              $ref: '#/components/schemas/SysMenuRequest'
     delete:
       tags:
-      - NamespaceController
-      operationId: NamespaceController_deleteNamespace
-      summary: NamespaceController.deleteNamespace
+      - SysMenuController
+      operationId: SysMenuController_deleteMenu
+      summary: SysMenuController.deleteMenu
       parameters:
-      - name: slug
+      - name: id
         in: path
         required: true
         schema:
-          type: string
+          type: integer
+          format: int64
       responses:
         '200':
           description: 成功
@@ -1066,524 +328,26 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/MessageResponse'
+                      $ref: '#/components/schemas/Void'
         '400':
           description: 参数或业务校验失败
         '401':
           description: 未认证或会话失效
         '403':
           description: 无权限
-  /api/web/namespaces/{slug}:
+      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
+  /api/v1/admin/permissions:
     get:
       tags:
-      - NamespaceController
-      operationId: NamespaceController_getNamespace
-      summary: NamespaceController.getNamespace
+      - SysPermissionController
+      operationId: SysPermissionController_listPermissions
+      summary: SysPermissionController.listPermissions
       parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/NamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-    put:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_updateNamespace
-      summary: NamespaceController.updateNamespace
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/NamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NamespaceRequest'
-    delete:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_deleteNamespace
-      summary: NamespaceController.deleteNamespace
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/namespaces/{slug}/freeze:
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_freezeNamespace
-      summary: NamespaceController.freezeNamespace
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/NamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NamespaceLifecycleRequest'
-  /api/web/namespaces/{slug}/freeze:
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_freezeNamespace
-      summary: NamespaceController.freezeNamespace
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/NamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NamespaceLifecycleRequest'
-  /api/v1/namespaces/{slug}/unfreeze:
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_unfreezeNamespace
-      summary: NamespaceController.unfreezeNamespace
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/NamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/web/namespaces/{slug}/unfreeze:
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_unfreezeNamespace
-      summary: NamespaceController.unfreezeNamespace
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/NamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/namespaces/{slug}/archive:
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_archiveNamespace
-      summary: NamespaceController.archiveNamespace
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/NamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NamespaceLifecycleRequest'
-  /api/web/namespaces/{slug}/archive:
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_archiveNamespace
-      summary: NamespaceController.archiveNamespace
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/NamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NamespaceLifecycleRequest'
-  /api/v1/namespaces/{slug}/restore:
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_restoreNamespace
-      summary: NamespaceController.restoreNamespace
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/NamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/web/namespaces/{slug}/restore:
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_restoreNamespace
-      summary: NamespaceController.restoreNamespace
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/NamespaceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/namespaces/{slug}/members:
-    get:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_listMembers
-      summary: NamespaceController.listMembers
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/PageResponseOfMemberResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_addMember
-      summary: NamespaceController.addMember
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/MemberResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MemberRequest'
-  /api/web/namespaces/{slug}/members:
-    get:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_listMembers
-      summary: NamespaceController.listMembers
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/PageResponseOfMemberResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_addMember
-      summary: NamespaceController.addMember
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/MemberResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MemberRequest'
-  /api/v1/namespaces/{slug}/member-candidates:
-    get:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_searchMemberCandidates
-      summary: NamespaceController.searchMemberCandidates
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
       - name: search
         in: query
         required: false
         schema:
           type: string
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
       responses:
         '200':
           description: 成功
@@ -1597,798 +361,14 @@ paths:
                     data:
                       type: array
                       items:
-                        $ref: '#/components/schemas/NamespaceCandidateUserResponse'
+                        $ref: '#/components/schemas/SysPermissionResponse'
         '400':
           description: 参数或业务校验失败
         '401':
           description: 未认证或会话失效
         '403':
           description: 无权限
-  /api/web/namespaces/{slug}/member-candidates:
-    get:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_searchMemberCandidates
-      summary: NamespaceController.searchMemberCandidates
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: search
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/NamespaceCandidateUserResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/namespaces/{slug}/members/batch:
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_batchAddMembers
-      summary: NamespaceController.batchAddMembers
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/BatchMemberResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/BatchMemberRequest'
-  /api/web/namespaces/{slug}/members/batch:
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_batchAddMembers
-      summary: NamespaceController.batchAddMembers
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/BatchMemberResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/BatchMemberRequest'
-  /api/v1/namespaces/{slug}/members/{userId}:
-    delete:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_removeMember
-      summary: NamespaceController.removeMember
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: memberUserId
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/web/namespaces/{slug}/members/{userId}:
-    delete:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_removeMember
-      summary: NamespaceController.removeMember
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: memberUserId
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/namespaces/{slug}/members/{userId}/role:
-    put:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_updateMemberRole
-      summary: NamespaceController.updateMemberRole
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: userId
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/MemberResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateMemberRoleRequest'
-  /api/web/namespaces/{slug}/members/{userId}/role:
-    put:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_updateMemberRole
-      summary: NamespaceController.updateMemberRole
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: userId
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/MemberResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateMemberRoleRequest'
-  /api/v1/namespaces/{slug}/transfer-ownership:
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_transferOwnership
-      summary: NamespaceController.transferOwnership
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TransferOwnershipRequest'
-  /api/web/namespaces/{slug}/transfer-ownership:
-    post:
-      tags:
-      - NamespaceController
-      operationId: NamespaceController_transferOwnership
-      summary: NamespaceController.transferOwnership
-      parameters:
-      - name: slug
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TransferOwnershipRequest'
-  /api/v1/notifications:
-    get:
-      tags:
-      - NotificationController
-      operationId: NotificationController_list
-      summary: NotificationController.list
-      parameters:
-      - name: category
-        in: query
-        required: false
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/PageResponseOfNotificationResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/web/notifications:
-    get:
-      tags:
-      - NotificationController
-      operationId: NotificationController_list
-      summary: NotificationController.list
-      parameters:
-      - name: category
-        in: query
-        required: false
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/PageResponseOfNotificationResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/notifications/unread-count:
-    get:
-      tags:
-      - NotificationController
-      operationId: NotificationController_unreadCount
-      summary: NotificationController.unreadCount
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: object
-                      additionalProperties:
-                        type: integer
-                        format: int64
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/web/notifications/unread-count:
-    get:
-      tags:
-      - NotificationController
-      operationId: NotificationController_unreadCount
-      summary: NotificationController.unreadCount
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: object
-                      additionalProperties:
-                        type: integer
-                        format: int64
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/notifications/{id}/read:
-    put:
-      tags:
-      - NotificationController
-      operationId: NotificationController_markRead
-      summary: NotificationController.markRead
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/Void'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/web/notifications/{id}/read:
-    put:
-      tags:
-      - NotificationController
-      operationId: NotificationController_markRead
-      summary: NotificationController.markRead
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/Void'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/notifications/read-all:
-    put:
-      tags:
-      - NotificationController
-      operationId: NotificationController_markAllRead
-      summary: NotificationController.markAllRead
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: object
-                      additionalProperties:
-                        type: integer
-                        format: int32
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/web/notifications/read-all:
-    put:
-      tags:
-      - NotificationController
-      operationId: NotificationController_markAllRead
-      summary: NotificationController.markAllRead
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: object
-                      additionalProperties:
-                        type: integer
-                        format: int32
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/notifications/{id}:
-    delete:
-      tags:
-      - NotificationController
-      operationId: NotificationController_deleteRead
-      summary: NotificationController.deleteRead
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/Void'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/web/notifications/{id}:
-    delete:
-      tags:
-      - NotificationController
-      operationId: NotificationController_deleteRead
-      summary: NotificationController.deleteRead
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/Void'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/notifications/sse:
-    get:
-      tags:
-      - NotificationController
-      operationId: NotificationController_sse
-      summary: NotificationController.sse
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/web/notifications/sse:
-    get:
-      tags:
-      - NotificationController
-      operationId: NotificationController_sse
-      summary: NotificationController.sse
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-  /api/v1/notification-preferences:
-    get:
-      tags:
-      - NotificationPreferenceController
-      operationId: NotificationPreferenceController_getPreferences
-      summary: NotificationPreferenceController.getPreferences
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/NotificationPreferenceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-    put:
-      tags:
-      - NotificationPreferenceController
-      operationId: NotificationPreferenceController_updatePreferences
-      summary: NotificationPreferenceController.updatePreferences
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/NotificationPreferenceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NotificationPreferenceUpdateRequest'
-  /api/web/notification-preferences:
-    get:
-      tags:
-      - NotificationPreferenceController
-      operationId: NotificationPreferenceController_getPreferences
-      summary: NotificationPreferenceController.getPreferences
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/NotificationPreferenceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-    put:
-      tags:
-      - NotificationPreferenceController
-      operationId: NotificationPreferenceController_updatePreferences
-      summary: NotificationPreferenceController.updatePreferences
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/NotificationPreferenceResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NotificationPreferenceUpdateRequest'
+      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
   /api/v1/admin/profile-reviews:
     get:
       tags:
@@ -2507,248 +487,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ProfileReviewRejectRequest'
-  /api/v1/admin/audit-logs:
-    get:
-      tags:
-      - AuditLogController
-      operationId: AuditLogController_listAuditLogs
-      summary: AuditLogController.listAuditLogs
-      parameters:
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-      - name: userId
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: action
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: requestId
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: ipAddress
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: resourceType
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: resourceId
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: startTime
-        in: query
-        required: false
-        schema:
-          type: string
-          format: date-time
-      - name: endTime
-        in: query
-        required: false
-        schema:
-          type: string
-          format: date-time
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/PageResponseOfAuditLogItemResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      description: 需要权限：hasAnyRole('AUDITOR', 'SUPER_ADMIN')
-  /api/v1/admin/menus/tree:
-    get:
-      tags:
-      - SysMenuController
-      operationId: SysMenuController_menuTree
-      summary: SysMenuController.menuTree
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/SysMenuTreeResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
-  /api/v1/admin/menus:
-    post:
-      tags:
-      - SysMenuController
-      operationId: SysMenuController_createMenu
-      summary: SysMenuController.createMenu
-      parameters: []
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/SysMenuResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SysMenuRequest'
-  /api/v1/admin/menus/{id}:
-    put:
-      tags:
-      - SysMenuController
-      operationId: SysMenuController_updateMenu
-      summary: SysMenuController.updateMenu
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/SysMenuResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SysMenuRequest'
-    delete:
-      tags:
-      - SysMenuController
-      operationId: SysMenuController_deleteMenu
-      summary: SysMenuController.deleteMenu
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/Void'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
-  /api/v1/admin/permissions:
-    get:
-      tags:
-      - SysPermissionController
-      operationId: SysPermissionController_listPermissions
-      summary: SysPermissionController.listPermissions
-      parameters:
-      - name: search
-        in: query
-        required: false
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        $ref: '#/components/schemas/SysPermissionResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
   /api/v1/admin/roles:
     get:
       tags:
@@ -2892,79 +630,6 @@ paths:
         '403':
           description: 无权限
       description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
-  /api/v1/admin/roles/{id}/permissions:
-    get:
-      tags:
-      - SysRoleController
-      operationId: SysRoleController_listRolePermissions
-      summary: SysRoleController.listRolePermissions
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        type: string
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
-    put:
-      tags:
-      - SysRoleController
-      operationId: SysRoleController_updateRolePermissions
-      summary: SysRoleController.updateRolePermissions
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      type: array
-                      items:
-                        type: string
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SysRolePermissionsRequest'
   /api/v1/admin/roles/{id}/menus:
     get:
       tags:
@@ -3040,6 +705,79 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/RoleMenuIdsRequest'
+  /api/v1/admin/roles/{id}/permissions:
+    get:
+      tags:
+      - SysRoleController
+      operationId: SysRoleController_listRolePermissions
+      summary: SysRoleController.listRolePermissions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        type: string
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
+    put:
+      tags:
+      - SysRoleController
+      operationId: SysRoleController_updateRolePermissions
+      summary: SysRoleController.updateRolePermissions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        type: string
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SysRolePermissionsRequest'
   /api/v1/admin/users:
     get:
       tags:
@@ -3150,80 +888,6 @@ paths:
         '403':
           description: 无权限
       description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
-  /api/v1/admin/users/{userId}/role:
-    put:
-      tags:
-      - UserManagementController
-      operationId: UserManagementController_updateUserRole
-      summary: UserManagementController.updateUserRole
-      parameters:
-      - name: userId
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/AdminUserMutationResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AdminUserRoleUpdateRequest'
-  /api/v1/admin/users/{userId}/status:
-    put:
-      tags:
-      - UserManagementController
-      operationId: UserManagementController_updateUserStatus
-      summary: UserManagementController.updateUserStatus
-      parameters:
-      - name: userId
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                allOf:
-                - $ref: '#/components/schemas/ApiResponse'
-                - type: object
-                  properties:
-                    data:
-                      $ref: '#/components/schemas/AdminUserMutationResponse'
-        '400':
-          description: 参数或业务校验失败
-        '401':
-          description: 未认证或会话失效
-        '403':
-          description: 无权限
-      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AdminUserStatusUpdateRequest'
   /api/v1/admin/users/{userId}/approve:
     post:
       tags:
@@ -3348,12 +1012,144 @@ paths:
         '403':
           description: 无权限
       description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
-  /api/cli/v1/auth/whoami:
+  /api/v1/admin/users/{userId}/role:
+    put:
+      tags:
+      - UserManagementController
+      operationId: UserManagementController_updateUserRole
+      summary: UserManagementController.updateUserRole
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AdminUserMutationResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserRoleUpdateRequest'
+  /api/v1/admin/users/{userId}/status:
+    put:
+      tags:
+      - UserManagementController
+      operationId: UserManagementController_updateUserStatus
+      summary: UserManagementController.updateUserStatus
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AdminUserMutationResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      description: 需要权限：hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserStatusUpdateRequest'
+  /api/v1/attachments:
+    post:
+      tags:
+      - AttachmentController
+      operationId: AttachmentController_upload
+      summary: AttachmentController.upload
+      parameters:
+      - name: file
+        in: formData
+        required: true
+        schema:
+          type: string
+          format: binary
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AttachmentResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/attachments/{id}:
     get:
       tags:
-      - CliAuthController
-      operationId: CliAuthController_whoami
-      summary: CliAuthController.whoami
+      - AttachmentController
+      operationId: AttachmentController_download
+      summary: AttachmentController.download
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/auth/captcha:
+    get:
+      tags:
+      - CaptchaController
+      operationId: CaptchaController_captcha
+      summary: CaptchaController.captcha
       parameters: []
       responses:
         '200':
@@ -3366,7 +1162,2211 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/CliWhoAmIResponse'
+                      $ref: '#/components/schemas/CaptchaResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/auth/device/code:
+    post:
+      tags:
+      - DeviceAuthController
+      operationId: DeviceAuthController_requestDeviceCode
+      summary: DeviceAuthController.requestDeviceCode
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/DeviceCodeResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/auth/device/token:
+    post:
+      tags:
+      - DeviceAuthController
+      operationId: DeviceAuthController_pollToken
+      summary: DeviceAuthController.pollToken
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/DeviceTokenResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+  /api/v1/auth/direct/login:
+    post:
+      tags:
+      - AuthController
+      operationId: AuthController_directLogin
+      summary: AuthController.directLogin
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AuthMeResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectLoginRequest'
+  /api/v1/auth/local/change-password:
+    post:
+      tags:
+      - LocalAuthController
+      operationId: LocalAuthController_changePassword
+      summary: LocalAuthController.changePassword
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Void'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+  /api/v1/auth/local/login:
+    post:
+      tags:
+      - LocalAuthController
+      operationId: LocalAuthController_login
+      summary: LocalAuthController.login
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AuthMeResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocalLoginRequest'
+  /api/v1/auth/local/password-reset/confirm:
+    post:
+      tags:
+      - LocalAuthController
+      operationId: LocalAuthController_confirmPasswordReset
+      summary: LocalAuthController.confirmPasswordReset
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Void'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+  /api/v1/auth/local/password-reset/request:
+    post:
+      tags:
+      - LocalAuthController
+      operationId: LocalAuthController_requestPasswordReset
+      summary: LocalAuthController.requestPasswordReset
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Void'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequestDto'
+  /api/v1/auth/local/register:
+    post:
+      tags:
+      - LocalAuthController
+      operationId: LocalAuthController_register
+      summary: LocalAuthController.register
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AuthMeResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocalRegisterRequest'
+  /api/v1/auth/me:
+    get:
+      tags:
+      - AuthController
+      operationId: AuthController_me
+      summary: AuthController.me
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AuthMeResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/auth/menu:
+    get:
+      tags:
+      - MenuController
+      operationId: MenuController_currentUserMenu
+      summary: MenuController.currentUserMenu
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/SysMenuTreeResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/auth/methods:
+    get:
+      tags:
+      - AuthController
+      operationId: AuthController_methods
+      summary: AuthController.methods
+      parameters:
+      - name: returnTo
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/AuthMethodResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/auth/providers:
+    get:
+      tags:
+      - AuthController
+      operationId: AuthController_providers
+      summary: AuthController.providers
+      parameters:
+      - name: returnTo
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/AuthProviderResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/auth/session/bootstrap:
+    post:
+      tags:
+      - AuthController
+      operationId: AuthController_bootstrapSession
+      summary: AuthController.bootstrapSession
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AuthMeResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionBootstrapRequest'
+  /api/v1/device/authorize:
+    post:
+      tags:
+      - DeviceAuthWebController
+      operationId: DeviceAuthWebController_authorizeDevice
+      summary: DeviceAuthWebController.authorizeDevice
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizeRequest'
+  /api/v1/health:
+    get:
+      tags:
+      - HealthController
+      operationId: HealthController_health
+      summary: HealthController.health
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/me/namespaces:
+    get:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_listMyNamespaces
+      summary: NamespaceController.listMyNamespaces
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/MyNamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/namespaces:
+    get:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_listNamespaces
+      summary: NamespaceController.listNamespaces
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PageResponseOfNamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_createNamespace
+      summary: NamespaceController.createNamespace
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamespaceRequest'
+  /api/v1/namespaces/{slug}:
+    get:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_getNamespace
+      summary: NamespaceController.getNamespace
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+    put:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_updateNamespace
+      summary: NamespaceController.updateNamespace
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamespaceRequest'
+    delete:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_deleteNamespace
+      summary: NamespaceController.deleteNamespace
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/namespaces/{slug}/archive:
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_archiveNamespace
+      summary: NamespaceController.archiveNamespace
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamespaceLifecycleRequest'
+  /api/v1/namespaces/{slug}/freeze:
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_freezeNamespace
+      summary: NamespaceController.freezeNamespace
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamespaceLifecycleRequest'
+  /api/v1/namespaces/{slug}/member-candidates:
+    get:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_searchMemberCandidates
+      summary: NamespaceController.searchMemberCandidates
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/NamespaceCandidateUserResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/namespaces/{slug}/members:
+    get:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_listMembers
+      summary: NamespaceController.listMembers
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PageResponseOfMemberResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_addMember
+      summary: NamespaceController.addMember
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/MemberResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberRequest'
+  /api/v1/namespaces/{slug}/members/batch:
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_batchAddMembers
+      summary: NamespaceController.batchAddMembers
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/BatchMemberResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchMemberRequest'
+  /api/v1/namespaces/{slug}/members/{userId}:
+    delete:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_removeMember
+      summary: NamespaceController.removeMember
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: memberUserId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/namespaces/{slug}/members/{userId}/role:
+    put:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_updateMemberRole
+      summary: NamespaceController.updateMemberRole
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/MemberResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberRoleRequest'
+  /api/v1/namespaces/{slug}/restore:
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_restoreNamespace
+      summary: NamespaceController.restoreNamespace
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/namespaces/{slug}/transfer-ownership:
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_transferOwnership
+      summary: NamespaceController.transferOwnership
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferOwnershipRequest'
+  /api/v1/namespaces/{slug}/unfreeze:
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_unfreezeNamespace
+      summary: NamespaceController.unfreezeNamespace
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/notification-preferences:
+    get:
+      tags:
+      - NotificationPreferenceController
+      operationId: NotificationPreferenceController_getPreferences
+      summary: NotificationPreferenceController.getPreferences
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/NotificationPreferenceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+    put:
+      tags:
+      - NotificationPreferenceController
+      operationId: NotificationPreferenceController_updatePreferences
+      summary: NotificationPreferenceController.updatePreferences
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/NotificationPreferenceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationPreferenceUpdateRequest'
+  /api/v1/notifications:
+    get:
+      tags:
+      - NotificationController
+      operationId: NotificationController_list
+      summary: NotificationController.list
+      parameters:
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PageResponseOfNotificationResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/notifications/read-all:
+    put:
+      tags:
+      - NotificationController
+      operationId: NotificationController_markAllRead
+      summary: NotificationController.markAllRead
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      additionalProperties:
+                        type: integer
+                        format: int32
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/notifications/sse:
+    get:
+      tags:
+      - NotificationController
+      operationId: NotificationController_sse
+      summary: NotificationController.sse
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/notifications/unread-count:
+    get:
+      tags:
+      - NotificationController
+      operationId: NotificationController_unreadCount
+      summary: NotificationController.unreadCount
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      additionalProperties:
+                        type: integer
+                        format: int64
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/notifications/{id}:
+    delete:
+      tags:
+      - NotificationController
+      operationId: NotificationController_deleteRead
+      summary: NotificationController.deleteRead
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Void'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/notifications/{id}/read:
+    put:
+      tags:
+      - NotificationController
+      operationId: NotificationController_markRead
+      summary: NotificationController.markRead
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Void'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/tokens:
+    get:
+      tags:
+      - TokenController
+      operationId: TokenController_list
+      summary: TokenController.list
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PageResponseOfTokenSummaryResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+    post:
+      tags:
+      - TokenController
+      operationId: TokenController_create
+      summary: TokenController.create
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TokenCreateResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenCreateRequest'
+  /api/v1/tokens/{id}:
+    delete:
+      tags:
+      - TokenController
+      operationId: TokenController_revoke
+      summary: TokenController.revoke
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/v1/tokens/{id}/expiration:
+    put:
+      tags:
+      - TokenController
+      operationId: TokenController_updateExpiration
+      summary: TokenController.updateExpiration
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TokenSummaryResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenExpirationUpdateRequest'
+  /api/v1/user/profile:
+    get:
+      tags:
+      - UserProfileController
+      operationId: UserProfileController_getProfile
+      summary: UserProfileController.getProfile
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/UserProfileResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+    patch:
+      tags:
+      - UserProfileController
+      operationId: UserProfileController_updateProfile
+      summary: UserProfileController.updateProfile
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/UpdateProfileResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+  /api/web/me/namespaces:
+    get:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_listMyNamespaces
+      summary: NamespaceController.listMyNamespaces
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/MyNamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/web/namespaces:
+    get:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_listNamespaces
+      summary: NamespaceController.listNamespaces
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PageResponseOfNamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_createNamespace
+      summary: NamespaceController.createNamespace
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamespaceRequest'
+  /api/web/namespaces/{slug}:
+    get:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_getNamespace
+      summary: NamespaceController.getNamespace
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+    put:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_updateNamespace
+      summary: NamespaceController.updateNamespace
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamespaceRequest'
+    delete:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_deleteNamespace
+      summary: NamespaceController.deleteNamespace
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/web/namespaces/{slug}/archive:
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_archiveNamespace
+      summary: NamespaceController.archiveNamespace
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamespaceLifecycleRequest'
+  /api/web/namespaces/{slug}/freeze:
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_freezeNamespace
+      summary: NamespaceController.freezeNamespace
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamespaceLifecycleRequest'
+  /api/web/namespaces/{slug}/member-candidates:
+    get:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_searchMemberCandidates
+      summary: NamespaceController.searchMemberCandidates
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/NamespaceCandidateUserResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/web/namespaces/{slug}/members:
+    get:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_listMembers
+      summary: NamespaceController.listMembers
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PageResponseOfMemberResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_addMember
+      summary: NamespaceController.addMember
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/MemberResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberRequest'
+  /api/web/namespaces/{slug}/members/batch:
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_batchAddMembers
+      summary: NamespaceController.batchAddMembers
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/BatchMemberResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchMemberRequest'
+  /api/web/namespaces/{slug}/members/{userId}:
+    delete:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_removeMember
+      summary: NamespaceController.removeMember
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: memberUserId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/web/namespaces/{slug}/members/{userId}/role:
+    put:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_updateMemberRole
+      summary: NamespaceController.updateMemberRole
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/MemberResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberRoleRequest'
+  /api/web/namespaces/{slug}/restore:
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_restoreNamespace
+      summary: NamespaceController.restoreNamespace
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/web/namespaces/{slug}/transfer-ownership:
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_transferOwnership
+      summary: NamespaceController.transferOwnership
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferOwnershipRequest'
+  /api/web/namespaces/{slug}/unfreeze:
+    post:
+      tags:
+      - NamespaceController
+      operationId: NamespaceController_unfreezeNamespace
+      summary: NamespaceController.unfreezeNamespace
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/web/notification-preferences:
+    get:
+      tags:
+      - NotificationPreferenceController
+      operationId: NotificationPreferenceController_getPreferences
+      summary: NotificationPreferenceController.getPreferences
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/NotificationPreferenceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+    put:
+      tags:
+      - NotificationPreferenceController
+      operationId: NotificationPreferenceController_updatePreferences
+      summary: NotificationPreferenceController.updatePreferences
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/NotificationPreferenceResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationPreferenceUpdateRequest'
+  /api/web/notifications:
+    get:
+      tags:
+      - NotificationController
+      operationId: NotificationController_list
+      summary: NotificationController.list
+      parameters:
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/PageResponseOfNotificationResponse'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/web/notifications/read-all:
+    put:
+      tags:
+      - NotificationController
+      operationId: NotificationController_markAllRead
+      summary: NotificationController.markAllRead
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      additionalProperties:
+                        type: integer
+                        format: int32
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/web/notifications/sse:
+    get:
+      tags:
+      - NotificationController
+      operationId: NotificationController_sse
+      summary: NotificationController.sse
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/web/notifications/unread-count:
+    get:
+      tags:
+      - NotificationController
+      operationId: NotificationController_unreadCount
+      summary: NotificationController.unreadCount
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      additionalProperties:
+                        type: integer
+                        format: int64
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/web/notifications/{id}:
+    delete:
+      tags:
+      - NotificationController
+      operationId: NotificationController_deleteRead
+      summary: NotificationController.deleteRead
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Void'
+        '400':
+          description: 参数或业务校验失败
+        '401':
+          description: 未认证或会话失效
+        '403':
+          description: 无权限
+  /api/web/notifications/{id}/read:
+    put:
+      tags:
+      - NotificationController
+      operationId: NotificationController_markRead
+      summary: NotificationController.markRead
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Void'
         '400':
           description: 参数或业务校验失败
         '401':

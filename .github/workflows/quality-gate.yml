@@ -154,3 +154,16 @@ jobs:
           # 只想跑其中一个改成 trivy 或 dependency-check。
           DEPS_SCANNER: both
         run: bash scripts/quality-gate.sh --security
+
+      - name: 打印扫描详情
+        # ★ 扫描日志在 runner 的 /tmp 里，不打出来的话，CI 红了只看到
+        #   「详见 /tmp/security-trivy.log」——而那个文件随 runner 一起消失，
+        #   根本没法排查。这里无条件打印（if: always()），成功时也能留个底。
+        if: always()
+        run: |
+          for f in /tmp/security-*.log /tmp/gate-security.log; do
+            if [ -f "$f" ]; then
+              echo "===== $f ====="
+              cat "$f"
+            fi
+          done
