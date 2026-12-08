@@ -47,7 +47,7 @@ registerLayoutComponents(app);
 //   `layouts/Permissions/index.js` 定义了它，但上游从来没在 main 里 app.use 过 ——
 //   指令未注册 → 用了 v-permissions 的页面会报「Failed to resolve directive: permissions」，
 //   而且按钮**不会按权限码隐藏**（权限形同虚设）。
-//   全项目有 29 处 v-permissions 用法，必须在这里注册。
+//   全项目有 15 处 v-permissions 用法（views/system/{user,role,menu} + views/profile），必须在这里注册。
 app.use(permissions);
 
 // 添加事件总线到全局属性

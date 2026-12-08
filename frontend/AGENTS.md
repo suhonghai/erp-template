@@ -1,0 +1,209 @@
+# 前端 —— AGENTS.md
+
+> **目标读者：在本仓库继续开发前端的 AI Agent。**
+> 这份文档只写「你 grep 不到、但踩过坑才知道」的东西。
+> 组件有哪些 props、目录里有哪些文件 —— 那是 IDE 和 `grep` 的活。
+>
+> 配套文档：`../docs/extend.md`（怎么加一个业务模块）、`../docs/quality-gate.md`（六道闸门）。
+
+---
+
+## 一、技术栈速查
+
+| | |
+|---|---|
+| 框架 | Vue **3.5**（`<script setup lang="ts">`）+ Element Plus **2.14** |
+| 构建 | Vite **7** + TypeScript **5.6** |
+| 状态 | **Pinia 4**（已从 Vuex 全量迁完，`package.json` 里**没有 vuex**） |
+| 路由 | vue-router 5 |
+| 测试 | Vitest 5 + @vue/test-utils + jsdom |
+
+---
+
+## 二、目录地图（★ 有两个 layouts，别搞混）
+
+```
+frontend/
+├── src/                       ← 业务代码在这
+│   ├── views/                 页面：index / login / register / profile / system(user·role·menu)
+│   ├── components/erp/        ★ 前端公用组件（CrudTable / SearchForm / TreeSelect /
+│   │                            FileUpload / ExcelExportButton / ExcelImportButton /
+│   │                            RichTextEditor）+ types.ts
+│   ├── api/                   接口封装（按业务分文件，system.ts 等）
+│   ├── stores/                Pinia：user / settings / tabsBar / routes / errorLog / table
+│   ├── utils/                 request.ts / validate.ts / theme.ts / vab.ts / handleRoutes.ts / xlsx.ts
+│   ├── layouts/               ★ 布局**组件**（侧边栏 / 顶栏 / 头像 / 主题）
+│   ├── router/                路由（**index.js，不是 .ts**）
+│   ├── config/                setting.config.js 等
+│   └── types/                 全局类型声明
+└── layouts/                   ← 上游「布局定制」目录，**不在 src 里**
+    ├── index.js
+    └── Permissions/           ★ v-permissions 指令（index.js + permissions.js + index.d.ts）
+```
+
+★ **两个 layouts 的区别**：
+- `src/layouts/` —— 实际渲染用的布局**组件**（侧边栏、顶栏、多标签页）
+- `layouts/`（项目根）—— 上游 vue-admin-better 的「布局定制」机制，**`Permissions/` 在这里**
+  → 所以 `main.ts` 里是 `import permissions from "../layouts/Permissions"`（相对 `src/` 往上一级）
+
+---
+
+## 三、状态管理（Pinia）
+
+```ts
+// main.ts
+app.use(createPinia());   // ★ 必须在 app.use(router) 之前
+app.use(router);
+```
+
+★ **顺序不能换**：路由守卫里第一次调 `useUserStore()` 时，pinia 实例必须已经激活，
+否则抛 `no active Pinia`。
+
+- 存用户信息用 `useUserStore()`（`src/stores/user.ts`）
+- 存用户信息时注意：`oauthProvider` 字段要一起存 —— 个人中心的「登录方式」靠它显示，
+  漏了会永远显示 local
+- `src/stores/MIGRATION.md` 是 Vuex→Pinia 的迁移对照表，**历史文档**，不是使用指南
+
+---
+
+## 四、路由与菜单
+
+★ **菜单是后端驱动的**，不是前端写死的：
+
+```
+登录 → GET /api/v1/auth/menu 拿菜单树
+     → src/utils/handleRoutes.ts 把菜单转成路由
+     → router.addRoute() 动态注册
+```
+
+- 前端有静态路由兜底：`src/config/permission.ts` 里的 `asyncRoutes`
+- 数据库没配菜单时，回退到静态路由（开发期不至于白屏）
+
+★ **坑：`hidden` 要放在路由对象的顶层，不能放 `meta` 里。**
+
+```ts
+// ✅ 对 —— 侧边栏读的是 item.hidden
+{ path: "/profile", component: ..., hidden: true }
+
+// ❌ 错 —— 放 meta 里侧边栏完全无视
+{ path: "/profile", component: ..., meta: { hidden: true } }
+```
+
+★ **另一个坑：菜单节点的 `visible=false` 不等于「隐藏但可访问」。**
+后端菜单表里 `visible=false` 的节点会被 `handleRoutes.ts` 整个跳过 → 路由不注册 → 访问 404。
+想「有路由但不显示在菜单里」，用顶层 `hidden`。
+
+---
+
+## 五、权限（三级）
+
+| 层级 | 怎么控制 |
+|---|---|
+| 角色 | `role` / `role_permission` 表，页面「系统管理 → 角色权限」分配 |
+| 页面 | 路由 `meta.permissions` |
+| 按钮 | `v-permissions` 指令 / `CrudTable` 的 `edit-permission`、`delete-permission` |
+
+★ **`v-permissions` 必须在 `main.ts` 注册**（`app.use(permissions)`）。
+上游从来没注册过，导致全项目 15 处用法（`views/system/{user,role,menu}` + `views/profile`）
+全部失效 —— 按钮不会按权限码隐藏，权限形同虚设。改 `main.ts` 时别把这个删了。
+
+权限码由 `GET /api/v1/auth/me` 的 `permissions` 字段下发。
+
+---
+
+## 六、分页（★ 前端 1 基，后端 0 基）
+
+- `el-pagination` 是 **1-based**
+- 后端分页参数 `page` 是 **0-based**
+- 换算集中在 `src/api/system.ts` 的 `toPageParams()`，**不要在页面里手写 `page - 1`**
+
+```ts
+const query = toPageParams({ page, size, ...filters });
+```
+
+★ `toPageParams` 会过滤掉 `undefined` / `null` / `""` 的查询条件。
+**别用 `pickBy` 之类的写法** —— 它会把 `0` 和 `false` 一起丢掉（`status=0` 这种筛选条件就没了）。
+
+---
+
+## 七、请求封装（`src/utils/request.ts`）
+
+- 基于 axios，**Session Cookie 鉴权**（不是 token）→ 必须 `withCredentials`
+- 后端统一响应包 `ApiResponse`：`{ code, msg, data, timestamp, requestId }`
+  - 成功码是 `successCode`（`src/config/net.config.ts` 里配的 **`[200, 0]`**）——
+    **不是 HTTP 200 就算成功**，得看 body 里的 `code` 在不在这个列表里
+- ★ **4xx 不重试**，只有 5xx 和网络错误才重试。
+  4xx 是业务错误（参数错、没权限），重试只会放大压力。
+  登录接口更是一次都不重试。
+- 401 → 清登录态 → 跳登录页
+  ★ 跳登录页**不要用 `location.reload()`** —— 会等 2 秒才跳转。
+  改成同步清态 + 路由跳转（实测 85ms）
+
+---
+
+## 八、主题色
+
+- 主题色存在 localStorage，刷新后由 `src/utils/theme.ts` 的 `restorePrimaryColor()` 恢复
+- ★ 恢复必须在 `app.mount()` **之前**执行，否则首屏会闪一下默认蓝
+- ★ SCSS 里**不要写死颜色**：`$base-color-default` 用 `var(--el-color-primary)`。
+  写死 `#409eff` 的话，主题切换**编译期就固定了**，切了没反应
+- 切主题时记得一起更新 `--el-color-primary-rgb`（`theme.ts` 里做）
+
+---
+
+## 九、公用组件
+
+7 个组件 + `types.ts`，**业务页面直接用，别自己再造**。
+props 契约见 `../README.md` 的组件表，用法示例看 `src/views/system/**`（三个页面用全了）。
+
+★ **组件声明的类型和页面传的数据是同一份契约** —— 都从 `components/erp/types.ts` 引。
+改列定义只改 `types.ts`，两边同时生效。
+
+---
+
+## 十、类型与测试（★ 提交前必须过）
+
+```bash
+cd frontend
+pnpm test                  # Vitest，全绿
+pnpm exec vue-tsc --noEmit # 类型检查，0 错误
+pnpm build                 # 生产构建
+```
+
+★ **别用 `@ts-ignore` 绕过类型错误** —— 全项目 `@ts-ignore` / `@ts-expect-error` 是 **0 处**。
+
+★ **`as any` 的现状**（别以为项目里没有）：
+- 测试文件里 67 处（mock 第三方对象时用，可以接受）
+- **生产代码 11 处**：`src/utils/request.ts` 8 处 + `src/stores/settings.ts` 3 处
+- 新代码别再增加。请求/响应体这种地方优先定义 interface 而不是 `any`；
+  实在拿不到类型，用 `unknown` + 类型守卫。
+
+★ 项目里**还有 .js 文件**：`src/router/index.js`、`src/config/setting.config.js`。
+`tsconfig.json` 里 `allowJs: true` 且 `checkJs: false` —— 这是刻意的，
+TypeScript 改造还没覆盖到它们。别在 `.js` 里加新逻辑。
+
+---
+
+## 十一、踩过的坑（改这块代码前先看）
+
+| 坑 | 表现 | 真相 |
+|---|---|---|
+| `v-permissions` 没注册 | 按钮不按权限码隐藏，也不报错 | `main.ts` 里 `app.use(permissions)` |
+| `hidden` 放 `meta` 里 | 侧边栏照样显示 | 侧边栏读的是路由对象顶层 `hidden` |
+| 菜单 `visible=false` | 路由不注册 → 访问 404 | `visible=false` 是「整个跳过」，不是「隐藏」 |
+| 4xx 被重试 3 次 | 后端报错时前端卡住 | 只有 5xx / 网络错误才重试 |
+| `pickBy` 过滤参数 | `status=0` 的筛选条件消失 | 只能剔 `undefined`/`null`/`""` |
+| `location.reload()` 跳登录 | 等 2 秒才跳转 | 同步清态 + 路由跳转 |
+| 主题切换没反应 | 切了但颜色不变 | SCSS 里写死了 `#409eff`，要用 `var(--el-color-primary)` |
+| 图标不显示 | 空白 | `src/utils/vab.ts` 的映射表里，Element Plus **没有** `Crown` / `Terminal` / `Shield` 这些图标，要换成 `Trophy` / `Monitor` / `Lock` |
+| 验证码输入框换行 | 输入框和图片上下排 | flex 布局挂在 `:deep(.el-form-item__content)` 上（**不是** `.captcha-item__content`，那个选择器匹配不到任何元素）；样式别写在 `@media (max-width: 992px)` 里（宽屏不生效） |
+| 头像看不清 | 深色主题下头像糊在背景里 | 头像外圈加了半透明白描边（`border: 2px solid rgba(255,255,255,.3)` + `background-color: var(--el-color-primary)`）—— 改头像样式时别把它去掉 |
+| 上传组件 `action` 缺失 | 上传静默失败 | `action` 是必填 prop |
+
+---
+
+## 十二、动手前先读
+
+1. **本文件**
+2. `../docs/extend.md` —— 怎么加一个业务模块（前端那部分）
+3. `../docs/quality-gate.md` —— 改完接口要重新生成契约，推送前门禁会拦

@@ -1,29 +1,58 @@
 # ERP 模板（erp-template）
 
-> 开箱即用的 ERP 后台管理系统脚手架 —— **clone 下来，改个 `.env`，docker compose 起起来就能用**。
-> 登录、权限、审计、通知、附件存储、部署全套都已做好。
-> 登录后只有一个欢迎页；**业务模块（订单/客户/商品/库存…）按需用 AI 增量开发**。
+> **基础设施 + 前端公用组件 + 一键部署（含 HTTPS）+ 质量门禁。**
+> clone 下来、改个 `.env`、`docker compose` 起起来就能用。
+> **业务功能不内置** —— 用你自己的 AI 按这个框架增量开发。
 
 ```bash
 git clone <repo> my-erp && cd my-erp
-cp deploy/.env.release.example deploy/.env      # 改掉所有 replace-me
-sh deploy/validate-release-config.sh deploy/.env # 启动前校验（拒绝占位值）
+cp deploy/.env.release.example deploy/.env       # 改掉所有 replace-me
+sh deploy/validate-release-config.sh deploy/.env  # 启动前校验（拒绝占位值）
 docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
-# 打开 https://你的域名 → 用 .env 里的管理员账号登录 → 看到欢迎页
+# 打开 http://localhost → 用 .env 里的管理员账号登录 → 看到欢迎页
 ```
 
 ---
 
-## 这是什么
+## ★ 这个项目做什么、不做什么
+
+**做**（clone 即得，不用再搭）
 
 | | |
 |---|---|
-| **前端技术栈** | Vue 3.5 + Element Plus 2.14 + **Vite 7** + **Pinia 4** + **TypeScript**（`src/` 下无 `.js`） |
-| **后端技术栈** | Spring Boot 3 + Java 21 + PostgreSQL 16 + Redis(Redisson) + JPA + Flyway + springdoc-openapi |
-| **架构** | 七模块分层：`app / domain / infra / auth / search / storage / notification` |
-| **鉴权** | **Spring Session + Redis（不是 JWT，登录响应里没有 token）**；RBAC + 路由安全策略注册表 |
-| **部署** | 裸机 Docker Compose + 宿主机 Nginx + 容器化 certbot（webroot 模式）自动证书 |
-| **多租户** | 命名空间模型：坐标寻址 + 成员角色 + 可见性（`domain/namespace`） |
+| **后端骨架** | Spring Boot 3 七模块分层、PostgreSQL 16 + Flyway 迁移、Redis 会话、RBAC 权限、审计日志、通知、附件存储、多租户命名空间 |
+| **前端骨架** | Vue 3.5 + Element Plus + Pinia 4 + TypeScript、登录/注册/验证码/个人中心、用户/角色/菜单管理、**后端驱动的菜单与路由** |
+| **前端公用组件** | CRUD 表格、查询表单、树选择、文件上传、Excel 导入导出、富文本编辑器（见下） |
+| **一键部署** | Docker Compose（前后端 + PG + Redis）、宿主机 Nginx 反代、**HTTPS 证书申请与自动续期**、K8s 编排、Prometheus 监控 |
+| **质量门禁** | 六道机器可判定的闸门：测试分离 / 契约先行 / CI 门禁 / 覆盖率阈值 / 变异测试 / 人工验收（见 [docs/quality-gate.md](docs/quality-gate.md)） |
+
+**不做**
+
+- ❌ **业务模块**（订单 / 客户 / 商品 / 库存 / 应收应付 / 报表…）—— 一个都不内置
+- ❌ **代码生成器** —— 不用表单定义生成 CRUD 骨架
+- ❌ **单据引擎 / 审批流引擎 / 主数据引擎** —— 那些是业务形态，不该由脚手架替你决定
+- ❌ 上游示例页面（`views/examples/`）—— 已删除，避免 AI 照抄假数据逻辑
+
+> **为什么删**：模板的价值是「稳定的框架 + 可信的质量保障」，不是「一堆半成品的业务」。
+> 留着示例页和示例模块，AI 很容易照抄其中过时的写法。
+> 业务怎么做，是你的 AI 读懂这个框架后该干的事 —— 怎么读、读哪些，见 **[docs/extend.md](docs/extend.md)**。
+
+---
+
+## 技术栈
+
+| | |
+|---|---|
+| **前端** | Vue **3.5** + Element Plus **2.14** + Vite **7** + **Pinia 4** + TypeScript 5.6 + vue-router 5 |
+| **前端测试** | Vitest 5 + @vue/test-utils + jsdom |
+| **后端** | Spring Boot **3.2.3** + Java **21** + Maven 多模块（**7 个**） |
+| **持久化** | PostgreSQL **16** + JPA（`ddl-auto=validate`）+ **Flyway** |
+| **缓存/会话** | Redis **7** + Redisson；`spring-session-data-redis`（会话存 Redis） |
+| **鉴权** | **Spring Session + Cookie（浏览器登录没有 token）**；RBAC + 路由安全策略注册表 |
+| **接口文档** | springdoc-openapi（`/v3/api-docs`、`/swagger-ui`）；**契约文件自动生成**，见质量门禁 |
+| **部署** | 裸机 Docker Compose + **宿主机 Nginx** + **容器化 certbot**（webroot 模式，证书落宿主机） |
+
+---
 
 ## 目录结构
 
@@ -31,74 +60,60 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
 erp-template/
 ├── frontend/                   Vue3 前端
 │   ├── src/views/index/        ★ 欢迎页（登录后你看到的页面）
-│   ├── src/views/login/        登录页
-│   ├── src/views/system/       系统管理：用户/字典/参数/公告/部门/岗位
-│   ├── src/layouts/            侧边栏/顶栏/多标签页/主题
-│   ├── src/components/erp/     通用组件：CRUD 表格/查询区/字典下拉/树选择/文件上传
+│   ├── src/views/login/        登录页（含图形验证码）
+│   ├── src/views/profile/      个人中心（入口在右上角头像下拉）
+│   ├── src/views/system/       系统管理：用户 / 角色 / 菜单
+│   ├── src/layouts/            侧边栏 / 顶栏（含主题切换）/ 多标签页
+│   ├── src/components/erp/     ★ 前端公用组件（见下表）
 │   ├── src/api/                接口封装（/api 前缀，同源）
-│   └── src/utils/request.js    axios 封装（Session Cookie / 多成功码 / 401 跳登录）
+│   ├── src/stores/             Pinia（user / settings / tabsBar / routes…）
+│   └── src/utils/request.ts    axios 封装（Session Cookie / 多成功码 / 401 跳登录）
 ├── backend/                    Spring Boot 后端（七模块）
-│   ├── erp-app/           → 待改名 erp-app
-│   ├── erp-auth/          → erp-auth
-│   ├── erp-domain/        → erp-domain
-│   ├── erp-infra/         → erp-infra
-│   ├── erp-search/        → erp-search
-│   ├── erp-storage/       → erp-storage
-│   └── erp-notification/  → erp-notification
+│   ├── erp-app/                Web 层：Controller / 业务 Service / 配置
+│   ├── erp-domain/             领域层：实体 / 领域服务 / 端口
+│   ├── erp-auth/               鉴权：Session / RBAC / API Token / OAuth
+│   ├── erp-infra/              基础设施实现
+│   ├── erp-search/             检索骨架（**暂无对外端点**）
+│   ├── erp-storage/            附件存储（本地 / S3）
+│   └── erp-notification/       通知与站内消息
+├── contracts/openapi.yaml      ★ 接口契约（**自动生成**，三方共用的唯一事实来源）
 ├── deploy/
 │   ├── docker-compose.release.yml  生产编排（后端+前端+PG+Redis）
 │   ├── .env.release.example        全部配置项模板
-│   ├── nginx.conf.template         反向代理模板
+│   ├── nginx.conf.template         反代模板（容器内 nginx）
 │   ├── certbot/                    ★ HTTPS 证书申请与自动续期
 │   ├── k8s/                        Kustomize 部署（可选）
 │   └── monitoring/                 Prometheus + Grafana
-└── docs/
-    ├── deploy.md               裸机部署指南（含 HTTPS 证书申请）
-    └── extend.md               ★ 二次开发指南：怎么加一个业务模块
+├── scripts/                    部署 / 备份 / 恢复 / 质量门禁脚本
+├── docs/
+│   ├── extend.md               ★★ 二次开发指南 —— **AI 动手前先读这个**
+│   ├── deploy.md               裸机部署指南（含 HTTPS）
+│   ├── quality-gate.md         六道闸门怎么用
+│   └── rich-text.md            富文本组件用法
+└── backend/AGENTS.md           ★ 后端 AI 指南（硬约束 + 踩过的坑）
 ```
 
-## 已做好 vs 待你加
+---
 
-**已做好**（clone 即得，不用再搭）
+## 前端公用组件
 
-登录 / 注册 / 退出 · 登录图形验证码 · Spring Session 会话 ·
-**三级权限（角色 → 页面 → 按钮）**：RBAC 权限码、路由 `meta.permissions`、`v-permissions` 指令 ·
-**菜单管理（菜单入库 + 角色分配菜单 + 后端驱动路由，数据库没配菜单时自动回退静态路由）** ·
-用户管理与角色绑定 · 角色权限分配 · 组织架构（部门/岗位）· 数据字典 · 系统参数 · 通知公告 ·
-个人中心（资料 + 改密码 + 我的权限）· **偏好设置页（主题色/布局/标签页）** ·
-**公共组件示例页（可运行 demo + 可复制代码）** ·
-站内消息与 SSE · 操作审计日志 · 附件上传（本地 + S3） · 限流 · 幂等 · 全文搜索 ·
-多租户命名空间 · Flyway 数据库迁移 · Docker 部署 · Nginx 反代 · HTTPS 证书 ·
-健康检查与 Prometheus 指标 · ERP 欢迎页 · **代码生成器（表单定义 → 前后端 CRUD 骨架）** ·
-**Excel 导入导出（xlsx 动态加载，导出 .xlsx / 读取 .xlsx|.xls|.csv）** ·
-通用 CRUD 组件（表格/查询区/字典下拉/树选择/文件上传/Excel 导入导出）·
-**上游示例页面（表格/表单/上传/导出/富文本/树/图标/图表…，见下）**
+`frontend/src/components/erp/` —— 开发业务页面直接用，别自己再造一遍。
 
-**已内置的业务模块**（可直接用，也可当模板照抄）
-
-| 模块 | 菜单入口 | 说明 |
+| 组件 | 能力 | 关键 props |
 |---|---|---|
-| **主数据** | 主数据 → 客户供应商 / 商品 / 仓库 / 计量单位 / 币种 | 5 张 `sys_md_*` 表；含种子数据；删除前有引用检查 |
-| **通用单据引擎** | 单据管理 → 单据列表 / 编号规则 | 单据头 + 明细行 + 状态机（草稿→已提交→审核中→已审核→已生效/已作废）+ 编号规则 + 操作台账；金额在领域层用 BigDecimal 计算 |
-| **审批流引擎** | 审批流 → 流程模板 / 审批实例 / 我的待办 | 模板（多节点、按角色审批）+ 实例 + 审批记录；审批通过后回写单据状态并记台账 |
-| **菜单管理** | 系统管理 → 菜单管理 | 目录 / 菜单 / 按钮三级；配合「角色权限 → 分配菜单」控制页面可见性 |
+| `CrudTable` | 表格 + 分页 + 加载态 + 多选 + 树形行 | `columns` / `data` / `total` / `page`+`size`(v-model) / `loading` / `rowKey` / `selection` / `treeProps` / `edit-permission` / `delete-permission`；插槽 `col-{prop}` |
+| `SearchForm` | 查询表单区（自己不取数） | `fields` / `modelValue`(v-model) / `inline` / `loading`；发 `search` 事件；`type` ∈ input/select/date/daterange/tree |
+| `TreeSelect` | `el-tree-select` 封装 | `data` / `value`+`modelValue` / `treeProps` / `checkStrictly` / `multiple` / `clearable` |
+| `FileUpload` | 文件上传 | `action`(必填) / `value`+`modelValue` / `limit` / `fileSize` / `accept` / `listType` / `tip` |
+| `ExcelExportButton` | 前端导出 | `columns` / `data` / `filename` / `format`(xlsx\|csv) / `sheetName` / `disabled` |
+| `ExcelImportButton` | 导入 + 字段映射弹窗 + 模板下载 | `columns`(`{prop,label,required,type,example}`) / `accept` / `loading` |
+| `RichTextEditor` | 富文本（wangEditor v5），v-model 是 HTML | `modelValue`+`value` / `placeholder` / `height` / `disabled` / `readonly` / `toolbar`；用法见 [docs/rich-text.md](docs/rich-text.md) |
 
-**待你加**（业务模块，默认为空）
+`types.ts` 里是这些组件共享的类型（`CrudColumn` / `SearchField` / `CrudColumnOption` / `TagType`）—— **组件声明的类型和页面传的数据是同一份契约**，改这里两边同时生效。
 
-销售订单 / 采购订单的**业务语义** · 出入库 · 库存 · 应收应付 · 收付款 · 项目 · 任务工单 · 报表看板
+用法示例看 `frontend/src/views/system/**` 三个页面（用户 / 角色 / 菜单），它们把这套组件用全了。
 
-→ 单据引擎只提供「头 + 行 + 状态机 + 编号 + 台账」这套骨架，具体单据类型（如 `SALES_ORDER`）
-的字段语义、库存扣减、财务凭证，需要按业务继续加。
-
-## 上游示例页面
-
-`src/views/examples/` 下有 25 个从上游 fork 过来的示例页（表格、表单、上传、
-富文本编辑器、树形控件、图标库、图表、权限按钮、工作流…），侧边栏「示例页面」分组里能找到。
-
-★ **这些页面里的数据是静态假数据，只作组件写法的参考**，不要照着抄业务逻辑。
-正式开发请用 `src/components/erp/` 那套自建组件（`CrudTable` / `SearchForm` /
-`DictSelect` / `TreeSelect` / `FileUpload` / `ExcelExportButton`），
-用法与可复制代码见侧边栏 **「组件示例」→ 业务通用组件**（`/components/erp`）。
+---
 
 ## 权限怎么用（快速版）
 
@@ -109,21 +124,70 @@ erp-template/
 | 按钮 | `v-permissions` 指令 / `CrudTable` 的 `edit-permission` | `v-permissions="'system:user:create'"` |
 
 权限码由后端 `GET /api/v1/auth/me` 的 `permissions` 字段下发，改角色权限后刷新页面即生效。
-详见 [docs/extend.md](docs/extend.md) 第六节。
 
-## 还没做的（别误以为 clone 下来就有）
+★ **菜单是后端驱动的**：登录后前端调 `GET /api/v1/auth/menu` 拿菜单树 → 转成路由 → 动态注册；
+数据库没配菜单时回退到前端静态 `asyncRoutes`。**加了前端页面但没在 `sys_menu` 插记录，侧边栏不会有入口。**
 
-| 项 | 状态 |
-|---|---|
-| **富文本编辑器** | ⬜ 只有示例页里的 textarea 版本，未接专业编辑器（按「不装第三方依赖」的约定留空） |
-| **库存 / 应收应付 / 报表** | ⬜ 未做 —— 单据引擎只到「单据 + 审批」，库存扣减与财务凭证还没写 |
-| **审批流的会签 / 或签 / 条件分支** | ⬜ 未做 —— 当前是「按节点顺序、按角色审批」的串行模型，COPY 节点只抄送不阻塞 |
-| **菜单与前端路由双写** | ⬜ 未做 —— `sys_menu` 的 component 路径与前端静态 `asyncRoutes` 是两份，加新页面时两边都要改 |
+---
+
+## 质量门禁：靠机制，不靠自觉
+
+> 目标不是「零 bug」，而是 **bug 不上线**。
+> 每道闸门都是机器可判定或有人签字的，不依赖开发者/AI 自己判断「差不多了」。
+
+| # | 闸门 | 落地方式 |
+|---|---|---|
+| ① | **测试分离** | 写实现的 agent 与写测试的 agent 分开 —— 同一个 agent 写实现又写测试，会为自己的 bug 写一个「证明 bug 不存在」的测试 |
+| ② | **契约先行** | `contracts/openapi.yaml` 自动生成 + **双向比对**（契约有代码没有 / 代码有契约没有，都失败） |
+| ③ | **CI 门禁** | `scripts/quality-gate.sh` + **git pre-push hook**（推不上去就是没达标） |
+| ④ | **覆盖率阈值** | JaCoCo，低于阈值 → `BUILD FAILURE`（阈值只许升不许降） |
+| ⑤ | **变异测试** | PIT，把代码故意改坏看测试能不能发现（只出报告） |
+| ⑥ | **人工验收** | `scripts/verify.sh` + 浏览器逐页实测（机器替不了人看一眼页面） |
+
+```bash
+bash scripts/quality-gate.sh          # 全量
+bash scripts/quality-gate.sh --fast   # 跳过慢的覆盖率
+```
+
+**改了后端接口 → 必须重新生成契约**：
+
+```bash
+python3 scripts/gen-contract.py        # 重新生成
+bash scripts/contract-check.sh         # 校验一致性
+```
+
+契约是三方（前端 / 后端 / 测试）共用的唯一事实来源，**手写必然漂移**，所以它由脚本从代码生成。
+不重新生成，pre-push hook 会拦下来。
+
+详见 [docs/quality-gate.md](docs/quality-gate.md)。
+
+---
 
 ## 二次开发
 
-看 **[docs/extend.md](docs/extend.md)** —— 怎么加一个业务模块、代码放哪、
-命名约定、迁移脚本怎么写、AI 协作时该读什么。
+**AI 动手前先读这两份**（别跳过，这是模板给 AI 的说明书）：
+
+1. **[docs/extend.md](docs/extend.md)** —— 怎么加一个业务模块、代码放哪、命名约定、
+   迁移脚本怎么写、**加了接口要重新生成契约**、**新增模块必须一起建的 5 件事**（含容易漏的菜单与权限码）
+2. **[backend/AGENTS.md](backend/AGENTS.md)** —— 后端的 **14 条硬约束**和 **13 个踩过的坑**
+   （比如「已执行的 Flyway 迁移一个字都不能改」「类级 `@RequestMapping` 可能是数组」「`{/**}` 在 AntPathMatcher 下静默失效」）
+
+前端约定目前分散在各组件注释和 `frontend/src/**` 的类型定义里。
+
+---
+
+## 还没做的
+
+| 项 | 状态 |
+|---|---|
+| **业务模块** | ⬜ 全部未做 —— 这是刻意的，见上文「不做」 |
+| **字典 / 参数 / 公告 / 部门 / 岗位** | ⬜ 未做 —— 基础模块没有，需要的话按 extend.md 的流程自行新建 |
+| **全文搜索** | ⬜ `erp-search` 只有骨架，**没有对外端点** |
+| **菜单与前端路由双写** | ⬜ 菜单走后端 `sys_menu`（前端有静态 `asyncRoutes` 兜底）；加新页面时 `sys_menu` 的 component 路径要与前端实际路径对上 |
+| **K8s 编排** | ⚠️ 文件在 `deploy/k8s/`，但**没有实测过**（非主要路径） |
+| **示例页面 / 组件示例页** | ⬜ 已删除 —— 避免 AI 照抄假数据写法 |
+
+---
 
 ## 来源与许可
 
