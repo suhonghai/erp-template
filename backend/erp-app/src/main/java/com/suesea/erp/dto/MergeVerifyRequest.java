@@ -4,8 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 public record MergeVerifyRequest(
-    @NotNull(message = "合并请求 ID 不能为空")
+    @NotNull(message = "{validation.merge.requestId.notNull}")
     Long mergeRequestId,
-    @NotBlank(message = "验证 token 不能为空")
+    @NotBlank(message = "{validation.merge.token.notBlank}")
     String verificationToken
 ) {}

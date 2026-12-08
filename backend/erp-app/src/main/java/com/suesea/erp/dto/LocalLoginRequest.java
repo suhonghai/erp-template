@@ -9,9 +9,9 @@ import jakarta.validation.constraints.NotBlank;
  * is skipped so existing clients keep working.
  */
 public record LocalLoginRequest(
-    @NotBlank(message = "用户名不能为空")
+    @NotBlank(message = "{validation.auth.local.username.notBlank}")
     String username,
-    @NotBlank(message = "密码不能为空")
+    @NotBlank(message = "{validation.auth.local.password.notBlank}")
     String password,
     String captchaId,
     String captcha

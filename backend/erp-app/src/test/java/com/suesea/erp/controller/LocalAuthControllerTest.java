@@ -191,7 +191,11 @@ class LocalAuthControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value(400));
 
-        verify(localAuthService).register("bob", "Abcd123!", "not-an-email");
+        // ★ 校验现在在 **DTO 层**生效（@Email），service 零交互 ——
+        //   升级前 Spring Boot 3.2.3 的 classpath 里没有 Hibernate Validator，
+        //   这些注解是空转的，非法邮箱会一路走到 service 才被拦。
+        //   现在的断言更强：验证非法入参在到达 service **之前**就被挡住。
+        verify(localAuthService, never()).register(anyString(), anyString(), anyString());
     }
 
     @Test
@@ -208,7 +212,8 @@ class LocalAuthControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value(400));
 
-        verify(localAuthService).register("bob", "Abcd123!", " ");
+        // ★ 同上：@NotBlank 在 DTO 层生效，service 零交互
+        verify(localAuthService, never()).register(anyString(), anyString(), anyString());
     }
 
     @Test
@@ -296,7 +301,8 @@ class LocalAuthControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value(400));
 
-        verify(passwordResetService).requestPasswordReset("alice");
+        // ★ 同上：@Email 在 DTO 层生效，service 零交互
+        verify(passwordResetService, never()).requestPasswordReset(anyString());
     }
 
     @Test
@@ -327,7 +333,8 @@ class LocalAuthControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value(400));
 
-        verify(passwordResetService).confirmPasswordReset("alice", "123456", "Abcd123!");
+        // ★ 同上：@Email 在 DTO 层生效，service 零交互
+        verify(passwordResetService, never()).confirmPasswordReset(anyString(), anyString(), anyString());
     }
 
 }

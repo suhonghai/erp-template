@@ -187,9 +187,16 @@ class NamespaceBatchMemberControllerTest {
 
     @Test
     void batchAddMembers_emptyArray_returnsError() throws Exception {
-        // @NotEmpty on BatchMemberRequest.members triggers validation error
-        // Spring Boot 3.2+ raises HandlerMethodValidationException (500) rather than
-        // MethodArgumentNotValidException (400) for record-based @RequestBody validation
+        // @NotEmpty on BatchMemberRequest.members 触发参数校验失败 → 400。
+        //
+        // ★ 这里原来断言的是 **500**，注释写的是「Spring Boot 3.2+ 对 record 的
+        //   @RequestBody 校验抛 HandlerMethodValidationException（500）而非
+        //   MethodArgumentNotValidException（400）」。
+        //   但那个 500 本身是错的 —— 客户端传了空数组，是**客户端错误**，
+        //   报 500 会让客户端以为服务端挂了；契约里这个接口的 400 写的正是
+        //   「参数校验失败」。
+        //   升级到 Spring Boot 3.5.16 后走 MethodArgumentNotValidException → 400，
+        //   与契约一致。
         mockMvc.perform(post("/api/v1/namespaces/team-a/members/batch")
                         .with(csrf())
                         .with(auth("owner-1"))
@@ -198,7 +205,7 @@ class NamespaceBatchMemberControllerTest {
                         .content("""
                                 {"members":[]}
                                 """))
-                .andExpect(status().isInternalServerError());
+                .andExpect(status().isBadRequest());
     }
 
     @Test

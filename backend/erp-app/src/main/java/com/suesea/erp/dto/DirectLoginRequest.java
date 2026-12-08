@@ -3,10 +3,10 @@ package com.suesea.erp.dto;
 import jakarta.validation.constraints.NotBlank;
 
 public record DirectLoginRequest(
-    @NotBlank(message = "认证提供方不能为空")
+    @NotBlank(message = "{validation.auth.direct.provider.notBlank}")
     String provider,
-    @NotBlank(message = "用户名不能为空")
+    @NotBlank(message = "{validation.auth.local.username.notBlank}")
     String username,
-    @NotBlank(message = "密码不能为空")
+    @NotBlank(message = "{validation.auth.local.password.notBlank}")
     String password
 ) {}

@@ -73,7 +73,17 @@ public class GlobalExceptionHandler {
         if (msg == null || msg.isBlank()) {
             return ResponseEntity.badRequest().body(apiResponseFactory.error(400, "error.badRequest"));
         }
-        return ResponseEntity.badRequest().body(apiResponseFactory.errorMessage(400, msg));
+        // ★ DTO 上的校验消息有三种写法，这里统一交给 messageSource 翻译：
+        //   1) "{validation.xxx}" —— 带花括号的 key
+        //   2) "validation.xxx"      —— 裸 key
+        //   3) 硬编码文案（不推荐 —— 会破坏 i18n，英文环境也返回中文）
+        // 剥掉花括号后按 key 翻译；翻译不出来时 error() 会回落成 key 本身，
+        // 硬编码文案原样保留 —— 不会把内部 key 直接甩给用户。
+        String messageCode = msg;
+        if (messageCode.startsWith("{") && messageCode.endsWith("}")) {
+            messageCode = messageCode.substring(1, messageCode.length() - 1);
+        }
+        return ResponseEntity.badRequest().body(apiResponseFactory.error(400, messageCode));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

@@ -47,7 +47,27 @@
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <version>2.3.0</version>
+            <version>2.10.1</version>
+        </dependency>
+        <!--
+          ★ Bean Validation（Jakarta Validation）实现 —— 显式声明，不要靠传递依赖。
+
+          背景（2026-12-08 升级 Spring Boot 3.2.3 → 3.5.16 时发现）：
+            Spring Boot 3.2.3 的运行时 classpath 里**没有** Hibernate Validator
+            （只有 jakarta.validation-api 的注解包），所以 27 个 DTO 上的
+            @NotBlank / @NotEmpty / @Email / @Pattern 全部是**空转**的 ——
+            @Valid @RequestBody 根本不会触发校验，请求会带着非法数据直达 Service。
+
+            Spring Boot 3.5.16 + springdoc 2.10.1 之后，springdoc 会传递引入
+            spring-boot-starter-validation，校验终于真正生效（这属于行为变化，
+            不是本次 CVE 升级引入的 bug，而是原本就该生效的校验被补上了）。
+
+          这里显式声明，是为了让「校验生效」成为一个明确的、可关掉的决定，
+          而不是取决于 springdoc 的传递依赖。
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
         <dependency>
             <groupId>com.suesea.erp</groupId>
@@ -85,7 +105,7 @@
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-database-postgresql</artifactId>
-            <version>10.10.0</version>
+            <version>11.7.2</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
