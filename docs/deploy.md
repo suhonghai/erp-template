@@ -143,15 +143,30 @@ bash scripts/server-init.sh --print-nginx-conf --domain 你的域名 --email 你
 # → 直接把宿主机 nginx 配置打到 stdout，可以先 nginx -t 验证
 ```
 
-### 路线 B：容器内 nginx 直接做 TLS
+### 路线 B：容器内 nginx 直接做 TLS（纯 docker）
 
-如果你不想在宿主机装 nginx，可以让 **web 容器**自己监听 443：
+不想在宿主机装 nginx，就让 **web 容器**自己监听 443。
+仓库里已经准备好了 override 文件，**不用手改 compose、也不用手改 nginx 模板**。
+
+**① 在 `deploy/.env` 里加三个变量**
 
 ```bash
-# 1) 先起服务（此时还没证书，走 HTTP）
-docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
+ERP_SSL_DOMAIN=你的域名
+ERP_SSL_SERVER_NAME=你的域名     # 没有域名就按 IP 访问，填 _
+WEB_HTTPS_PORT=443               # 宿主 443 被占用时可改成 8443
+```
 
-# 2) 申请证书（certbot 容器，webroot 模式）
+**② 起服务**（此刻还没有证书，web 会自动用 HTTP）
+
+```bash
+docker compose --env-file deploy/.env \
+  -f deploy/docker-compose.release.yml \
+  -f deploy/docker-compose.https.yml up -d
+```
+
+**③ 申请证书**（certbot 容器，webroot 模式）
+
+```bash
 docker compose -f deploy/certbot/docker-compose.certbot.yml run --rm certbot \
   certonly --webroot --webroot-path /var/www/certbot \
   -d 你的域名 -d www.你的域名 \
@@ -160,55 +175,31 @@ docker compose -f deploy/certbot/docker-compose.certbot.yml run --rm certbot \
 
 证书落在 `deploy/certbot/conf/live/你的域名/`。
 
-★ **必须让 web 容器能看到证书目录**，否则 nginx 会因为找不到证书直接起不来。
-在 `deploy/docker-compose.release.yml` 的 `web` 服务里加：
-
-```yaml
-    volumes:
-      - ./certbot/conf:/etc/letsencrypt:ro
-      - ./certbot/webroot:/var/www/certbot:ro
-```
-
-然后在 `deploy/nginx.conf.template` 里**追加**一个 443 的 server 块（**不要删掉原来的 80**）：
-
-```nginx
-server {
-    listen 443 ssl;
-    server_name _;
-
-    ssl_certificate     /etc/letsencrypt/live/你的域名/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/你的域名/privkey.pem;
-    ssl_protocols TLSv1.2 TLSv1.3;
-
-    root /usr/share/nginx/html;
-    index index.html;
-
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-
-    location /api/ {
-        proxy_pass ${ERP_API_UPSTREAM};
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-```
-
-★ **80 端口必须保留 ACME 校验路径**，否则续期会失败：
-
-```nginx
-location /.well-known/acme-challenge/ {
-    root /var/www/certbot;
-    default_type "text/plain";
-}
-```
-
-改完重建 web 容器：
+**④ 重建 web 容器**（这次它会发现证书，启用 443）
 
 ```bash
-docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d --force-recreate web
+docker compose --env-file deploy/.env \
+  -f deploy/docker-compose.release.yml \
+  -f deploy/docker-compose.https.yml up -d --force-recreate web
 ```
+
+★ **web 容器是怎么知道有没有证书的**：`frontend/31-nginx-conf.sh` 在启动时检查
+证书文件在不在 —— **在就渲染含 443 的模板，不在就渲染纯 HTTP 的模板**。
+所以第 ② 步没证书也能正常起，不会因为「找不到证书」而启动失败。
+
+★ **443 之后 80 端口还在**（只服务 ACME 校验 + 301 跳 HTTPS）——
+这是 certbot 续期需要的，别把 80 关了。
+
+### 两条路线的差别在哪
+
+| | 路线 A | 路线 B |
+|---|---|---|
+| compose 文件 | 基础编排 | 基础编排 **+ `docker-compose.https.yml`** |
+| TLS 终止于 | 宿主机 nginx | web 容器内的 nginx |
+| 证书挂载位置 | 宿主机 `/etc/nginx/ssl/` 或 `deploy/certbot/conf/` | 容器内 `/etc/letsencrypt/`（override 文件已配好） |
+| 宿主 443 | 宿主机 nginx 占 | web 容器占（`WEB_HTTPS_PORT` 控制） |
+| 要装宿主 nginx | 要 | 不要 |
+| 适合 | 生产（一条命令） | 纯 docker 环境 |
 
 ### 两条路线的共同点：ACME 校验必须走 80
 

@@ -116,6 +116,26 @@ validate_port REDIS_PORT
 validate_port API_PORT
 validate_port WEB_PORT
 
+# ---------- HTTPS（deploy/docker-compose.https.yml 用到） ----------
+# ★ 这三个变量**只有走「容器内 nginx 终止 TLS」那条路线才需要**，
+#   所以没设时只警告、不报错 —— 纯 HTTP 部署不该被拦下。
+if [ -n "${ERP_SSL_DOMAIN:-}" ]; then
+  require_non_empty ERP_SSL_DOMAIN
+  reject_values ERP_SSL_DOMAIN "your-domain.com" "example.com" "domain.com"
+  if [ -z "${ERP_SSL_SERVER_NAME:-}" ]; then
+    error "ERP_SSL_SERVER_NAME is required when ERP_SSL_DOMAIN is set (use _ for IP access)"
+  fi
+  if [ -n "${WEB_HTTPS_PORT:-}" ]; then
+    validate_port WEB_HTTPS_PORT
+  fi
+  # ★ 证书路径是按域名拼出来的 —— 域名里的路径分隔符会让路径跑偏
+  case "${ERP_SSL_DOMAIN}" in
+    */*) error "ERP_SSL_DOMAIN must be a bare hostname (no path, no slash)" ;;
+  esac
+else
+  warn "HTTPS vars (ERP_SSL_DOMAIN / ERP_SSL_SERVER_NAME / WEB_HTTPS_PORT) are not set — fine for plain HTTP; required by deploy/docker-compose.https.yml"
+fi
+
 require_non_empty POSTGRES_DB
 require_non_empty POSTGRES_USER
 require_non_empty POSTGRES_PASSWORD

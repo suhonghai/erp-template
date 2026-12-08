@@ -18,10 +18,14 @@ RUN pnpm build
 # ---- Runtime Stage ----
 FROM nginx:1.27-alpine
 
-# nginx 配置模板：启动时用环境变量渲染（ERP_API_UPSTREAM 等）
-COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+# ★ nginx 配置模板：两套（HTTP / HTTPS），由 31-nginx-conf.sh 按「证书在不在」二选一渲染。
+#   ★ 放在 /etc/nginx/tpl/ 而不是官方 entrypoint 的 /etc/nginx/templates/ ——
+#     官方那个会把目录下所有 .template 都渲染进 conf.d/，两套会同时生效。
+COPY nginx.conf.template /etc/nginx/tpl/http.conf.template
+COPY nginx.https.conf.template /etc/nginx/tpl/https.conf.template
+COPY 31-nginx-conf.sh /docker-entrypoint.d/31-nginx-conf.sh
 COPY 30-runtime-config.sh /docker-entrypoint.d/30-runtime-config.sh
-RUN chmod +x /docker-entrypoint.d/30-runtime-config.sh
+RUN chmod +x /docker-entrypoint.d/31-nginx-conf.sh /docker-entrypoint.d/30-runtime-config.sh
 
 # 静态资源
 COPY --from=build /app/dist /usr/share/nginx/html
@@ -32,5 +36,7 @@ COPY --from=build /app/dist /usr/share/nginx/html
 COPY --from=build /app/public/runtime-config.js.template /usr/share/nginx/html/runtime-config.js.template
 
 EXPOSE 80
+# ★ 443 只在 HTTPS 模式（deploy/docker-compose.https.yml）下才有意义
+EXPOSE 443
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=12 \
   CMD wget -qO- http://127.0.0.1/nginx-health || exit 1
