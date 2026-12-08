@@ -17,6 +17,17 @@
 
 ## 一、初始化服务器
 
+### 一条命令（推荐）
+
+```bash
+sudo bash scripts/server-init.sh --domain 你的域名 --email 你的邮箱 --ssl letsencrypt --web-port 8092
+```
+
+装 Docker、装宿主 Nginx、配防火墙、申请证书、配自动续期 —— 全做完。
+不确定它要干什么就先加 `--dry-run`（只打印将要执行的命令，不真执行）。
+
+### 手动来
+
 ```bash
 # 安装 Docker Engine + Compose Plugin（Debian/Ubuntu）
 curl -fsSL https://get.docker.com | sh
@@ -34,6 +45,8 @@ systemctl enable docker
 ```bash
 docker version && docker compose version
 ```
+
+★ 走手动路线的话，第五节的 HTTPS 也要自己配（宿主机 nginx 那一套）。
 
 ---
 
@@ -94,15 +107,51 @@ cd ../frontend && pnpm install && pnpm build
 
 ---
 
-## 五、申请 HTTPS 证书
+## 五、HTTPS
 
-★ 先用 80 端口跑起来 —— ACME 校验走 80。
+★ **本模板的 HTTPS 由「宿主机 Nginx」终止**，容器内的 nginx 只管反代和静态资源。
+两条路线别搞混：
+
+| | 路线 A（推荐） | 路线 B |
+|---|---|---|
+| 谁终止 TLS | **宿主机 Nginx** | 容器内 nginx（web 服务） |
+| 怎么配 | `bash scripts/server-init.sh` 一条命令 | 手改 `deploy/nginx.conf.template` + 在 compose 里挂证书目录 |
+| 证书从哪读 | 宿主机 `/etc/nginx/ssl/` 或 `deploy/certbot/conf/` | 需要改 compose 的 volumes 挂载 |
+| 适合 | 生产（一条命令，证书自动续期） | 纯 docker、不想装宿主 nginx |
+
+### 路线 A：一条命令（推荐）
+
+```bash
+sudo bash scripts/server-init.sh \
+  --domain 你的域名 \
+  --email 你的邮箱 \
+  --ssl letsencrypt \
+  --web-port 8092
+```
+
+这个脚本会做完：装 Docker → 装宿主 Nginx → 生成反代配置 → 申请证书 →
+配防火墙 → 配开机自启 → 配证书自动续期 crontab。
+
+★ **`--web-port` 必须跟宿主 nginx 让开**：宿主 nginx 要占 80/443，
+web 容器只能监听别的端口（8092 是惯例）。这个值要跟 `deploy/.env` 里的
+`WEB_PORT` **保持一致**，脚本会检查并拦下冲突。
+
+拿到配置但不想现在装（比如 nginx 要部署在别的地方）：
+
+```bash
+bash scripts/server-init.sh --print-nginx-conf --domain 你的域名 --email 你的邮箱 --web-port 8092
+# → 直接把宿主机 nginx 配置打到 stdout，可以先 nginx -t 验证
+```
+
+### 路线 B：容器内 nginx 直接做 TLS
+
+如果你不想在宿主机装 nginx，可以让 **web 容器**自己监听 443：
 
 ```bash
 # 1) 先起服务（此时还没证书，走 HTTP）
 docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
 
-# 2) 申请证书
+# 2) 申请证书（certbot 容器，webroot 模式）
 docker compose -f deploy/certbot/docker-compose.certbot.yml run --rm certbot \
   certonly --webroot --webroot-path /var/www/certbot \
   -d 你的域名 -d www.你的域名 \
@@ -111,27 +160,68 @@ docker compose -f deploy/certbot/docker-compose.certbot.yml run --rm certbot \
 
 证书落在 `deploy/certbot/conf/live/你的域名/`。
 
-**改 nginx 配置**：编辑 `deploy/nginx.conf.template`，把 `listen 80;` 换成：
+★ **必须让 web 容器能看到证书目录**，否则 nginx 会因为找不到证书直接起不来。
+在 `deploy/docker-compose.release.yml` 的 `web` 服务里加：
 
-```nginx
-listen 443 ssl;
-ssl_certificate     /etc/letsencrypt/live/你的域名/fullchain.pem;
-ssl_certificate_key /etc/letsencrypt/live/你的域名/privkey.pem;
+```yaml
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt:ro
+      - ./certbot/webroot:/var/www/certbot:ro
 ```
 
-并保留 80 的 ACME 校验路径：
+然后在 `deploy/nginx.conf.template` 里**追加**一个 443 的 server 块（**不要删掉原来的 80**）：
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name _;
+
+    ssl_certificate     /etc/letsencrypt/live/你的域名/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/你的域名/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location /api/ {
+        proxy_pass ${ERP_API_UPSTREAM};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+★ **80 端口必须保留 ACME 校验路径**，否则续期会失败：
 
 ```nginx
 location /.well-known/acme-challenge/ {
     root /var/www/certbot;
+    default_type "text/plain";
 }
 ```
 
-**重启 web 容器**：
+改完重建 web 容器：
 
 ```bash
 docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d --force-recreate web
 ```
+
+### 两条路线的共同点：ACME 校验必须走 80
+
+certbot 用 **webroot 模式**做 HTTP-01 验证 —— 它往 webroot 目录写一个 token 文件，
+然后让 Let's Encrypt 去 `http://你的域名/.well-known/acme-challenge/<token>` 取。
+所以：
+
+- nginx 必须有一个 `location /.well-known/acme-challenge/` **从 webroot 目录直接给文件**
+  （不能反代给后端，后端不认识这个路径）
+- 这个 location 要在 80 端口上，**且不能被 301 跳转到 HTTPS 劫走**
+  （nginx 的 location 按最长前缀匹配，`/.well-known/acme-challenge/` 比 `/` 更具体，会优先命中 ✓）
+- certbot 容器和 nginx 必须看到**同一个 webroot 目录**
+  —— compose 里 certbot 挂 `./certbot/webroot:/var/www/certbot`，nginx 侧要挂同一个宿主目录
 
 ### 自动续期
 
