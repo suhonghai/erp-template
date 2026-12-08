@@ -25,6 +25,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${ERP_ENV_FILE:-$ROOT/deploy/.env}"
 ENV_EXAMPLE="$ROOT/deploy/.env.release.example"
 COMPOSE_FILE="$ROOT/deploy/docker-compose.release.yml"
+COMPOSE_HTTPS_FILE="$ROOT/deploy/docker-compose.https.yml"
 VALIDATE_SCRIPT="$ROOT/deploy/validate-release-config.sh"
 VERIFY_SCRIPT="$ROOT/scripts/verify.sh"
 BACKUP_SCRIPT="$ROOT/scripts/backup.sh"
@@ -32,6 +33,7 @@ BACKUP_SCRIPT="$ROOT/scripts/backup.sh"
 CHECK_ONLY=false
 SKIP_BUILD=false
 ENV_CREATED=false
+USE_HTTPS=false
 
 usage() {
   sed -n '2,25p' "$0" | sed 's/^# \?//'
@@ -42,6 +44,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --check)      CHECK_ONLY=true ;;
     --skip-build) SKIP_BUILD=true ;;
+    --https)      USE_HTTPS=true ;;
     --dry-run)    DRY_RUN=true ;;
     --env)
       shift
@@ -56,14 +59,38 @@ done
 
 export ERP_ENV_FILE="$ENV_FILE"
 
+# ★ .env 里配了 ERP_SSL_DOMAIN → 自动启用「容器内 nginx 终止 TLS」那条路线
+#   （叠加 deploy/docker-compose.https.yml）。
+#   走「宿主机 nginx」那条路线（scripts/server-init.sh）的话 .env 里不要填 ERP_SSL_DOMAIN，
+#   否则两条路线会同时占宿主的 80/443。
+if [ "$USE_HTTPS" = false ] && [ -f "$ENV_FILE" ]; then
+  ssl_domain="$(grep -E '^ERP_SSL_DOMAIN=' "$ENV_FILE" | head -1 | cut -d= -f2- || true)"
+  case "$ssl_domain" in
+    ""|your-domain.com|example.com) ;;
+    *) USE_HTTPS=true ;;
+  esac
+fi
+if [ "$USE_HTTPS" = true ]; then
+  info "启用 HTTPS 模式（叠加 deploy/docker-compose.https.yml）"
+fi
+
 # ------------------------------------------------------------ 工具函数
 compose() {
   if is_dry; then
-    printf '  %s[dry-run]%s docker compose --env-file %s -f %s %s\n' \
-      "${C_YEL}" "${C_OFF}" "$ENV_FILE" "$COMPOSE_FILE" "$*"
+    if [ "$USE_HTTPS" = true ]; then
+      printf '  %s[dry-run]%s docker compose --env-file %s -f %s -f %s %s\n' \
+        "${C_YEL}" "${C_OFF}" "$ENV_FILE" "$COMPOSE_FILE" "$COMPOSE_HTTPS_FILE" "$*"
+    else
+      printf '  %s[dry-run]%s docker compose --env-file %s -f %s %s\n' \
+        "${C_YEL}" "${C_OFF}" "$ENV_FILE" "$COMPOSE_FILE" "$*"
+    fi
     return 0
   fi
-  docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
+  if [ "$USE_HTTPS" = true ]; then
+    docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" -f "$COMPOSE_HTTPS_FILE" "$@"
+  else
+    docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
+  fi
 }
 
 # 端口是否被占用（兼容 lsof / ss / netstat）
