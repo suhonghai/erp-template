@@ -174,10 +174,17 @@ const props = defineProps({
     type: Array as PropType<ExcelImportColumn[]>,
     default: () => [],
   },
-  /** 允许的文件类型 */
+  /**
+   * 允许的文件类型。
+   *
+   * ★ **不支持 .xls**（BIFF8 二进制格式）：底层换成了 exceljs，它读不了 BIFF8。
+   *   以前用 SheetJS 时能读，现在遇到会明确报错提示「另存为 .xlsx 或 .csv」。
+   *   所以默认 accept 里不再列 .xls —— 让用户在文件选择框里就看不到它，
+   *   免得选了才报错。
+   */
   accept: {
     type: String,
-    default: ".xlsx,.xls,.csv",
+    default: ".xlsx,.csv",
   },
   /** 按钮文案 */
   text: {

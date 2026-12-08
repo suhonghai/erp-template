@@ -15,7 +15,7 @@
 /**
  * ★ ERP 导出按钮
  *   纯前端实现，把表格数据导出成文件：
- *   - format = 'xlsx'（默认）→ 用 SheetJS 生成真正的 .xlsx（带列宽）；
+ *   - format = 'xlsx'（默认）→ 用 exceljs 生成真正的 .xlsx（带列宽）；
  *   - format = 'csv'         → 沿用原来的 CSV 实现（带 UTF-8 BOM，Excel 打开不乱码）。
  *
  *   ★ 向后兼容：

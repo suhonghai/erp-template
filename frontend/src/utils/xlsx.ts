@@ -1,30 +1,46 @@
 /**
  * ★ ERP Excel 工具层
  *
- *   基于 SheetJS（`xlsx` 社区版）实现 .xlsx 的**读写**：
+ *   实现 .xlsx / .csv 的**读写**：
  *   - exportToExcel      —— 二维数据 → .xlsx 文件 → 触发浏览器下载
- *   - parseExcelFile     —— 用户选择的 .xlsx/.xls/.csv → 二维数组（第一行是表头）
+ *   - parseExcelFile     —— 用户选择的 .xlsx/.csv → 二维数组（第一行是表头）
  *   - rowsToObjects      —— 二维数组 + 表头 → 对象数组
  *   - downloadImportTemplate —— 生成带表头 + 示例行的导入模板
  *
  *   约定：
- *   - 依赖只有 `xlsx` 一个，没有引入其它库；
+ *   - 依赖只有 `exceljs` 一个（**不要再换回 `xlsx`**，见下方说明）；
  *   - 所有导出都是**纯前端**，不经过后端；
  *   - 文件名统一在这里补扩展名，调用方只给基名。
+ *
+ * ---------------------------------------------------------------------------
+ * ★★ 为什么从 `xlsx`（SheetJS）换成 `exceljs` —— 别换回去 ★★
+ *
+ *   `xlsx@0.18.5` 有两个高危漏洞（Trivy 扫描报出）：
+ *     - CVE-2023-30533（Prototype Pollution，HIGH）
+ *     - CVE-2024-22363（ReDoS，HIGH）
+ *
+ *   修复版本是 0.19.3 / 0.20.2，但 **npm registry 上的 `xlsx` 最新版就是 0.18.5**：
+ *   SheetJS 已经撤出 npm registry，新版只发布在 cdn.sheetjs.com。
+ *   本模板要能被 clone 到内网/离线环境安装，**不能依赖外部 CDN**，
+ *   所以换成 npm 上的 `exceljs@4.4.0`（MIT、活跃维护、无已知 CVE）。
+ *
+ *   SheetJS 的 API 由 `src/utils/xlsx-compat.ts` 用 exceljs 复刻了最小子集，
+ *   本文件的对外 API 与行为保持不变。
+ * ---------------------------------------------------------------------------
  */
 /**
- * ★ xlsx 库是动态加载的
- *   SheetJS 体积不小（打包后 ~300KB），而 ExcelExportButton 被十几个页面引用；
+ * ★ Excel 库是动态加载的
+ *   exceljs 体积不小，而 ExcelExportButton 被十几个页面引用；
  *   静态 import 会把它塞进公共 chunk，让每个页面的首屏都变重。
  *   这里改成「用户真的点了导出/导入时才去加载」，首屏不受影响。
  */
-type XLSXModule = typeof import("xlsx");
-let xlsxPromise: Promise<XLSXModule> | null = null;
-const loadXlsx = (): Promise<XLSXModule> => {
-  if (!xlsxPromise) {
-    xlsxPromise = import("xlsx");
+type ExcelCompatModule = typeof import("./xlsx-compat");
+let excelPromise: Promise<ExcelCompatModule> | null = null;
+const loadExcel = (): Promise<ExcelCompatModule> => {
+  if (!excelPromise) {
+    excelPromise = import("./xlsx-compat");
   }
-  return xlsxPromise;
+  return excelPromise;
 };
 
 /** 导出列定义（与 CrudTable 的 columns 兼容，额外支持 formatter） */
@@ -130,8 +146,8 @@ export async function exportToExcel(options: {
     exportColumns.map((column) => cellValue(column, row, index))
   );
 
-  const XLSX = await loadXlsx();
-  const sheet = XLSX.utils.aoa_to_sheet([headers, ...body]);
+  const excel = await loadExcel();
+  const sheet = excel.utils.aoa_to_sheet([headers, ...body]);
   // 列宽：取表头与前若干行内容的较大值
   sheet["!cols"] = headers.map((header, columnIndex) => {
     let width = guessWidth(header);
@@ -141,9 +157,9 @@ export async function exportToExcel(options: {
     return { wch: width };
   });
 
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, sheetName || "数据");
-  const output = XLSX.write(book, { bookType: "xlsx", type: "array" });
+  const book = excel.utils.book_new();
+  excel.utils.book_append_sheet(book, sheet, sheetName || "数据");
+  const output = await excel.write(book, { bookType: "xlsx", type: "array" });
   const blob = new Blob([output], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
@@ -151,30 +167,34 @@ export async function exportToExcel(options: {
 }
 
 /**
- * @description 解析用户选择的 .xlsx/.xls/.csv 文件 → 二维数组
+ * @description 解析用户选择的 .xlsx/.csv 文件 → 二维数组
  *   返回值第一行是表头，后续是数据行；所有单元格统一转成字符串。
  * @param {File} file 浏览器 File 对象
  * @returns {Promise<string[][]>} 二维字符串数组
  */
 export async function parseExcelFile(file: File): Promise<string[][]> {
-  const XLSX = await loadXlsx();
+  const excel = await loadExcel();
   const name = (file && file.name) || "";
   const isCsv = /\.csv$/i.test(name);
   let workbook: any;
   if (isCsv) {
-    // CSV 按文本读（SheetJS 能识别分隔符），避免中文乱码
+    // CSV 按文本读（自己解析，兼容引号转义与中文），避免中文乱码
     const text = await file.text();
-    workbook = XLSX.read(text, { type: "string" });
+    workbook = await excel.read(text, { type: "string" });
   } else {
+    // ★ exceljs 不支持旧版 .xls（BIFF8）—— SheetJS 能读，这里明确报错而不是让用户看到天书
+    if (/\.xls$/i.test(name)) {
+      throw new Error("暂不支持 .xls 格式，请另存为 .xlsx 或 .csv 后再导入");
+    }
     const buffer = await file.arrayBuffer();
-    workbook = XLSX.read(new Uint8Array(buffer), { type: "array" });
+    workbook = await excel.read(new Uint8Array(buffer), { type: "array" });
   }
   const sheetName = workbook.SheetNames && workbook.SheetNames[0];
   if (!sheetName) {
     throw new Error("文件里没有找到工作表");
   }
   const sheet = workbook.Sheets[sheetName];
-  const matrix = XLSX.utils.sheet_to_json(sheet, {
+  const matrix = excel.utils.sheet_to_json(sheet, {
     header: 1,
     blankrows: false,
     defval: "",
@@ -219,7 +239,7 @@ export async function downloadImportTemplate(options: {
   filename: string;
   columns: ExcelImportColumn[];
 }): Promise<void> {
-  const XLSX = await loadXlsx();
+  const excel = await loadExcel();
   const { filename, columns } = options;
   const exportColumns = (columns || []).filter((column) => column && column.prop);
   if (!exportColumns.length) {
@@ -246,11 +266,11 @@ export async function downloadImportTemplate(options: {
         return "";
     }
   });
-  const sheet = XLSX.utils.aoa_to_sheet([headers, example]);
+  const sheet = excel.utils.aoa_to_sheet([headers, example]);
   sheet["!cols"] = headers.map((header) => ({ wch: guessWidth(header) }));
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, "导入模板");
-  const output = XLSX.write(book, { bookType: "xlsx", type: "array" });
+  const book = excel.utils.book_new();
+  excel.utils.book_append_sheet(book, sheet, "导入模板");
+  const output = await excel.write(book, { bookType: "xlsx", type: "array" });
   const blob = new Blob([output], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });

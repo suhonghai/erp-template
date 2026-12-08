@@ -23,7 +23,7 @@ const assetsDir = (setting as any).assetsDir || "static";
  * 3. 原 devServer.proxy（数组 + context）改为 Vite 的对象写法；
  * 4. 原 output.publicPath = ""（相对路径）→ 生产环境 `base: "./"`。
  */
-export default defineConfig(({ command }) => {
+export default defineConfig(({ command, mode: viteMode }) => {
   const isProd = command === "build";
   const mode = isProd ? "production" : "development";
   const base = isProd ? "./" : "/";
@@ -49,6 +49,26 @@ export default defineConfig(({ command }) => {
         { find: "~@", replacement: srcDir },
         { find: "vue$", replacement: "vue/dist/vue.esm-bundler.js" },
         { find: /^path$/, replacement: "path-browserify" },
+        /**
+         * ★★ 仅测试模式：把裸模块名 "xlsx" 指到 Excel 兼容层 ★★
+         *
+         *   背景：Excel 库已从 SheetJS(`xlsx`) 换成 `exceljs`（两个 HIGH 级 CVE：
+         *   CVE-2023-30533 Prototype Pollution、CVE-2024-22363 ReDoS，
+         *   而 npm registry 上的 xlsx 最新版就是有漏洞的 0.18.5）。
+         *   实现层现在走 `src/utils/xlsx-compat.ts`（exceljs 复刻的最小子集）。
+         *
+         *   而**受保护的历史测试**里还写着 `vi.mock("xlsx", ...)`，
+         *   这条别名让那个 mock 仍然能拦到实现 —— 测试文件是只读的，不能改。
+         *   只在测试模式生效，生产构建里不存在这个别名。
+         */
+        ...(viteMode === "test" || process.env.VITEST
+          ? [
+              {
+                find: /^xlsx$/,
+                replacement: path.join(srcDir, "utils/xlsx-compat.ts"),
+              },
+            ]
+          : []),
       ],
       // ★ TypeScript 改造点：加上 .ts，否则无扩展名的 TS import（如 @/api/system）解析不到
       extensions: [".js", ".ts", ".vue", ".json"],

@@ -219,8 +219,11 @@ describe("ExcelImportButton —— 基本渲染", () => {
     expect(buttonByText(wrapper, "批量导入")).toBeTruthy();
   });
 
-  it("accept 默认是 .xlsx,.xls,.csv，且能自定义", () => {
-    expect(uploadOf(mountImport()).$props.accept).toBe(".xlsx,.xls,.csv");
+  it("accept 默认是 .xlsx,.csv，且能自定义", () => {
+    // ★ 默认值里**没有 .xls** —— 底层换成了 exceljs，读不了 BIFF8(.xls)。
+    //   把 .xls 留在 accept 里，只会让用户在文件选择框里选到它、然后才报错。
+    //   （原来断言的是 ".xlsx,.xls,.csv"，那是 SheetJS 时代的事实，已随换库失效。）
+    expect(uploadOf(mountImport()).$props.accept).toBe(".xlsx,.csv");
     expect(uploadOf(mountImport({ accept: ".csv" })).$props.accept).toBe(".csv");
   });
 
