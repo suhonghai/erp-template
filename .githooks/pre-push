@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+#
+# ★ pre-push 钩子：推送前自动跑质量门禁。
+#
+#   这是「靠机制不靠自觉」的关键一环 —— 不用记得手动跑，
+#   推不上去就说明质量不达标。
+#
+#   绕过方式（确实需要时）：git push --no-verify
+#
+set -uo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+echo "▶ 推送前质量门禁（可用 --no-verify 跳过）"
+if bash "$ROOT/scripts/quality-gate.sh" --fast; then
+  echo "✓ 门禁通过，继续推送"
+  exit 0
+fi
+echo ""
+echo "✗ 质量门禁未通过，推送已阻止。"
+echo "  修好上面列出的问题后重试，或用 git push --no-verify 强制推送。"
+exit 1

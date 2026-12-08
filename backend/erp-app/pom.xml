@@ -13,6 +13,24 @@
 
     <artifactId>erp-app</artifactId>
 
+    <properties>
+        <!--
+          ★ 覆盖率门禁阈值（LINE 覆盖率，0.00 ~ 1.00 小数）。
+
+          基线（2026-12-08 实测，`mvn -pl erp-app -am verify` + JaCoCo 0.8.12）：
+            erp-app 模块 LINE 覆盖率 = 80.00%（1884 / 2355 行）
+            全仓库 6 个有测试的模块合计 = 72.84%（3683 / 5056 行）
+            erp-app 分支（BRANCH）覆盖率 = 56.37%
+          阈值取「实测值 - 3 个百分点」= 77.00%，留出正常波动余量。
+
+          ★ 规则：只许升不许降。补了测试、覆盖率上去了，请同步上调这个数字。
+          ★ 不要为了让它变绿而往下调 —— 那是把门禁拆了。
+        -->
+        <jacoco.line.minimum>0.77</jacoco.line.minimum>
+        <!-- 打开 jacoco check：本模块是门禁的实际执行者 -->
+        <jacoco.check.skip>false</jacoco.check.skip>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -111,6 +129,111 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+
+            <!--
+              PIT 变异测试（只配置、不绑定到默认生命周期，所以 `mvn verify` 不会跑它）。
+
+              作用：验证「测试是不是真的在断言行为」，而不是只把代码跑一遍。
+              变异测试会在业务代码里注入错误（改返回值、删条件、改边界…），
+              如果测试没抓住，就记成 SURVIVED（幸存者）—— 这类测试等于没写。
+
+              跑法（见本文件注释）：
+                # 方式一（推荐，一次搞定依赖模块）
+                mvn -pl erp-app -am -Ppitest test
+                # 方式二（依赖模块已 install 到本地仓库时）
+                mvn -pl erp-app org.pitest:pitest-maven:mutationCoverage
+              报告：erp-app/target/pit-reports/  (HTML + XML，timestampedReports=false，目录固定可脚本化)
+              耗时：erp-app 的 service 包约 13 个类 + 11 个测试类，全量变异大约 5~15 分钟（很慢，别放进每次提交的 CI）
+
+              ★ 故意把 mutationThreshold 设为 0 —— 先只看报告、不做硬门禁，
+                等报告读懂了、知道哪些变异该被杀死，再谈把阈值抬上去。
+            -->
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <version>${pitest.version}</version>
+                <dependencies>
+                    <!-- JUnit 5 适配插件：没有它 PIT 找不到 Jupiter 测试 -->
+                    <dependency>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-junit5-plugin</artifactId>
+                        <version>${pitest.junit5.plugin.version}</version>
+                        <exclusions>
+                            <!-- 排除它自带的 pitest 1.15.x，避免和 pitest-maven 带的 1.16.1 冲突 -->
+                            <exclusion>
+                                <groupId>org.pitest</groupId>
+                                <artifactId>pitest</artifactId>
+                            </exclusion>
+                        </exclusions>
+                    </dependency>
+                </dependencies>
+                <configuration>
+                    <!-- 只变异 service 包 -->
+                    <targetClasses>
+                        <param>com.suesea.erp.service.*</param>
+                    </targetClasses>
+                    <!-- 只用 service 包里的测试当「裁判」 -->
+                    <targetTests>
+                        <param>com.suesea.erp.service.*</param>
+                    </targetTests>
+                    <!-- 其它包的测试不参与变异判定（排除非 service 测试类） -->
+                    <excludedTestClasses>
+                        <param>com.suesea.erp.controller.*</param>
+                        <param>com.suesea.erp.filter.*</param>
+                        <param>com.suesea.erp.config.*</param>
+                        <param>com.suesea.erp.repository.*</param>
+                        <param>com.suesea.erp.bootstrap.*</param>
+                        <param>com.suesea.erp.metrics.*</param>
+                        <param>com.suesea.erp.security.*</param>
+                        <param>com.suesea.erp.exception.*</param>
+                        <param>com.suesea.erp.task.*</param>
+                        <param>com.suesea.erp.time.*</param>
+                        <param>com.suesea.erp.domain.*</param>
+                        <param>com.suesea.erp.db.*</param>
+                        <param>com.suesea.erp.listener.*</param>
+                    </excludedTestClasses>
+                    <outputFormats>
+                        <param>HTML</param>
+                        <param>XML</param>
+                    </outputFormats>
+                    <timestampedReports>false</timestampedReports>
+                    <!-- 先只出报告，不做硬门禁 -->
+                    <mutationThreshold>0</mutationThreshold>
+                    <coverageThreshold>0</coverageThreshold>
+                    <threads>4</threads>
+                    <timeoutConstant>10000</timeoutConstant>
+                    <timeoutFactor>2.0</timeoutFactor>
+                    <exportLineCoverage>true</exportLineCoverage>
+                    <verbose>true</verbose>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!--
+          PIT 变异测试 profile：-Ppitest 激活后，在 test 阶段跑一遍 PIT。
+          只在 erp-app 里定义，所以 `-pl erp-app -am -Ppitest test` 只会在 erp-app 上变异。
+        -->
+        <profile>
+            <id>pitest</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-maven</artifactId>
+                        <executions>
+                            <execution>
+                                <id>pitest-mutation-coverage</id>
+                                <phase>test</phase>
+                                <goals>
+                                    <goal>mutationCoverage</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

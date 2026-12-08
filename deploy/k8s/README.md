@@ -20,7 +20,6 @@ deploy/k8s/
 │   ├── services.yaml
 │   ├── backend-deployment.yaml
 │   ├── frontend-deployment.yaml
-│   ├── scanner-deployment.yaml
 │   └── ingress.yaml
 │
 └── overlays/
@@ -62,7 +61,6 @@ cp secret.yaml.example secret.yaml
 | bootstrap-admin-password | 管理员密码 | 是 |
 | oauth2-github-client-id | GitHub OAuth ID | 否 |
 | oauth2-github-client-secret | GitHub OAuth 密钥 | 否 |
-| skill-scanner-llm-api-key | LLM API 密钥 | 否 |
 
 ### 3. 选择部署方式
 
@@ -138,7 +136,6 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 │                        erp namespace                    │
 ├─────────────────────────────────────────────────────────────┤
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐  │
-│  │ erp-web│  │erp-    │  │ erp-scanner    │  │
 │  │   (前端)    │  │  server     │  │    (扫描器)         │  │
 │  │   :80       │  │  (后端)     │  │     :8000           │  │
 │  └─────────────┘  │   :8080     │  └─────────────────────┘  │
@@ -171,9 +168,6 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 | redis-port | 6379 | Redis 端口 |
 | storage-base-path | /var/lib/erp/storage | 技能存储路径 |
 | erp-storage-provider | local | 存储类型（local/s3） |
-| skill-scanner-enabled | true | 是否启用扫描器 |
-| skill-scanner-url | http://erp-scanner:8000 | 扫描器地址 |
-| skill-scanner-mode | upload | 扫描模式 |
 | bootstrap-admin-enabled | true | 是否创建默认管理员 |
 | bootstrap-admin-user-id | docker-admin | 管理员用户 ID |
 | bootstrap-admin-username | admin | 管理员用户名 |
@@ -191,8 +185,6 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 | bootstrap-admin-password | 管理员密码 | 是 |
 | oauth2-github-client-id | GitHub OAuth ID | 否 |
 | oauth2-github-client-secret | GitHub OAuth 密钥 | 否 |
-| skill-scanner-llm-api-key | LLM API 密钥 | 否 |
-| skill-scanner-llm-model | LLM 模型名称 | 否 |
 
 ### 存储配置
 
@@ -237,9 +229,8 @@ erp-storage-s3-secret-key: your-secret-key
 
 | 组件 | 镜像 |
 |---|---|
-| 后端服务 | ghcr.io/iflytek/erp-server:latest |
-| 前端服务 | ghcr.io/iflytek/erp-web:latest |
-| 扫描器 | ghcr.io/iflytek/erp-scanner:latest |
+| 后端服务 | ghcr.io/your-org/erp-server:latest |
+| 前端服务 | ghcr.io/your-org/erp-web:latest |
 | PostgreSQL | postgres:16-alpine |
 | Redis | redis:7-alpine |
 
@@ -296,7 +287,6 @@ kubectl logs -l app.kubernetes.io/name=erp-server -n erp -f
 kubectl logs -l app.kubernetes.io/name=erp-web -n erp -f
 
 # 扫描器日志
-kubectl logs -l app.kubernetes.io/name=erp-scanner -n erp -f
 ```
 
 ## 清理

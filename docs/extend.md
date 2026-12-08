@@ -28,12 +28,12 @@
 
 | # | 位置 | 内容 |
 |---|---|---|
-| 1 | `backend/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/<模块>/` | 领域实体、状态枚举、repository 端口接口 |
-| 2 | `backend/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/` | 端口的 JPA 实现（`Sys<模块>JpaRepository.java`） |
-| 3 | `backend/skillhub-app/src/main/java/com/iflytek/skillhub/controller/admin/` | 管理端 Controller（只做参数校验与响应封装） |
-| 4 | `backend/skillhub-app/src/main/java/com/iflytek/skillhub/service/` | AppService（用例编排，「这个端点做什么」） |
-| 5 | `backend/skillhub-app/src/main/java/com/iflytek/skillhub/dto/` | 请求/响应 DTO（record，字段 camelCase） |
-| 6 | `backend/skillhub-app/src/main/resources/db/migration/` | Flyway 迁移 `V{下一个序号}__{描述}.sql` |
+| 1 | `backend/erp-domain/src/main/java/com/suesea/erp/domain/<模块>/` | 领域实体、状态枚举、repository 端口接口 |
+| 2 | `backend/erp-infra/src/main/java/com/suesea/erp/infra/jpa/` | 端口的 JPA 实现（`Sys<模块>JpaRepository.java`） |
+| 3 | `backend/erp-app/src/main/java/com/suesea/erp/controller/admin/` | 管理端 Controller（只做参数校验与响应封装） |
+| 4 | `backend/erp-app/src/main/java/com/suesea/erp/service/` | AppService（用例编排，「这个端点做什么」） |
+| 5 | `backend/erp-app/src/main/java/com/suesea/erp/dto/` | 请求/响应 DTO（record，字段 camelCase） |
+| 6 | `backend/erp-app/src/main/resources/db/migration/` | Flyway 迁移 `V{下一个序号}__{描述}.sql` |
 
 ★ **照抄现有的系统管理模块**：字典 `SysDictService` / 参数 `SysConfigService` /
 公告 `SysNoticeService` / 部门岗位 `SysOrgService` —— 它们的分层、命名、响应包装就是模板。
@@ -279,7 +279,7 @@ CREATE UNIQUE INDEX uk_sys_sales_order_no ON sys_sales_order (order_no);
   V53 常用字典，V55–V74 菜单/单据/审批/主数据，V75 种子审批模板。下一个业务模块从 **V77** 开始）
 - 需要删表时**追加新迁移**用 `DROP TABLE IF EXISTS xxx CASCADE;`，
   **绝不改写历史迁移**（Flyway 校验 checksum，改了就启动即崩）
-- 跑 `cd backend && ./mvnw -pl skillhub-app flyway:info` 可以看当前版本
+- 跑 `cd backend && ./mvnw -pl erp-app flyway:info` 可以看当前版本
 
 ★ **多租户**：领域层已有 `namespace` 概念，业务表是否需要 `tenant_id` 视模块而定，
 与现有 `sys_*` 表保持一致（当前 `sys_*` 表未加 tenant_id）。
@@ -419,7 +419,7 @@ CREATE / AMEND / SUBMIT / START_REVIEW / APPROVE / REJECT / EFFECTIVE / VOID）�
 1. **先读 `docs/extend.md`**
 2. **照抄现有的 `sys_*` 模块写法** —— 找 `SysDictService` / `SysConfigService`，
    照它的结构写，不要自创风格
-3. **必须带测试** —— 单元测试放 `backend/skillhub-app/src/test/`
+3. **必须带测试** —— 单元测试放 `backend/erp-app/src/test/`
 4. **迁移脚本序号不能重** —— 先查 `db/migration/` 最大 V 号
 5. **不加新依赖** —— 需要新依赖先问
 6. **前端用 Pinia + TypeScript** —— 不要写 Vuex，不要写 `.js`

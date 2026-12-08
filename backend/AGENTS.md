@@ -1,599 +1,291 @@
-# Erp — AGENTS.md
+# Erp 后端 —— AGENTS.md
 
-**Erp** is an **enterprise-grade, self-hosted agent skill registry** for publishing,
-discovering, and managing reusable skill packages across an organization. It provides a **REST API
-backend**, a **React web UI**, a **security scanner**, and a **ClawHub CLI compatibility layer**.
+> **目标读者：在本仓库继续开发的 AI Agent。**
+> 这份文档只写「你 grep 不到、但踩过坑才知道」的东西。
+> 目录里有哪些类、包里有哪些方法 —— 那是 IDE 和 `grep` 的活，别在这儿翻。
+>
+> 配套文档：`../docs/extend.md`（怎么加一个业务模块）、`../README.md`（部署）。
 
-## Quick Reference
+---
 
-| Item       | Value                                                      |
-|------------|------------------------------------------------------------|
-| Backend    | Spring Boot 3.2.3, Java 21, Maven multi-module (7 modules) |
-| Frontend   | React 19, TypeScript, Vite, pnpm                           |
-| Scanner    | Python (FastAPI), port 8000                                |
-| Database   | PostgreSQL 16 (Flyway migrations)                          |
-| Cache      | Redis 7 (sessions, distributed locks, idempotency)         |
-| Storage    | LocalFile (dev) / S3/MinIO (prod)                          |
-| Build      | `make dev-all` (dev), `make staging` (pre-PR)              |
-| Docs       | `docs/` (design), `document/` (VitePress user guide)       |
-| CI         | GitHub Actions (`.github/workflows/`)                      |
+## 一、技术栈速查
 
-## Directory Map
+| 层 | 选型 |
+|---|---|
+| 后端 | Spring Boot **3.2.3** / Java **21** / Maven 多模块（**7 个**） |
+| 持久化 | PostgreSQL **16** + JPA（Hibernate，`ddl-auto=validate`）+ **Flyway** |
+| 缓存/会话 | Redis **7** + Redisson；`spring-session-data-redis`（会话存 Redis） |
+| 鉴权 | **Spring Session + Cookie**（浏览器登录**没有 token**）+ Spring Security；RBAC + 路由安全策略注册表 |
+| 接口文档 | springdoc-openapi（`/v3/api-docs`、`/swagger-ui`） |
+| 前端 | Vue **3.5** + Element Plus **2.14** + Vite **7** + **Pinia 4** + TypeScript 5.6 + vue-router 5 |
+| 前端测试 | Vitest 5 + @vue/test-utils + jsdom |
+| 部署 | Docker Compose + **宿主机 Nginx** + **容器化 certbot**（webroot 模式，证书落宿主机） |
+
+★ `frontend/` 是 **git submodule**（上游 vue3-admin-better），改前端要单独提 PR。
+
+---
+
+## 二、目录地图
 
 ```
-erp/
-├── server/                          # Maven multi-module Spring Boot backend
-│   ├── erp-app/                # Application layer: bootstrap, controllers, assembly
-│   │   ├── bootstrap/               # Bootstrap admin & local dev data initializers
-│   │   ├── compat/                  # ClawHub CLI compatibility layer controllers
-│   │   ├── config/                  # Spring configuration classes
-│   │   ├── controller/              # REST controllers (transport only)
-│   │   │   ├── admin/               # Admin controllers (user mgmt, labels, search)
-│   │   │   ├── portal/              # Portal controllers (skills, governance, security)
-│   │   │   └── support/             # Package extractors (zip, multipart)
-│   │   ├── dto/                     # Request/response DTOs
-│   │   ├── exception/               # Exception handling
-│   │   ├── filter/                  # Servlet filters (auth context, rate limiting)
-│   │   ├── listener/                # Event listeners (notification recipients, etc.)
-│   │   ├── metrics/                 # Micrometer metrics
-│   │   ├── projection/              # Lifecycle projection models
-│   │   ├── ratelimit/               # Rate limiting logic
-│   │   ├── repository/              # Query repositories (read-model assembly)
-│   │   ├── security/                # Security configuration
-│   │   ├── service/                 # App services (workflow orchestration)
-│   │   ├── stream/                  # SSE streaming endpoints
-│   │   ├── task/                    # Background task scheduling
-│   │   └── ErpApplication.java # Spring Boot entry point
-│   │
-│   ├── erp-domain/             # Domain layer: entities, rules, services (innermost)
-│   │   ├── audit/                   # AuditLog entity, repository, service
-│   │   ├── auth/                    # Password reset entities
-│   │   ├── event/                   # Domain event classes (SkillPublishedEvent, etc.)
-│   │   ├── governance/              # Governance notification service
-│   │   ├── idempotency/             # Idempotency records
-│   │   ├── label/                   # Skill label management
-│   │   ├── namespace/               # Namespace, members, roles, policies
-│   │   ├── report/                  # Skill reporting/governance
-│   │   ├── review/                  # Review tasks, promotion requests
-│   │   ├── security/                # Security scanning domain model
-│   │   ├── shared/                  # Shared domain utilities
-│   │   │   └── exception/           # Domain exceptions (LocalizedDomainException, etc.)
-│   │   ├── skill/                   # Core skill entities and services
-│   │   │   ├── metadata/            # SKILL.md frontmatter parsing
-│   │   │   ├── service/             # Skill domain services (publish, query, governance)
-│   │   │   └── validation/          # Package validation (SkillPackagePolicy, etc.)
-│   │   ├── social/                  # Star, rating, subscription entities
-│   │   └── user/                    # UserAccount, profile moderation
-│   │
-│   ├── erp-auth/               # Authentication & authorization
-│   │   ├── config/                  # Spring Security configuration
-│   │   ├── device/                  # OAuth Device Flow for CLI auth
-│   │   ├── identity/                # Identity binding service
-│   │   ├── local/                   # Local (password) auth
-│   │   ├── merge/                   # Account merging
-│   │   ├── oauth/                   # OAuth2 login handlers
-│   │   ├── policy/                  # Route security policies
-│   │   ├── rbac/                    # RBAC service and role definitions
-│   │   ├── token/                   # API token management
-│   │   └── user/                    # User-related auth services
-│   │
-│   ├── erp-search/             # Search SPI + PostgreSQL full-text implementation
-│   │   ├── postgres/                # PostgresFullTextIndexService, QueryService
-│   │   └── service/                 # Search SPI interfaces
-│   │
-│   ├── erp-storage/            # Object storage SPI
-│   │   ├── local/                   # LocalFileStorageService
-│   │   └── s3/                      # S3StorageService (AWS SDK v2)
-│   │
-│   ├── erp-infra/              # Infrastructure: JPA repos, utilities
-│   │   └── repository/              # Spring Data JPA repository implementations
-│   │
-│   ├── erp-notification/       # Notification service (SSE, email)
-│   │   ├── domain/                  # Notification domain model
-│   │   ├── service/                 # Notification delivery services
-│   │   └── sse/                     # SSE endpoint support
-│   │
-│   ├── Dockerfile.dev               # Dockerfile for staging builds
-│   ├── Dockerfile                   # Production multi-stage build
-│   ├── pom.xml                      # Parent POM (Spring Boot 3.2.3 parent)
-│   └── scripts/
-│       └── run-dev-app.sh           # Local dev startup script
-│
-├── web/                             # React frontend (Vite + pnpm)
-│   ├── src/
-│   │   ├── api/                     # OpenAPI-generated types + fetch client
-│   │   │   └── generated/
-│   │   │       └── schema.d.ts      # Generated OpenAPI types (CHECKED IN)
-│   │   ├── app/                     # Router, layout, global providers
-│   │   ├── docs/                    # In-app documentation pages
-│   │   ├── entities/                # Domain entity display logic
-│   │   │   ├── skill/               # Skill card, detail components
-│   │   │   ├── user/                # User profile components
-│   │   │   └── namespace/           # Namespace display components
-│   │   ├── features/                # Business feature modules
-│   │   │   ├── admin/               # Admin panel features
-│   │   │   ├── auth/                # Login, OAuth flows
-│   │   │   ├── governance/          # Skill governance actions
-│   │   │   ├── namespace/           # Namespace management
-│   │   │   ├── notification/        # User notifications
-│   │   │   ├── promotion/           # Skill promotion workflows
-│   │   │   ├── publish/             # Skill upload/publish UI
-│   │   │   ├── report/              # Skill reporting
-│   │   │   ├── review/              # Review workflow UI
-│   │   │   ├── search/              # Skill search and filtering
-│   │   │   ├── security-audit/      # Security audit viewer
-│   │   │   ├── skill/               # Skill detail, listing
-│   │   │   ├── social/              # Stars, ratings, subscriptions
-│   │   │   └── token/               # API token management
-│   │   ├── i18n/                    # Internationalization
-│   │   ├── pages/                   # Route-level page components
-│   │   ├── shared/                  # Shared UI, hooks, utilities
-│   │   │   ├── components/          # Reusable UI components
-│   │   │   ├── hooks/               # Custom React hooks
-│   │   │   ├── lib/
-│   │   │   │   └── utils.ts         # cn() class merging utility
-│   │   │   └── ui/                  # Radix UI-based primitives
-│   │   └── types/                   # Additional TypeScript types
-│   ├── e2e/                         # Playwright E2E tests
-│   ├── nginx.conf.template          # Nginx runtime config template
-│   ├── Dockerfile                   # Multi-stage build (Node → Nginx)
-│   └── package.json                 # Dependencies (React 19, TanStack Query, Radix UI, etc.)
-│
-├── scanner/                         # Security scanner (Python/FastAPI)
-│   ├── docs/                        # Scanner documentation
-│   ├── examples/                    # Example scan inputs/outputs
-│   └── Dockerfile                   # Scanner container build
-│
-├── docs/                            # Design documents (source of truth)
-│   ├── prds/                        # Product requirement documents
-│   ├── erp/                    # VitePress user guide source
-│   └── superpowers/                 # Internal tooling docs
-│
-├── document/                        # VitePress documentation site (published)
-│   ├── docs/                        # Markdown documentation
-│   ├── src/                         # VitePress theme
-│   └── i18n/                        # Internationalization
-│
-├── deploy/k8s/                      # Kubernetes manifests (basic)
-├── monitoring/                      # Prometheus + Grafana stack
-├── scripts/                         # Build, test, and deployment scripts
-│   ├── smoke-test.sh                # Basic API smoke test
-│   ├── namespace-smoke-test.sh      # Namespace workflow smoke test
-│   ├── governance-smoke-test.sh     # Governance flow smoke test
-│   ├── promotion-smoke-test.sh      # Promotion flow smoke test
-│   ├── check-openapi-generated.sh   # Verify OpenAPI SDK is not stale
-│   ├── validate-release-config.sh   # Validate release env configuration
-│   ├── dev-process.sh               # Local process manager (PID-based)
-│   ├── runtime.sh                   # Runtime deployment script
-│   ├── parallel-init.sh             # Parallel worktree initialization
-│   ├── parallel-sync.sh             # Merge worktrees in integration branch
-│   ├── parallel-up.sh               # Merge + start dev environment
-│   ├── parallel-down.sh             # Stop parallel dev environment
-│   └── prepare-pr-batch.sh          # Batch PR preparation
-│
-├── .github/
-│   ├── workflows/                   # GitHub Actions CI/CD
-│   ├── ISSUE_TEMPLATE/              # Issue templates
-│   └── scripts/                     # Deno scripts for triage, release notes, rewards
-│
-├── AGENTS.md                        # AI agent rules (this file)
-├── .agents/skills/                  # Focused AI skill definitions
-├── Makefile                         # Top-level build/test/dev orchestration
-├── docker-compose.yml               # Local dev dependency services
-├── compose.release.yml              # Production release compose file
-├── CONTRIBUTING.md                  # Contribution guidelines
-├── CODE_OF_CONDUCT.md               # Community standards
-└── README.md                        # Project overview
+backend/
+├── pom.xml                 父 POM：模块清单 + JaCoCo(0.8.12) / PIT(1.16.1) 插件管理
+├── Makefile                ★ 已过时，见「常见坑」第 9 条 —— 别用
+├── erp-app/                可执行应用（唯一有 SpringBootApplication 的模块）
+│   └── src/main/
+│       ├── java/com/suesea/erp/
+│       │   ├── controller/        HTTP 端点（只做校验 + 响应封装）
+│       │   │   ├── admin/         /api/v1/admin/**  管理端
+│       │   │   └── portal/        /api/v1/** + /api/web/**  用户端
+│       │   ├── service/           AppService：用例编排（一个端点 = 一个方法）
+│       │   ├── dto/                请求/响应 record（camelCase 字段）
+│       │   ├── exception/          统一异常 + GlobalExceptionHandler
+│       │   ├── filter/             AuthContext / RequestId / Idempotency / 日志
+│       │   ├── config/             装配（DomainBeanConfig 提供 UTC Clock）
+│       │   ├── ratelimit/          滑动窗口限流（Redis / 内存两种实现）
+│       │   ├── security/           入口点 / 拒绝处理器 / 失败节流
+│       │   ├── metrics/            Micrometer 指标
+│       │   ├── bootstrap/          管理员初始化 / 本地开发数据
+│       │   ├── task/               定时任务（幂等记录清理）
+│       │   ├── repository/         查询型仓储（复杂 JPQL/SQL 放这）
+│       │   └── listener/           事件监听（目前只有占位 package-info）
+│       └── resources/
+│           ├── application.yml     主配置（端口/PG/Redis/会话/存储/搜索/限流）
+│           ├── application-local.yml
+│           ├── messages.properties / messages_zh.properties   国际化文案
+│           └── db/migration/       ★ Flyway 迁移（V1…V79，见硬约束 1）
+├── erp-domain/             领域层：实体 + 状态枚举 + **仓储端口接口** + 领域服务
+├── erp-auth/               认证授权：local / oauth / device / session / rbac / policy / token
+├── erp-infra/              基础设施：jpa（端口实现）+ http（WebClient 封装）
+├── erp-search/             搜索：**只有骨架**（分词器 + 哈希 embedding + 端口接口），暂无端点
+├── erp-storage/            对象存储：本地磁盘 / S3 双实现
+└── erp-notification/       通知：领域模型 + 派发 + SSE（`SseEmitterManager`）
 ```
 
-**Key Locations for Common Tasks:**
+包名统一 `com.suesea.erp.*`：`.domain` `.auth` `.infra` `.search` `.storage` `.notification`
+`.dto` `.service` `.controller` `.filter` `.config` `.exception` `.metrics` `.bootstrap`
+`.task` `.repository`。
+★ `.time` **只存在于测试代码**（`erp-app/src/test/.../time/BackendTimeGuardrailTest.java`），
+主代码里没有这个包 —— 别去 `com.suesea.erp.time` 找东西。
 
-| Task | Where to Look |
-|------|---------------|
-| Add REST endpoint | `server/erp-app/src/main/java/com/suesea/erp/controller/` |
-| Add domain entity/service | `server/erp-domain/src/main/java/com/suesea/erp/domain/` |
-| Add auth logic | `server/erp-auth/src/main/java/com/suesea/erp/auth/` |
-| Add search logic | `server/erp-search/src/main/java/com/suesea/erp/search/` |
-| Add query repository | `server/erp-app/src/main/java/com/suesea/erp/repository/` |
-| Change RBAC/roles | `server/erp-auth/src/main/java/com/suesea/erp/auth/rbac/` |
-| Change skill validation | `server/erp-domain/src/main/java/com/suesea/erp/domain/skill/validation/` |
-| Add frontend page | `web/src/pages/` |
-| Add frontend feature | `web/src/features/` |
-| Add shared component | `web/src/shared/components/` |
-| Change API contract | Backend controller → run `make generate-api` → commit generated file |
-| Add smoke test | `scripts/` (new `.sh` file) |
-| Add E2E test | `web/e2e/` (Playwright) |
-| Add backend test | `server/erp-*/src/test/java/` (alongside source module) |
+---
 
-## Critical Rules
+## 三、分层与依赖方向
 
-### Do Not Manually Edit Generated Files
-
-- `web/src/api/generated/schema.d.ts` — regenerated via `make generate-api`
-- `document/docs/` — auto-generated user documentation (VitePress)
-- `server/erp-app/src/main/java/com/suesea/erp/dto/` — some DTOs may be generated
-
-### After Making Changes
-
-**Backend changes:**
-- Edit Java code → `make dev-server-restart` (local dev)
-- Add/modify controller → `make generate-api` to regenerate frontend types
-- Add/modify domain service → `make test-backend-app` to verify tests
-
-**Frontend changes:**
-- Edit TypeScript/React → Vite HMR handles reload automatically
-- After `make generate-api` → commit updated `web/src/api/generated/schema.d.ts`
-
-**Always run before PR:**
-```bash
-make test-backend-app   # Backend tests (with dependent modules)
-make typecheck-web      # Frontend type check
-make lint-web           # Frontend lint
-make staging            # Full staging regression + smoke test
+```
+erp-app ──→ erp-domain, erp-auth, erp-infra, erp-search, erp-notification
+              （erp-storage 是**传递依赖**：domain 依赖它，app 未直接声明）
+erp-auth ──────→ erp-domain
+erp-infra ─────→ erp-domain, erp-notification
+erp-search ────→ erp-domain, erp-infra        ← 注意：search 也依赖 infra
+erp-notification → erp-domain
+erp-storage ───→ （无内部依赖，只依赖 AWS SDK / snakeyaml）
 ```
 
-### File-Specific Requirements
+**依赖倒置**：领域层定义**端口接口**（`XxxRepository`），基础设施层提供实现
+（`XxxJpaRepository extends JpaRepository<...>, XxxRepository`）。
+`erp-domain` **不依赖** `erp-infra`；`erp-app` 的组件扫描根包是 `com.suesea.erp`，
+所以各模块的 `@Entity` / `@Repository` 都被同一个 Spring 上下文扫到，不需要额外 `@EntityScan`。
 
-- **Controllers** (`erp-app/controller/`) are transport only: extract auth context,
-  bind request params, wrap responses. No business logic.
-- **App Services** (`erp-app/service/`) orchestrate workflows. Do not embed complex
-  read-model assembly here — extract to query repositories.
-- **Query Repositories** (`erp-app/repository/`) handle read-model joins and presentation
-  projection. Named like `*QueryRepository`.
-- **Domain Services** (`erp-domain/*/service/`) contain business rules and state transitions.
-  Return domain objects, not DTOs.
-- **Repository Interfaces** are defined in `erp-domain`, implemented in `erp-infra`.
-- **Domain Exceptions** use `LocalizedDomainException` for user-facing messages with i18n keys.
-- **Package-info files** (`package-info.java`) should exist for all packages.
+★ **已知历史债**：`erp-domain/pom.xml` 里声明了 `erp-storage` 依赖（compile 作用域），
+但 domain 里**没有任何源码 import 它**。这是残留，不是设计意图。
+新代码**禁止**在 domain 里引用 `com.suesea.erp.storage.*`；顺手可以把这个依赖项删掉。
 
-## Development Workflow
+---
 
-### Build & Start
+## 四、命名与编码约定
+
+| 对象 | 规则 | 例子 |
+|---|---|---|
+| 实体 | 表名 `sys_*`，类名 `Sys*`，字段 camelCase，列名 snake_case | `SysMenu` → `sys_menu` |
+| 端口接口 | `XxxRepository`（放 domain） | `SysMenuRepository` |
+| 端口实现 | `XxxJpaRepository`（放 infra/jpa） | `SysMenuJpaRepository` |
+| 用例编排 | `XxxAppService`（放 app/service） | `AdminUserAppService` |
+| DTO | 全部 `record`，放 app/dto，字段 camelCase | `SysRoleRequest` |
+| 端点 | `XxxController extends BaseApiController` | `SysRoleController` |
+| 时间字段 | 一律 `Instant` + `Clock`（**禁止 `LocalDateTime` 出现在实体里**） | `createdAt` |
+| 状态值 | 字符串常量枚举，存 `VARCHAR` | `SysStatus.ENABLED` / `UserStatus.ACTIVE` |
+| 文案 | 不硬编码中文，传 message key | `ok("response.success.read", data)` |
+
+★ **公共类的类名必须与文件名完全一致**（Java 编译要求，跨平台大小写敏感）。
+★ 新增迁移文件名只能是 `V{递增数字}__{描述}.sql`。
+
+---
+
+## 五、硬约束（★ 都是真踩过的坑）
+
+### 1. 已执行过的 Flyway 迁移文件，**一个字都不能改**
+位置：`erp-app/src/main/resources/db/migration/`
+改一个字（**哪怕只改注释**）→ Flyway checksum 校验失败 → **服务直接起不来**
+（`Validate failed: Migrations have failed validation`）。
+要补充说明就**新增一个迁移**，不要动老文件。
+> 仓库里已有前车之鉴：V77 被手贱改过一次注释，直接把服务搞挂了，只能再写 V78 补救。
+
+### 2. 迁移版本号必须**连续**，不能跳号
+当前是 **V1…V79**，共 79 个文件。
+`FlywayMigrationGuardrailTest` 会检查：版本唯一、版本连续、文件名符合 `V<数字>__<描述>.sql`
+（**不允许** `R__` 重复迁移、不允许小写 `v`）。
+新增迁移 → 用 **V80**，同时要保证 V80 之前没有空洞。
+
+### 3. domain 端口接口的 `save` 返回类型**不能写 `void`**
+底层是 `JpaRepository`，签名是 `<S extends T> S save(S entity)`。
+端口若声明 `void save(...)`，两个父接口的同名方法签名冲突 → 编译期直接报「类型不兼容」。
+正确写法：端口声明返回**实体类型**，infra 实现用 `@Override` 继承 `JpaRepository` 的泛型方法。
+> 参考实现：`erp-domain/.../system/SysRoleMenuRepository.java`（注释里写清了原因）。
+
+### 4. `@Modifying` 批量删除的返回类型只能是 `void` / `int` / `Integer`
+不能写 `long`。Spring Data 只接受这三种。
+
+### 5. 状态字段的流转不要写在 Controller 里
+Controller 只做**参数校验 + 响应封装**，不碰业务状态。
+状态迁移的判断逻辑放在**领域服务**（domain 的 `XxxService`）里。
+> 现状参考：`NamespaceGovernanceService.freeze/unfreeze/archive/restore`、
+> `ProfileReviewService.approve/reject`。
+> 注：系统管理类（角色/菜单/用户）的状态切换目前在 app 层 AppService 里做（`SysRoleService` 等），
+> 新增业务模块请按领域服务的写法来，别再往 AppService 里堆状态机。
+
+### 6. 金额用 `BigDecimal`，在领域层算，**不要在 SQL 里算**
+除法、汇率、折扣、税额一律在 Java 侧完成，SQL 只取数。
+DB 里金额列用 `NUMERIC(18,2)`、税率用 `NUMERIC(8,4)`。
+★ 现状提醒：V77 已把单据/主数据模块的表删掉了，**当前主代码里还没有一处 `BigDecimal`** ——
+你要加的第一个金额字段就是第一处，别用 `double`/`float` 起头。
+
+### 7. `RouteSecurityPolicyRegistry` 的规则**顺序敏感**
+位置：`erp-auth/.../policy/RouteSecurityPolicyRegistry.java`。
+该表用 `AntPathMatcher` **顺序遍历、首个命中即生效**。
+所以**具体的规则必须排在通配规则之前**，例如
+`/api/v1/admin/menus` 的角色规则要排在 `/api/v1/admin/**` 之前，
+`GET /api/v1/auth/menu` 要排在 `/api/v1/admin/**` 之前，否则会被抢先匹配成「只需登录」。
+
+★ **通配一律写 `/**`，不要写 `{/**}`**：
+`AntPathMatcher` 会把 `{...}` 当 URI 模板变量，
+`/x{/**}` 会被切成 `["x{", "**}"]`，对 `/x`、`/x/1` **全都不匹配**（静默失效，不报错）。
+已实测验证：`/x/**` 命中 `/x` 和 `/x/1`，`/x{/**}` 两个都不命中。
+
+★ 该注册表里还残留着上游遗留、当前仓库**没有对应 Controller** 的路径规则（历史包袱）。
+删功能时记得同步清理；新增规则前先确认路径确实存在。
+
+### 8. 前端是 **Pinia**，不是 Vuex
+`import { useUserStore } from "@/stores/user"`，在 `src/stores/` 下。
+`package.json` 里 `vuex` 这个依赖**还留着**（历史残留，代码里已无 import）——
+别被它带偏，也别新写 `store.getters[...]` / `store.dispatch(...)`。
+★ `main.ts` 里必须**先 `app.use(createPinia())` 再 `app.use(router)`**，
+否则路由守卫里 `useUserStore()` 会报「no active pinia」。
+
+### 9. 前端动态组件加载用 `import.meta.glob`，**不要写变量式动态 import**
+`import(`@/${path}`)` 这种写法 **Vite/Rollup 无法静态分析**，构建告警且运行时可能加载失败。
+正确做法见 `src/utils/handleRoutes.ts`：
+`import.meta.glob('/src/views/**/*.vue')` 预编译成查表，运行时按路径取。
+★ glob 用**项目根绝对路径**（`/src/views/**`），用相对路径 key 会变成 `../views/...`，永远查不到。
+
+### 10. 前端菜单是**后端驱动**的
+侧边栏显示的是后端 `sys_menu` 表下发的菜单树（`GET /api/v1/auth/menu`）。
+前端路由 = 后端菜单树转换的结果；拉不到 / 为空 → **回退到前端静态 `asyncRoutes`**（不白屏）。
+新增页面要在**后端菜单表**里配好（`path` / `component` 相对 `src/views` 的路径 / `permissionCode`），
+光写前端页面是不够的。
+
+★ 菜单项的隐藏靠**路由对象顶层的 `hidden` 属性**，**不是 `meta.hidden`** ——
+侧边栏的渲染条件是 `v-if="!item.hidden"`。
+★ 用 `visible=false` 隐藏会让前端转换时**整条菜单被跳过**，路由根本不注册 → 访问 404。
+「不进侧边栏但要能访问」（如个人中心）的正确做法：`visible` 保持 true，
+由前端在 `handleRoutes.ts` 的 `HIDDEN_IN_MENU_PATHS` 里标记。
+
+### 11. 前端 4xx **一律不重试**
+重发同样的请求结果不会变，只会把 1 次失败放大成 4 次（还会撞上后端登录限流）。
+只有 **5xx 和网络中断**才重试。重试逻辑在 `src/utils/request.ts` 的响应拦截器里。
+
+### 12. 前端密码校验必须与后端 `PasswordPolicyValidator` **完全一致**
+规则：**≥8 位 + ≥3 种字符类型**（数字/小写/大写/符号）；后端另有**上限 128 位**。
+前端 `src/utils/validate.ts` 的 `isPassword()` 已按此实现。
+★ 前端**不能比后端松** —— 之前前端只判 6 位，用户提交后才被后端拒，还伴随 3 次无意义重试。
+
+### 13. 分页：后端 **0 基**，前端 `el-pagination` **1 基**
+后端 `PageRequest.of(page, size)`，`page` 默认 0；响应 `data = {items, total, page, size}`。
+前端换算统一走 `src/api/system.ts` 的 **`toPageParams()`**（`PAGE_OFFSET = 1`）。
+后端哪天改成 1-based，只改这一个常量。
+
+### 14. 响应包统一 `{code, msg, data, timestamp, requestId}`
+`code = 0` 表示成功（前端 `successCode = [200, 0]`）；
+`code = 401` 清登录态跳登录页，`code = 403` 跳 401 页。
+Controller 用 `ok(messageKey, data)` 包装，不要自己 new `ApiResponse`。
+`requestId` 来自 `RequestIdFilter` 写入的 MDC。
+
+---
+
+## 六、加一个业务模块的标准流程
+
+以「订单」为例，**七模块结构已定，不要新建 Maven 模块**：
+
+| # | 位置 | 内容 |
+|---|---|---|
+| 1 | `erp-domain/.../domain/order/` | 实体 `Order`、状态枚举 `OrderStatus`、端口 `OrderRepository`、领域服务 `OrderService`（状态机在这里） |
+| 2 | `erp-infra/.../infra/jpa/` | `OrderJpaRepository extends JpaRepository<Order, Long>, OrderRepository` |
+| 3 | `erp-app/.../dto/` | `OrderRequest` / `OrderResponse`（record） |
+| 4 | `erp-app/.../service/` | `OrderAppService`（用例编排） |
+| 5 | `erp-app/.../controller/admin/` | `OrderController`（校验 + 包装，不写业务） |
+| 6 | `erp-app/.../db/migration/` | `V80__sys_order.sql`（**必须是下一个连续版本号**） |
+| 7 | `erp-auth/.../policy/RouteSecurityPolicyRegistry.java` | 注册新路由的鉴权规则（**放在通配规则之前**） |
+| 8 | 前端 `src/views/order/index.vue` + `src/api/order.ts` | 页面 + 接口层（`toPageParams` 换算分页） |
+| 9 | 后端菜单表 | 插一条 `sys_menu` 记录，否则页面**在侧边栏里不出现** |
+
+自测顺序：
+1. `./mvnw -pl erp-app -am test` —— 绿了再往下走
+2. 启后端 → 用 `admin` 账号登录 → 确认菜单出现、路由能跳、按钮权限按 `permissionCode` 生效
+
+---
+
+## 七、测试与质量门禁
 
 ```bash
-make dev-all          # Start full stack: Postgres, Redis, MinIO, backend, frontend
-make dev-all-down     # Stop everything
-make dev-all-reset    # Full reset (clears data volumes)
-make dev-status       # Check service status
-make dev-server-restart  # Restart backend after Java changes
+# 后端全部单测
+cd backend && ./mvnw test
+
+# 只测 app 及其依赖模块（日常最快）
+cd backend && ./mvnw -pl erp-app -am test
+
+# 覆盖率（报告在各模块 target/site/jacoco/）
+cd backend && ./mvnw verify
+
+# 变异测试（慢，5~15 分钟，别放进每次提交）
+cd backend && ./mvnw -pl erp-app -am -Ppitest test
 ```
 
-**Access points:**
-- Web UI: `http://localhost:3000`
-- Backend API: `http://localhost:8080`
-- Scanner: `http://localhost:8000`
-
-**Local mock users** (no password needed):
-
-| User ID | Role | Header |
-|---------|------|--------|
-| `local-user` | Regular user | `X-Mock-User-Id: local-user` |
-| `local-admin` | Super admin | `X-Mock-User-Id: local-admin` |
-
-**Bootstrap admin** (password-based, local profile):
-- Username: `admin` / Password: `ChangeMe!2026`
-- Disable with `BOOTSTRAP_ADMIN_ENABLED=false`
-
-### Lint & Format
-
-```bash
-# Backend: enforced by Maven build (no separate lint target)
-# Frontend:
-make lint-web           # ESLint check
-make typecheck-web      # TypeScript check
-```
-
-### Testing
-
-```bash
-make test-backend-app         # Backend unit tests (erp-app + dependencies)
-make test-backend             # All backend module tests
-make test-frontend            # Frontend unit tests (Vitest)
-make test-e2e-frontend        # Frontend E2E tests (Playwright)
-make test-e2e-smoke-frontend  # Frontend E2E smoke tests
-./scripts/smoke-test.sh       # API smoke test
-make namespace-smoke          # Namespace workflow smoke test
-```
-
-### Staging (Pre-PR Regression)
-
-```bash
-make staging          # Build backend Docker image + frontend static + smoke test
-make staging-down     # Tear down
-SERVICE=web make staging-logs  # View Nginx logs
-```
-
-Staging validates the containerized deployment path:
-- Backend: built as Docker image from local source
-- Frontend: built as static files, served by Nginx
-- Dependencies: same Postgres/Redis/MinIO as local dev
-
-### Parallel Agent Workflow
-
-For parallel development with isolated worktrees:
-
-```bash
-make parallel-init TASK=feature-name
-```
-
-Creates dedicated Claude, Codex, and integration worktrees as sibling directories.
-See `docs/13-parallel-workflow.md` for details.
-
-## PR Submission
-
-### PR Title Format
-
-Use conventional commit style:
-
-```
-<type>(<scope>): <description>
-```
-
-**Types:**
-- `feat`: New feature
-- `fix`: Bug fix
-- `docs`: Documentation changes
-- `test`: Adding or updating tests
-- `refactor`: Code restructuring (no behavior change)
-- `chore`: Build, CI, or maintenance tasks
-
-**Scopes:** Module or domain name (e.g., `auth`, `search`, `publish`, `review`, `namespace`)
-
-**Examples:**
-```
-feat(auth): add local account login
-fix(publish): resolve null pointer in skill validation
-docs(deploy): clarify runtime image usage
-test(namespace): add membership service tests
-refactor(review): extract query repository for governance list
-chore(ci): add parallel workflow scripts
-```
-
-### Pre-PR Checklist
-
-- [ ] Backend tests pass: `make test-backend-app`
-- [ ] Frontend typecheck passes: `make typecheck-web`
-- [ ] If API changed: `make generate-api` was run and `web/src/api/generated/schema.d.ts` is committed
-- [ ] Smoke test passes: `make staging`
-- [ ] Follow existing module boundaries and dependency direction
-- [ ] Add/update tests for new behavior
-- [ ] Update docs when APIs, auth flows, deployment, or operator workflows change
-
-## Core Concepts
-
-### Backend Clean Architecture
-
-```
-app → domain, auth, search, storage, infra, notification
-infra → domain          # implements domain repository interfaces
-auth → domain
-search → domain
-notification → domain
-storage → (independent) # pure SPI
-```
-
-**Design intent**: `erp-domain` is the innermost layer. It defines entities, repository
-interfaces, and domain services without depending on infra, auth, search, or storage.
-
-**Code reality**: `erp-domain` declares a Maven dependency on `erp-storage`, and several
-domain services (`SkillHardDeleteService`, `SkillDownloadService`, `SkillPublishService`,
-`SkillGovernanceService`, `SkillQueryService`, `SkillStorageDeletionCompensationService`) import
-`com.suesea.erp.storage.ObjectStorageService`. This is an existing deviation from the ideal.
-New code should avoid adding further cross-module dependencies from domain.
-
-### Repository / Query Boundary
-
-When adding new read logic, follow these rules:
-
-1. **Domain repository ports** (`erp-domain`): Aggregate reads, state transitions, rule
-   evaluation. Used by domain services.
-2. **App query repositories** (`com.suesea.erp.repository`): Read-model assembly that joins
-   multiple sources, presentation projection. Used by controllers and app services.
-3. **App services** (`com.suesea.erp.service`): Workflow orchestration. Should express "what
-   this endpoint does", not "how it assembles DTOs".
-4. **Direct SQL / EntityManager**: Only when necessary, with class-level comment explaining why.
-
-**Do not** add complex read-model assembly logic inside app services. Extract it into a query
-repository when it joins multiple sources, does presentation projection, or is reused across services.
-
-### Skill Lifecycle
-
-`SkillVersionStatus` values: `DRAFT`, `SCANNING`, `SCAN_FAILED`, `UPLOADED`, `PENDING_REVIEW`,
-`PUBLISHED`, `REJECTED`, `YANKED`.
-
-`SkillStatus` enum values: `ACTIVE`, `HIDDEN`, `ARCHIVED`.
-
-The design doc (`docs/14-skill-lifecycle.md`) specifies that `hidden` should be treated as a
-governance overlay rather than a lifecycle state. The current code still defines
-`SkillStatus.HIDDEN` in the enum. Follow the design doc's intent for new code.
-
-**Key transitions:**
-- Normal user first upload → `PENDING_REVIEW` (no initial DRAFT)
-- SUPER_ADMIN first upload → `PUBLISHED` (direct publish)
-- Review approve → `PENDING_REVIEW` → `PUBLISHED` (updates `latestVersionId`)
-- Review reject → `PENDING_REVIEW` → `REJECTED`
-- Withdraw review → `PENDING_REVIEW` → `UPLOADED` (also deletes pending review_task)
-- Yank → `PUBLISHED` → `YANKED` (must recalculate `latestVersionId`)
-- Hide/restore → independent `hidden` flag (governance overlay)
-- Archive/Unarchive → `ACTIVE` ↔ `ARCHIVED` (container state)
-
-### Namespace Coordinate System
-
-Erp uses `@{namespace_slug}/{skill_slug}`:
-- `@global/my-skill` — Platform-level public namespace
-- `@my-team/my-skill` — Team/department namespace
-
-ClawHub CLI compatibility maps:
-| Erp | Canonical Slug |
-|----------|---------------|
-| `@global/my-skill` | `my-skill` |
-| `@team-name/my-skill` | `team-name--my-skill` |
-
-### Authentication
-
-- Web: OAuth2 (GitHub) + local password auth
-- CLI: OAuth Device Flow (web authorization → CLI credentials)
-- Programmatic: API tokens (prefix-based secure hashing)
-- Session: Spring Session + Redis
-
-### RBAC
-
-Platform roles: `SUPER_ADMIN`, `SKILL_ADMIN`, `USER_ADMIN`, `AUDITOR`
-Namespace roles: `OWNER`, `ADMIN`, `MEMBER`
-
-### Skill Package Protocol
-
-- Root: `SKILL.md` with YAML frontmatter (`name`, `description` required)
-- Allowed extensions (50+ types): `.md`, `.txt`, `.json`, `.yaml`, `.yml`, `.js`, `.ts`, `.py`,
-  `.sh`, `.png`, `.jpg`, `.svg`, and many more (see `SkillPackagePolicy.ALLOWED_EXTENSIONS`)
-- Limits: 10MB per file, 100MB total, 500 files max
-- File type signatures validated (PNG magic bytes, SVG content check, etc.)
-
-### Frontend State Management
-
-- **TanStack Query** (`@tanstack/react-query`): All server state (API data)
-- **Zustand**: Local/UI state (theme, sidebar, modals)
-- **Never** use `useEffect` for data fetching
-
-### Frontend Component Composition
-
-- **Radix UI** primitives: `@radix-ui/react-dropdown-menu`, `@radix-ui/react-select`
-- **class-variance-authority** (cva) for component variants
-- **clsx** + **tailwind-merge** for class merging
-- **`cn()` utility**: `web/src/shared/lib/utils.ts`
-- shadcn/ui is NOT used as a library — only Radix primitives + utility composition
-
-## Common Patterns
-
-### Code Style
-
-**Java:**
-- User identity type is always `String` throughout the codebase
-- Use Java 21 features (records, pattern matching, virtual threads)
-- Follow existing naming patterns in the domain layer
-- Error strings for `DomainBadRequestException`, etc. should be clear and actionable
-
-**TypeScript:**
-- Strict mode. No `any` types.
-- Use generated OpenAPI types for all API interactions.
-- Feature-Sliced Design: place code at the lowest appropriate layer.
-
-### Testing Philosophy
-
-- Backend: JUnit 5 + Mockito + AssertJ
-- Frontend: Vitest for unit tests, Playwright for E2E
-- **Use `make test-backend-app`** (includes `-am` for dependent modules) — never run
-  `./mvnw -pl erp-app clean test` directly, as it can use stale Maven cache artifacts
-- Test behaviors, not implementations
-- Use Spring Boot test slices where possible (`@WebMvcTest`, `@DataJpaTest`)
-
-### Frontend Testing
-
-```bash
-make test-frontend            # Vitest unit tests
-make test-e2e-frontend        # Playwright E2E
-make test-e2e-smoke-frontend  # Playwright smoke (subset of E2E)
-```
-
-### Logging Conventions
-
-- **Backend**: SLF4J + Spring Boot logging. Use structured logging with MDC for request tracing.
-- **Frontend**: `console.error` for errors, `console.warn` for deprecations, avoid `console.log` in production code.
-- **Scanner**: Python logging module with structured JSON output.
-
-### Security
-
-- API tokens are stored as prefix-based secure hashes, never in plaintext
-- OAuth2 client secrets and other secrets must not be logged or committed
-- User identity is `String` (supports external SSO/OIDC/SCIM identity sources)
-- The bootstrap admin (`BOOTSTRAP_ADMIN_ENABLED`) is for zero-config quickstart only
-
-## Search Tips
-
-```bash
-# Find all REST endpoints
-rg "@(Get|Post|Put|Delete|Patch)Mapping" --type java
-
-# Find domain services
-rg "class.*Service" server/erp-domain/
-
-# Find query repositories
-rg "QueryRepository" server/erp-app/
-
-# Find controllers
-rg "@RestController" server/erp-app/
-
-# Find RBAC role checks
-rg "@PreAuthorize" server/erp-app/
-
-# Find skill validation logic
-rg "SkillPackage" server/erp-domain/
-
-# Find frontend features
-rg "export" web/src/features/
-
-# Find OpenAPI type generation script
-rg "generate-api" web/package.json
-
-# Find event listeners
-rg "@EventListener" server/
-```
-
-## Design Philosophy
-
-- **Hub first**: The server-side registry is the core product; CLI and agent integrations are entry capabilities
-- **Compatibility first**: Support `SKILL.md` format and common directory conventions
-- **Layered architecture**: Search and object storage must have replaceable boundaries (SPI pattern)
-- **Open authentication**: OAuth2-based, extensible to multiple providers beyond GitHub
-- **Audit first**: Enterprise distribution requires audit trails for publish, download, delete, and authorization
-
-## References
-
-### Essential Files
-- **`Makefile`** — All build/test/dev automation targets
-- **`CONTRIBUTING.md`** — Contribution guidelines and commit style
-- **`CODE_OF_CONDUCT.md`** — Community standards
-- **`server/pom.xml`** — Maven parent POM, module definitions, dependency versions
-- **`web/package.json`** — Frontend dependencies and scripts
-- **`.github/workflows/pr-tests.yml`** — PR test pipeline
-- **`.github/workflows/publish-images.yml`** — Docker image publish to GHCR
-
-### Key Directories
-- **`server/erp-domain/`** — Core domain (entities, services, rules)
-- **`server/erp-app/controller/`** — REST API endpoints
-- **`server/erp-app/repository/`** — Query repositories
-- **`server/erp-app/compat/`** — ClawHub CLI compatibility layer
-- **`server/erp-auth/`** — Authentication and authorization
-- **`web/src/features/`** — Frontend feature modules
-- **`web/src/api/generated/`** — Generated OpenAPI types
-- **`docs/`** — Design documents
-- **`scripts/`** — Build, test, and deployment scripts
-
-### Important Scripts
-- **`scripts/smoke-test.sh`** — Basic API smoke test
-- **`scripts/namespace-smoke-test.sh`** — Namespace workflow test
-- **`scripts/check-openapi-generated.sh`** — Verify frontend SDK is current
-- **`scripts/validate-release-config.sh`** — Validate production env config
-- **`scripts/dev-process.sh`** — Local process manager (PID-based lifecycle)
-- **`scripts/parallel-init.sh`** — Create isolated worktrees for parallel development
-
-### Design Documents
-- **`00-product-direction.md`** — Product positioning, MVP scope, coordinate system
-- **`01-system-architecture.md`** — System architecture, module structure, dependency rules
-- **`02-domain-model.md`** — Domain entities and relationships
-- **`03-authentication-design.md`** — OAuth2, CLI Device Flow, API tokens
-- **`04-search-architecture.md`** — Search SPI and implementations
-- **`05-business-flows.md`** — Business process flows
-- **`06-api-design.md`** — API contract specifications
-- **`07-skill-protocol.md`** — SKILL.md format, package structure, CLI compatibility
-- **`08-frontend-architecture.md`** — Frontend patterns and conventions
-- **`14-skill-lifecycle.md`** — Skill state model (authoritative)
-- **`dev-workflow.md`** — Local development workflow guide
-
-### External Resources
-- **Erp Docs**: https://iflytek.github.io/erp/
-- **DeepWiki**: https://deepwiki.com/suesea/erp
-- **Discord**: https://discord.gg/qHYvtDNPHS
-- **OpenSkills**: https://agents.md/ (skill package format reference)
-- **OpenClaw**: https://github.com/openclaw/openclaw (CLI compatibility)
-- **AstronClaw**: https://agent.xfyun.cn/astron-claw (cloud AI assistant integration)
+- **JaCoCo**：真实门禁只设在 `erp-app`（`jacoco.line.minimum = 0.77`，`check.skip = false`）；
+  其他模块只出报告。**阈值只许升不许降**。
+- **PIT**：`mutationThreshold` 故意设 0，先看报告不设硬门禁。
+- **守卫测试**（改坏了会直接让 `mvn test` 失败）：
+  - `FlywayMigrationGuardrailTest` —— 迁移版本唯一 / 连续 / 命名规范；并对 **V43** 的字面量做原文断言
+    （**别改 V43，也别改断言里的字面量**，它必须与迁移文件逐字一致）
+  - `BackendTimeGuardrailTest` —— 生产代码禁用 `LocalDateTime.now()`；实体禁用 `LocalDateTime` 字段
+    （用 `Instant` + 注入的 `Clock`）。扫描范围：`erp-app` / `erp-auth` / `erp-domain`
+- 前端：`cd frontend && pnpm test`（Vitest）。`vitest.config.ts` **复用** `vite.config.ts`，
+  别在两份配置里各写一份 alias。
+
+---
+
+## 八、常见坑（补刀）
+
+1. **Flyway 校验失败起不来** → 别改老迁移，写新迁移（硬约束 1、2）。
+2. **`save` 端口写 void 编译不过** → 返回实体类型（硬约束 3）。
+3. **路由规则被通配抢先匹配** → 具体规则往前提（硬约束 7）。
+4. **`{/**}` 静默不匹配** → 用 `/**`（硬约束 7）。
+5. **菜单配了但侧边栏不显示 / 点进去 404** → 查后端 `sys_menu` 记录、路由 `path`、`component` 路径
+   （相对 `src/views`）、`visible`、`status`（硬约束 10）。
+6. **想隐藏菜单结果路由也 404** → 别用 `visible=false`，用顶层 `hidden`（硬约束 10）。
+7. **4xx 被重试 4 次** → 检查 `request.ts` 的 `noRetry` 判断（硬约束 11）。
+8. **前端放行、后端拒绝** → 密码策略要对齐（硬约束 12）。
+9. **★ `backend/Makefile` 已过时**，里面的目标引用了不存在的目录（`server/`、`web/`、`cli/`、
+   `scanner/`），`make build-backend` / `make dev` / `make test` **会直接失败**。
+   **直接用命令**：`cd backend && ./mvnw test`、`cd frontend && pnpm test`。
+10. **`erp-search` 只是骨架**：`SearchQueryService` / `SearchRebuildService` **没有实现类**，
+    也没有任何 Controller 提供搜索端点（注册表里的 `/api/v1/search` 是历史残留）。
+    需要搜索能力要自己实现端口 + 建端点。
+11. **`erp-app/src/main/resources/db/migration/` 里 V1…V49 有不少文件名带上游业务词**
+    （如 `V2__phase2_skill_tables.sql` 这类）：
+    那是上游历史遗留的**表名**，不代表本项目存在该功能 —— 那些表大多已被后续迁移删掉。
+    ★ **绝对不要**因为名字难看就去重命名迁移文件（会破坏 Flyway 的 checksum 校验，硬约束 1）。
+12. **`listener/` 包目前只有占位** `package-info.java`，需要事件监听时再往里加。
+13. **前端不是「纯 TS」**：`src/` 里还剩两个上游遗留的 `.js` 文件 ——
+    `src/router/index.js`（静态路由表）和 `src/config/setting.config.js`（通用配置）。
+    `tsconfig.json` 开了 `allowJs: true` / `checkJs: false`，所以它们能编译但不报类型错。
+    新代码一律写 `.ts`；改这两个文件时注意它们是 ESM 具名导出（不是 CommonJS）。

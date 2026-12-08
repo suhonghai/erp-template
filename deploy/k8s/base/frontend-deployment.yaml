@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: ghcr.io/iflytek/erp-web:edge
+          image: ghcr.io/your-org/erp-web:edge
           imagePullPolicy: IfNotPresent
           env:
             - name: ERP_API_UPSTREAM

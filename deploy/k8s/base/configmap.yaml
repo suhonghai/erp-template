@@ -17,9 +17,6 @@ data:
   erp-storage-provider: local
 
   # 技能扫描器配置
-  skill-scanner-enabled: "true"
-  skill-scanner-url: http://erp-scanner:8000
-  skill-scanner-mode: upload
 
   # Bootstrap 管理员配置（非敏感）
   bootstrap-admin-enabled: "true"

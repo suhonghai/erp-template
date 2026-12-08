@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: server
-          image: ghcr.io/iflytek/erp-server:edge
+          image: ghcr.io/your-org/erp-server:edge
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -65,23 +65,6 @@ spec:
                 configMapKeyRef:
                   name: erp-config
                   key: erp-storage-provider
-
-            # Scanner
-            - name: ERP_SECURITY_SCANNER_ENABLED
-              valueFrom:
-                configMapKeyRef:
-                  name: erp-config
-                  key: skill-scanner-enabled
-            - name: ERP_SECURITY_SCANNER_URL
-              valueFrom:
-                configMapKeyRef:
-                  name: erp-config
-                  key: skill-scanner-url
-            - name: ERP_SECURITY_SCANNER_MODE
-              valueFrom:
-                configMapKeyRef:
-                  name: erp-config
-                  key: skill-scanner-mode
 
             # Session
             - name: SESSION_COOKIE_SECURE

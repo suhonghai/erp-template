@@ -9,15 +9,12 @@ resources:
   - services.yaml
   - backend-deployment.yaml
   - frontend-deployment.yaml
-  - scanner-deployment.yaml
   - ingress.yaml
 
 images:
-  - name: ghcr.io/iflytek/erp-server
+  - name: ghcr.io/your-org/erp-server
     newTag: latest
-  - name: ghcr.io/iflytek/erp-web
-    newTag: latest
-  - name: ghcr.io/iflytek/erp-scanner
+  - name: ghcr.io/your-org/erp-web
     newTag: latest
 
 labels:
