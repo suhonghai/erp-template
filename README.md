@@ -153,7 +153,17 @@ bash scripts/quality-gate.sh --security # 只跑安全扫描
 
 > ★ **为什么门禁要放在 CI**：本地 hook 可以被 `git push --no-verify` 绕过，
 > **AI agent 一定会绕过它**。只有远端的 required status check 是 agent 够不着的地方。
-> `.github/workflows/quality-gate.yml` 在 push 和 PR 时都跑**同一份** `scripts/quality-gate.sh`。
+> `.github/workflows/quality-gate.yml` 在 push 和 PR 时都跑**同一份** `scripts/quality-gate.sh`，
+> 三个 job 都被设成了 **required status check**（Repository Ruleset）——
+> PR 合并前必须全绿，且要求 1 个 approve。
+>
+> ★ **clone 之后记得把远端门禁也配上**（不然只有本地 hook）：
+> 照 [docs/quality-gate.md 的「远端门禁怎么配的」](docs/quality-gate.md#远端门禁怎么配的可复现)
+> 抄一段 `gh api` 命令即可 —— 那边记了几个 GitHub API 的字段名坑。
+>
+> ⚠️ **注意信任假设**：owner 被设成了 `bypass_mode: always`（owner 可直推 main）。
+> 这意味着**只要 agent 拿的是 owner 的凭据，远端门禁也挡不住它**。
+> 想让门禁真的挡 agent，就用**权限更小的独立账号 / GitHub App** 跑 agent。
 
 **改了后端接口 → 必须重新生成契约**：
 

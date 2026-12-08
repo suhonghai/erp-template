@@ -250,7 +250,7 @@ SEMGREP_BASELINE_COMMIT=origin/main bash scripts/security-scan.sh
 |---|---|---|---|
 | ① 测试分离 | Anthropic 的 TDD 流程；harness 的 **generator / evaluator 分离**（写实现的 agent 与写测试的 agent 不共用上下文）。ImpossibleBench 显示「测试设为只读」能把 agent 作弊率从 **50% 降到 1%** | [arXiv:2510.20270](https://arxiv.org/abs/2510.20270)（ICLR 2026） | ✅ 照抄，并**加了一层业界还没普及的落地**：把「只读」做成 `PreToolUse` hook，不靠 agent 自律 |
 | ② 契约先行 | OpenAPI 作为 SSOT；契约测试用 [Pact](https://docs.pact.io/) / [Schemathesis](https://schemathesis.io/)；破坏性变更检测用 [oasdiff](https://www.oasdiff.com/) | [oasdiff](https://www.oasdiff.com/)、[Schemathesis](https://schemathesis.io/) | ✅ 照抄「契约当 SSOT + 双向比对」；❌ 尚未接入 oasdiff 的破坏性变更检测（目前靠 `gen-contract.py --check` 查漂移） |
-| ③ CI 门禁 | **本地 git hook 可被 `--no-verify` 绕过，agent 一定会绕过** → 权威门禁必须在远端 **CI required check** 上 | [GitHub required status checks](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) | ⚠️ **这是本体系最大的结构性弱点**：我们目前只有 pre-push hook（本地），没有远端 required check。agent 只要 `git push --no-verify` 就能绕过整条③ |
+| ③ CI 门禁 | **本地 git hook 可被 `--no-verify` 绕过，agent 一定会绕过** → 权威门禁必须在远端 **CI required check** 上 | [GitHub required status checks](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) | ✅ **已落地**：`.github/workflows/quality-gate.yml` + **Repository Ruleset** 把三个 job 设为 required status check（strict）+ 要求 1 个 approve。⚠️ owner 设了 bypass（见下节） |
 | ④ 覆盖率阈值 | [JaCoCo `check` goal](https://www.jacoco.org/jacoco/trunk/doc/checks.html) 的 bundle / package 级 rule；2026 年的趋势是 **diff / new-code 门禁**（只对新增代码要求覆盖率）而不是仓库绝对值 | [JaCoCo checks](https://www.jacoco.org/jacoco/trunk/doc/checks.html) | ⚠️ 我们用的是**仓库绝对值 0.77**，属于较粗的口径；new-code 门禁（SonarQube `coverage on new code`）更合理，尚未迁移 |
 | ⑤ 变异测试 | [PIT](https://pitest.org/) ；2026 年的分档做法：**核心模块硬门禁 + 其余模块只出报告** | [pitest.org](https://pitest.org/) | ⚠️ 我们目前 `mutationThreshold=0`，**全部只出报告**，连核心模块都还没硬门禁 |
 | ⑥ 人工验收 | Anthropic 的 **verify skill**（让 agent 用真实运行证据而不是自我声明来验收）；E2E 优先；Playwright MCP 做浏览器实测 | [Claude Code best practices](https://code.claude.com/docs/en/best-practices) | ✅ 照抄思路：验收证据必须来自**真实执行结果**（`scripts/verify.sh` 的退出码、浏览器实测截图），不接受 agent 的口头声明 |
@@ -264,8 +264,81 @@ SEMGREP_BASELINE_COMMIT=origin/main bash scripts/security-scan.sh
 > 本仓库现在两样都有：本地 pre-push hook 给人用，
 > `.github/workflows/quality-gate.yml` 的三个 job 给 agent 用
 > （跑的是**同一份** `scripts/quality-gate.sh`，逻辑只有一份，不会漂移）。
-> ⚠️ 剩下的动作：在仓库设置里把三个 job 勾成 **required status check**，
-> 否则 PR 还是能绕过 —— 工作流只是跑起来了，裁决权还没交给它。
+> 裁决权已经交出去了：三个 job 都是 **required status check**（见下面「远端门禁怎么配的」）。
+
+---
+
+## 远端门禁怎么配的（可复现）
+
+★ 用 **Repository Ruleset** 而不是老的 classic branch protection ——
+classic 没有 bypass actor 功能，owner 无法直推；Ruleset 才有。
+
+```bash
+gh api repos/<owner>/<repo>/rulesets --method POST --input - <<'EOF'
+{
+  "name": "main-quality-gate",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [
+    { "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }
+  ],
+  "conditions": { "ref_name": { "include": ["refs/heads/main"], "exclude": [] } },
+  "rules": [
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "required_status_checks": [
+          { "context": "后端门禁（测试 + 契约 + 覆盖率）" },
+          { "context": "前端门禁（单元测试 + 类型检查）" },
+          { "context": "安全扫描（SAST + 依赖 CVE + 密钥）" }
+        ],
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": true
+      }
+    },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "allowed_merge_methods": ["merge", "squash", "rebase"],
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_approving_review_count": 1,
+        "required_review_thread_resolution": false
+      }
+    }
+  ]
+}
+EOF
+```
+
+### ★ 踩过的坑（字段名和 API 行为）
+
+| 坑 | 现象 | 真相 |
+|---|---|---|
+| `strict_required_status_checks` | 报 `Invalid property /rules/0: data matches no possible input` | 正确字段名是 **`strict_required_status_checks_policy`**（多了 `_policy`），而且**必填** |
+| pull_request rule | 同样的报错 | `parameters` 里 **5 个字段全必填**：`dismiss_stale_reviews_on_push`、`require_code_owner_review`、`require_last_push_approval`、`required_approving_review_count`、**`required_review_thread_resolution`** —— 漏一个就整条 rule 不合法 |
+| rule 不带 `parameters` | 不报错，但 rule 被**静默忽略**（`rules: []`） | 看着"建成功了"，其实规则没生效 —— 要看返回的 rules 数组 |
+| `bypass_actors` 用 `Integration` 类型 | `Actor integration must be part of the ruleset source or owner organization` | 个人账号仓库**不能用** Integration 类型，要用 `RepositoryRole` + `actor_id: 5`（admin） |
+| classic protection 与 ruleset 并存 | owner 有 bypass 但直推仍被拒 | 两条规则**取交集**，classic 会拦。**要删掉 classic**：`DELETE /branches/main/protection` |
+
+### ★ 这套配置的信任假设（重要）
+
+owner 被设为 `bypass_mode: always` —— **owner 能绕过全部规则直推 main**，
+包括不跑 CI、不做 review。
+
+- **好处**：owner（或用 owner 凭据的 agent）日常改代码不用开 PR，快速迭代
+- **代价**：**只要 agent 拿到了 owner 的凭据，整条③就形同虚设**
+  —— 它可以直推一个 CI 没跑过的 commit
+- **怎么收紧**（如果哪天不接受这个假设）：
+  把 `bypass_actors` 删掉，owner 也必须走 PR；
+  或者把 bypass 限定给某个具体的 GitHub App（`actor_type: "Integration"` + 该 App 的 id），
+  而不是给整个 admin 角色
+
+★ 换句话说：**这个仓库的门禁强度，取决于凭据的归属**。
+  把 owner 的 token 给 agent 图方便，就等于把 bypass 也一起给了。
+  想让门禁真的挡 agent，就用**权限更小的独立账号/App** 跑 agent，
+  让 owner 自己保留直推能力。
 
 ---
 
@@ -339,11 +412,17 @@ SEMGREP_BASELINE_COMMIT=origin/main bash scripts/security-scan.sh
 - 依赖扫描器首次运行要下漏洞库（NVD 库很大），CI 上已缓存，
   但离线环境仍跑不了。
 
-### 盲区 4：③ CI 门禁的远端裁决权还没拿到
+### 盲区 4：owner 的 bypass 让③存在一个「信任假设」
 
-工作流已经接好了（`.github/workflows/quality-gate.yml`，push + PR 都触发），
-但**还没在仓库设置里把三个 job 勾成 required status check**。
-在那之前，PR 仍能绕过 —— 门禁跑起来了，但最后一句话还没说。
+远端 required status check 已经配好了（见「远端门禁怎么配的」），
+**但 owner 被设为 `bypass_mode: always`** —— owner 能绕过全部规则直推 main。
+
+后果很直接：**只要 agent 拿的是 owner 的凭据，整条③就形同虚设** ——
+它可以直推一个 CI 没跑过的 commit。这不是配置疏漏，是有意的取舍
+（owner 日常改代码不必开 PR）。
+
+要让门禁真的挡 agent，得用**权限更小的独立账号 / GitHub App** 跑 agent，
+把 owner 的直推能力留在自己手里。详见上面「远端门禁怎么配的」末尾的信任假设一节。
 
 另外 `git push --no-verify` 可以绕过**本地**那条，
 **包括绕过被改掉的测试**（虽然护栏①会先挡一步，但那是 Claude Code 层面的，
