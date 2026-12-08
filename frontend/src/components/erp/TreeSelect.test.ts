@@ -31,6 +31,7 @@ type TreeSelectProps = Partial<{
   checkStrictly: boolean;
   labelKey: string;
   childrenKey: string;
+  nodeKey: string;
 }>;
 
 /** 只关心「能卸载」这一件事，避免把 wrapper 的具体类型写死造成循环引用 */
@@ -167,6 +168,25 @@ describe("TreeSelect —— 透传给 el-tree-select 的属性", () => {
 
   it("checkStrictly 默认是 true（父子不关联）", () => {
     expect(treeOf(mountTree()).props("checkStrictly")).toBe(true);
+  });
+});
+
+describe("TreeSelect —— nodeKey（节点主键字段名）", () => {
+  it("默认 node-key 是 id", () => {
+    expect(treeOf(mountTree()).props("nodeKey")).toBe("id");
+  });
+
+  it("★ 自定义 nodeKey 生效（后端树主键不叫 id 时靠它回显）", () => {
+    // 以前 node-key 是写死的 "id"，后端返回 deptId 时 el-tree-select 找不到节点，
+    // 选中项回显和高亮会直接失效（modelValue 传对也没用）。
+    expect(treeOf(mountTree({ nodeKey: "deptId" })).props("nodeKey")).toBe("deptId");
+  });
+
+  it("nodeKey 与 labelKey / childrenKey 互不影响", () => {
+    const wrapper = mountTree({ nodeKey: "deptId", labelKey: "name", childrenKey: "kids" });
+    const tree = treeOf(wrapper);
+    expect(tree.props("nodeKey")).toBe("deptId");
+    expect(tree.props("props")).toEqual({ label: "name", children: "kids" });
   });
 });
 
