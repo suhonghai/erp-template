@@ -327,6 +327,48 @@ class OpenApiContractTest {
     }
 
     @Test
+    @DisplayName("★ 契约自洽：所有 $ref 都能解析到真实存在的 schema")
+    void everyRefResolvesToAnExistingSchema() throws IOException {
+        JsonNode contract = loadContract();
+        Set<String> declared = new TreeSet<>();
+        contract.path("components").path("schemas").fieldNames()
+                .forEachRemaining(declared::add);
+
+        List<String> dangling = new ArrayList<>();
+        collectRefs(contract, declared, dangling);
+
+        assertThat(dangling)
+                .as("★ 契约里有指向不存在 schema 的 $ref —— "
+                        + "**任何 OpenAPI 工具（Swagger UI / oasdiff / 代码生成器）都加载不了这份契约**：\n%s",
+                        String.join("\n", dangling))
+                .isEmpty();
+    }
+
+    /**
+     * 递归收集契约里所有指向 components/schemas 的 $ref，并检查目标是否存在。
+     */
+    private static void collectRefs(JsonNode node, Set<String> declared, List<String> dangling) {
+        if (node.isObject()) {
+            node.fieldNames().forEachRemaining(key -> {
+                JsonNode value = node.get(key);
+                if ("$ref".equals(key) && value.isTextual()) {
+                    String ref = value.asText();
+                    if (ref.startsWith("#/components/schemas/")) {
+                        String name = ref.substring(ref.lastIndexOf('/') + 1);
+                        if (!declared.contains(name)) {
+                            dangling.add(ref);
+                        }
+                    }
+                } else {
+                    collectRefs(value, declared, dangling);
+                }
+            });
+        } else if (node.isArray()) {
+            node.forEach(child -> collectRefs(child, declared, dangling));
+        }
+    }
+
+    @Test
     @DisplayName("★ 每个 200 响应都套着统一响应包 ApiResponse")
     void everySuccessResponseUsesApiResponseEnvelope() throws IOException {
         JsonNode contract = loadContract();

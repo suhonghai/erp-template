@@ -56,6 +56,10 @@ SCALARS = {
 
 PENDING_PAGE_SCHEMAS = {}
 
+# ★ 枚举常量表 —— 由 collect_dtos() 填充。
+#   枚举直接内联成 string enum，不单独建 schema。
+ENUM_CONSTANTS = {}
+
 
 def java_type_to_schema(java_type: str):
     """把 Java 类型转成 OpenAPI schema（内联）。"""
@@ -89,8 +93,16 @@ def java_type_to_schema(java_type: str):
         elif t == "BigDecimal":
             s["format"] = "double"
         return s
+    # Void —— 返回体为空的场景（ResponseEntity<Void>）。
+    #   之前它落到下面的"自定义类型"分支，生成一个指向不存在 schema 的 $ref。
+    if t == "Void":
+        return {"description": "无返回体"}
+    # 枚举 → 内联 string enum（枚举名不单独建 schema）
+    simple = simple_name(t)
+    if simple in ENUM_CONSTANTS:
+        return {"type": "string", "enum": list(ENUM_CONSTANTS[simple])}
     # 自定义类型 → 引用 DTO schema
-    return {"$ref": "#/components/schemas/" + simple_name(t)}
+    return {"$ref": "#/components/schemas/" + simple}
 
 
 def simple_name(t: str) -> str:
@@ -99,14 +111,41 @@ def simple_name(t: str) -> str:
     return t.split(".")[-1]
 
 
+def parse_records(java_src: str):
+    """解析一个文件里的**所有** record：返回 [(类名, [(字段名, 类型, 是否必填)])]。
+
+    ★ 一个文件里可能有多个 record ——
+    #   例如 NotificationPreferenceUpdateRequest.java 里除了主 record，
+    #   还嵌着一个 PreferenceItem。只取第一个的话，契约就会引用一个不存在的 schema。
+    """
+    out = []
+    for m in re.finditer(r"\brecord\s+(\w+)\s*\((.*?)\)\s*\{", java_src, re.S):
+        name, body = m.group(1), m.group(2)
+        out.append((name, parse_fields(body)))
+    return out
+
+
 def parse_record(java_src: str):
     """解析 Java record 的组件：返回 [(字段名, 类型, 是否必填)]。"""
-    m = re.search(r"\brecord\s+(\w+)\s*\((.*?)\)\s*\{", java_src, re.S)
-    if not m:
+    records = parse_records(java_src)
+    if not records:
         return None, []
-    name, body = m.group(1), m.group(2)
-    fields = parse_fields(body)
-    return name, fields
+    return records[0]
+
+
+def parse_enums(java_src: str):
+    """解析文件里的枚举：返回 {枚举名: [常量名, ...]}。
+
+    ★ 枚举必须进契约 —— 否则引用它的字段会指向一个不存在的 schema
+    #   （NamespaceRole / NamespaceStatus / NamespaceType 等）。
+    """
+    out = {}
+    for m in re.finditer(r"\benum\s+(\w+)\s*\{([^}]*)\}", java_src, re.S):
+        name, body = m.group(1), m.group(2)
+        constants = re.findall(r"\b([A-Z][A-Z0-9_]*)\b\s*(?:\([^)]*\))?\s*[,;]?", body)
+        # 去掉 enum 自己的方法名误匹配（枚举里不会有大写常量之外的东西）
+        out[name] = sorted(set(constants))
+    return out
 
 
 def parse_fields(body):
@@ -134,7 +173,11 @@ def parse_fields(body):
             continue
         required = bool(re.search(r"@(NotBlank|NotNull|Size\([^)]*min\s*=\s*[1-9])", part))
         # 去掉注解
-        clean = re.sub(r"@\w+(\([^)]*\))?", "", part).strip()
+        # ★ 必须支持**全限定名**注解（@jakarta.validation.constraints.NotNull）——
+        #   只匹配 @\w+ 的话，`@jakarta` 被吃掉后剩下
+        #   `.validation.constraints.NotNull` 会混进类型里，
+        #   再被"去空格"压成 NotNullLong 这种不存在的类型名。
+        clean = re.sub(r"@[\w.]+(\([^)]*\))?", "", part).strip()
         cm = re.match(r"([\w<>,.\[\] ?]+)\s+(\w+)$", clean)
         if cm:
             ftype, fname = cm.group(1).strip(), cm.group(2)
@@ -142,42 +185,53 @@ def parse_fields(body):
     return fields
 
 
-def collect_dtos():
-    """收集所有 record DTO：{类名: [(字段, 类型, 必填)]}
+def iter_java_sources():
+    """遍历**所有模块**的 main 源码目录里的 .java 文件（顺序确定）。
 
-    ★ 除了 dto/ 目录下的独立文件，**Controller 内部定义的 record 也要收集** ——
-      例如 AccountMergeController 里的 `public record ConfirmMergeRequest(...)`，
-      漏了它契约就会引用一个不存在的 schema。
+    ★ 为什么扫描全部模块而不是只扫 dto/ 和 auth/：
+    #   契约里的 record 分布在 erp-app、erp-auth、erp-domain、erp-notification ……
+    #   只扫两三个目录的话，引用了别处定义的类型的字段就会指向不存在的 schema
+    #   （表现为契约**任何 OpenAPI 工具都加载不了**）。
+    ★ 目录顺序必须显式排序 —— os.walk 的子目录顺序依赖文件系统返回顺序，
+    #   macOS(APFS) 和 Linux(ext4) 不一样。不排序的话同一份代码
+    #   在两个平台生成的契约文件顺序不同，CI 上会误报「契约漂移」。
+    """
+    for module in sorted(os.listdir(BACKEND)):
+        main_java = os.path.join(BACKEND, module, "src", "main", "java")
+        if not os.path.isdir(main_java):
+            continue
+        for dirpath, dirs, files in os.walk(main_java):
+            dirs.sort()
+            for fn in sorted(files):
+                if fn.endswith(".java"):
+                    yield os.path.join(dirpath, fn)
+
+
+def collect_dtos():
+    """收集所有 record DTO 与枚举。
+
+    返回 (dtos, enums)：
+      dtos  —— {类名: [(字段, 类型, 必填)]}
+      enums —— {枚举名: [常量名, ...]}
+
+    ★ record 可能在任何地方定义：
+    #   · dto/ 目录下的独立文件
+    #   · Controller 内部（AccountMergeController 的 ConfirmMergeRequest）
+    #   · **同一个文件里的第二个 record**（NotificationPreferenceUpdateRequest 里的
+    #     PreferenceItem）—— 只取第一个会漏
     """
     dtos = {}
-    # Controller 内部定义的 record
-    for dirpath, dirs, files in os.walk(CTRL_DIR):
-        # ★ 目录顺序必须显式排序 —— os.walk 的子目录顺序依赖文件系统返回顺序，
-        #   macOS(APFS) 和 Linux(ext4) 不一样。不排序的话同一份代码
-        #   在两个平台生成的契约文件顺序不同，CI 上会误报「契约漂移」。
-        dirs.sort()
-        for fn in sorted(files):
-            if not fn.endswith(".java"):
+    enums = {}
+    for path in iter_java_sources():
+        src = open(path, encoding="utf-8").read()
+        for name, fields in parse_records(src):
+            if name in dtos:
                 continue
-            src = open(os.path.join(dirpath, fn), encoding="utf-8").read()
-            for m in re.finditer(r"\brecord\s+(\w+)\s*\(([^)]*)\)\s*\{", src):
-                name, body = m.group(1), m.group(2)
-                if name in dtos:
-                    continue
-                fields = parse_fields(body)
-                if fields:
-                    dtos[name] = fields
-    for d in (DTO_DIR, AUTH_DTO_DIR):
-        if not os.path.isdir(d):
-            continue
-        for fn in sorted(os.listdir(d)):  # ★ 目录项顺序也要排序
-            if not fn.endswith(".java"):
-                continue
-            src = open(os.path.join(d, fn), encoding="utf-8").read()
-            name, fields = parse_record(src)
-            if name:
+            if fields:
                 dtos[name] = fields
-    return dtos
+        for name, constants in parse_enums(src).items():
+            enums.setdefault(name, constants)
+    return dtos, enums
 
 
 def extract_params(src, start):
@@ -276,6 +330,59 @@ def collect_endpoints():
                     }
                     )
     return endpoints
+
+
+def collect_reachable_dtos(dtos, enums, endpoints):
+    """从 endpoint 的请求/响应类型出发，求 record 的**传递闭包**。
+
+    ★ 契约只描述**对外 API**。如果把源码里所有 record 都收进来，
+    #   内部实现类（RouteAuthorizationPolicy、TrackedEmitter、
+    #   AuthenticatedLoginContext 之类）也会变成 schema，
+    #   而它们的字段引用的是 HttpMethod / SseEmitter / PlatformPrincipal
+    #   这些框架类型 —— 于是产生悬空 $ref，
+    #   **任何 OpenAPI 工具（Swagger UI、oasdiff、代码生成器）都加载不了契约**。
+    ★ 泛型参数也要跟着走：List<UserResponse> 里的 UserResponse 同样要收。
+    """
+    containers = {"List", "Set", "Collection", "Iterable", "Map", "PageResponse", "ResponseEntity"}
+
+    def refs_of(t):
+        if not t:
+            return []
+        # 去掉泛型里嵌套的容器名，只留自定义类型
+        inner = re.sub(r"^[^<]*<", "", t.strip())
+        inner = inner.rstrip(">")
+        out = []
+        for part in re.split(r"[<>,?\s]+", inner):
+            part = part.strip()
+            if not part or part in SCALARS or part in containers:
+                continue
+            out.append(part)
+        return out
+
+    queue = []
+    for ep in endpoints:
+        if not ep["path"].startswith("/api"):
+            continue
+        queue.append(ep.get("body"))
+        queue.append(ep.get("returns"))
+        for prm in ep.get("path_params", []) + ep.get("query_params", []) + ep.get("file_params", []):
+            queue.append(prm[1])
+
+    reachable = {}
+    seen = set()
+    while queue:
+        t = queue.pop()
+        if not t:
+            continue
+        for name in refs_of(t):
+            if name in seen:
+                continue
+            seen.add(name)
+            if name in dtos and name not in reachable:
+                reachable[name] = dtos[name]
+                for _fname, ftype, _freq in dtos[name]:
+                    queue.append(ftype)
+    return reachable
 
 
 def build(dtos, endpoints):
@@ -502,9 +609,14 @@ def main():
     ap.add_argument("--check", action="store_true", help="只检查是否与当前代码一致")
     args = ap.parse_args()
 
-    dtos = collect_dtos()
+    dtos, enums = collect_dtos()
+    ENUM_CONSTANTS.clear()
+    ENUM_CONSTANTS.update(enums)
     endpoints = collect_endpoints()
-    doc = build(dtos, endpoints)
+    # ★ 只保留「从 endpoint 可达」的 record —— 契约描述的是对外 API，
+    #   内部实现类不该变成 schema（见 collect_reachable_dtos 的说明）。
+    reachable = collect_reachable_dtos(dtos, enums, endpoints)
+    doc = build(reachable, endpoints)
     yaml_text = to_yaml(doc)
     target = os.path.join(ROOT, "contracts", "openapi.yaml")
 

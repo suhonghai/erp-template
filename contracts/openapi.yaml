@@ -328,7 +328,7 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/Void'
+                      description: 无返回体
         '400':
           description: 参数或业务校验失败
         '401':
@@ -622,7 +622,7 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/Void'
+                      description: 无返回体
         '400':
           description: 参数或业务校验失败
         '401':
@@ -1004,7 +1004,7 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/Void'
+                      description: 无返回体
         '400':
           description: 参数或业务校验失败
         '401':
@@ -1274,7 +1274,7 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/Void'
+                      description: 无返回体
         '400':
           description: 参数或业务校验失败
         '401':
@@ -1336,7 +1336,7 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/Void'
+                      description: 无返回体
         '400':
           description: 参数或业务校验失败
         '401':
@@ -1367,7 +1367,7 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/Void'
+                      description: 无返回体
         '400':
           description: 参数或业务校验失败
         '401':
@@ -2363,7 +2363,7 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/Void'
+                      description: 无返回体
         '400':
           description: 参数或业务校验失败
         '401':
@@ -2394,7 +2394,7 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/Void'
+                      description: 无返回体
         '400':
           description: 参数或业务校验失败
         '401':
@@ -3335,7 +3335,7 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/Void'
+                      description: 无返回体
         '400':
           description: 参数或业务校验失败
         '401':
@@ -3366,7 +3366,7 @@ paths:
                 - type: object
                   properties:
                     data:
-                      $ref: '#/components/schemas/Void'
+                      description: 无返回体
         '400':
           description: 参数或业务校验失败
         '401':
@@ -3622,11 +3622,45 @@ components:
       required:
       - currentPassword
       - newPassword
+    CliWhoAmIResponse:
+      type: object
+      properties:
+        handle:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
     ConfirmMergeRequest:
       type: object
       properties:
         mergeRequestId:
-          $ref: '#/components/schemas/NotNullLong'
+          type: integer
+          format: int64
+    DeviceCodeResponse:
+      type: object
+      properties:
+        deviceCode:
+          type: string
+        userCode:
+          type: string
+        verificationUri:
+          type: string
+        expiresIn:
+          type: integer
+          format: int32
+        interval:
+          type: integer
+          format: int32
+    DeviceTokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+        error:
+          type: string
     DirectLoginRequest:
       type: object
       properties:
@@ -3680,7 +3714,11 @@ components:
         userId:
           type: string
         role:
-          $ref: '#/components/schemas/NamespaceRole'
+          type: string
+          enum:
+          - ADMIN
+          - MEMBER
+          - OWNER
       required:
       - userId
       - role
@@ -3700,7 +3738,11 @@ components:
         email:
           type: string
         role:
-          $ref: '#/components/schemas/NamespaceRole'
+          type: string
+          enum:
+          - ADMIN
+          - MEMBER
+          - OWNER
         createdAt:
           type: string
           format: date-time
@@ -3753,11 +3795,18 @@ components:
         displayName:
           type: string
         status:
-          $ref: '#/components/schemas/NamespaceStatus'
+          type: string
+          enum:
+          - ACTIVE
+          - ARCHIVED
+          - FROZEN
         description:
           type: string
         type:
-          $ref: '#/components/schemas/NamespaceType'
+          type: string
+          enum:
+          - GLOBAL
+          - TEAM
         avatarUrl:
           type: string
         createdBy:
@@ -3769,7 +3818,11 @@ components:
           type: string
           format: date-time
         currentUserRole:
-          $ref: '#/components/schemas/NamespaceRole'
+          type: string
+          enum:
+          - ADMIN
+          - MEMBER
+          - OWNER
         immutable:
           type: boolean
         canFreeze:
@@ -3821,11 +3874,18 @@ components:
         displayName:
           type: string
         status:
-          $ref: '#/components/schemas/NamespaceStatus'
+          type: string
+          enum:
+          - ACTIVE
+          - ARCHIVED
+          - FROZEN
         description:
           type: string
         type:
-          $ref: '#/components/schemas/NamespaceType'
+          type: string
+          enum:
+          - GLOBAL
+          - TEAM
         avatarUrl:
           type: string
         createdBy:
@@ -3884,16 +3944,6 @@ components:
           format: int64
         targetRoute:
           type: string
-    NotificationTarget:
-      type: object
-      properties:
-        targetType:
-          type: string
-        targetId:
-          type: integer
-          format: int64
-        targetRoute:
-          type: string
     PasswordResetConfirmRequest:
       type: object
       properties:
@@ -3928,6 +3978,15 @@ components:
         createdAt:
           type: string
           format: date-time
+    PreferenceItem:
+      type: object
+      properties:
+        category:
+          type: string
+        channel:
+          type: string
+        enabled:
+          type: boolean
     ProfileReviewMutationResponse:
       type: object
       properties:
@@ -4196,7 +4255,11 @@ components:
       type: object
       properties:
         role:
-          $ref: '#/components/schemas/NamespaceRole'
+          type: string
+          enum:
+          - ADMIN
+          - MEMBER
+          - OWNER
       required:
       - role
     UpdateProfileRequest:
@@ -4210,7 +4273,11 @@ components:
       type: object
       properties:
         status:
-          $ref: '#/components/schemas/ProfileUpdateStatus'
+          type: string
+          enum:
+          - APPLIED
+          - PARTIALLY_APPLIED
+          - PENDING_REVIEW
         message:
           type: string
         appliedFields:

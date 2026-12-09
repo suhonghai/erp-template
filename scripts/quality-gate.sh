@@ -79,6 +79,15 @@ run_backend() {
     bad "契约漂移：$(tail -1 /tmp/gate-contract.log)"
   fi
 
+  # ★ 破坏性变更检测：契约「和代码一致」不等于「对客户端安全」——
+  #   删接口、把必填字段改成可选、改字段类型，契约和代码都一致，但客户端会崩。
+  head_ "后端 · 契约破坏性变更（闸门②）"
+  if bash scripts/contract-breaking-check.sh >/tmp/gate-breaking.log 2>&1; then
+    ok "没有破坏性契约变更"
+  else
+    bad "契约破坏性变更（详见 /tmp/gate-breaking.log）"
+  fi
+
   if [ "$FAST" -eq 0 ]; then
     head_ "后端 · 覆盖率阈值（闸门④）"
     if bash scripts/coverage.sh >/tmp/gate-coverage.log 2>&1; then
