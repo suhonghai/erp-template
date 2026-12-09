@@ -22,7 +22,7 @@ const setting = {
   //简写
   abbreviation: "erp",
   //开发环境端口号
-  devPort: "8091",
+  devPort: "9527",
   //路由 base（hash 模式）
   publicPath: "",
   //copyright

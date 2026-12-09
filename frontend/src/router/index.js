@@ -134,13 +134,13 @@ export const asyncRoutes = [
       {
         path: "401",
         name: "Error401",
-        component: () => import("@/views/401"),
+        component: () => import("@/views/401.vue"),
         meta: { title: "401" },
       },
       {
         path: "404",
         name: "Error404",
-        component: () => import("@/views/404"),
+        component: () => import("@/views/404.vue"),
         meta: { title: "404" },
       },
     ],

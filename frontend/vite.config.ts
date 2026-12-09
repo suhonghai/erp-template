@@ -10,7 +10,7 @@ const stylesDir = path.join(srcDir, "styles");
 
 const appTitle = (setting as any).title || "vue-admin-better";
 const appAuthor = "vue-admin-better";
-const devPort = Number((setting as any).devPort) || 8091;
+const devPort = Number((setting as any).devPort) || 9527;
 const outputDir = (setting as any).outputDir || "dist";
 const assetsDir = (setting as any).assetsDir || "static";
 
