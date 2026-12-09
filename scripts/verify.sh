@@ -63,7 +63,7 @@ run_db() {
   applied=$(psql_ "SELECT count(*) FROM flyway_schema_history WHERE success")
   maxv=$(psql_ "SELECT max(version::int) FROM flyway_schema_history WHERE success")
   if [ -z "$applied" ]; then
-    bad "连不上数据库（容器 $PG_CONTAINER）"
+    bad "连不上数据库（容器 ${PG_CONTAINER}）"
     return
   fi
   [ "${failed:-1}" = "0" ] && ok "Flyway 无失败迁移（已应用 $applied 个，最高 V${maxv}）" \
@@ -165,7 +165,7 @@ except Exception:
     if [ "$c" = "404" ]; then
       ok "GET $ep → 404（已删除）"
     else
-      bad "GET $ep → $c（应该是 404，说明没删干净）"
+      bad "GET $ep → ${c}（应该是 404，说明没删干净）"
     fi
   done
 

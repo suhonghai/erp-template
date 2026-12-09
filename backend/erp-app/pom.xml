@@ -27,6 +27,12 @@
           ★ 不要为了让它变绿而往下调 —— 那是把门禁拆了。
         -->
         <jacoco.line.minimum>0.77</jacoco.line.minimum>
+        <!-- ★ 增量覆盖率阈值（只管本次改动的代码行）——
+             绝对值会被存量代码稀释：新加一堆不测的代码，只要仓库总覆盖率还
+             >0.77 就照样过。实测：往生产代码加 7 行没人测的代码，
+             绝对值门禁放行（80.03% ≥ 77%），增量门禁拦下（0% < 80%）。
+             ★ 只许升不许降。 -->
+        <jacoco.diff.line.minimum>0.80</jacoco.diff.line.minimum>
         <!-- 打开 jacoco check：本模块是门禁的实际执行者 -->
         <jacoco.check.skip>false</jacoco.check.skip>
     </properties>

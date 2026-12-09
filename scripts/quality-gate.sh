@@ -95,6 +95,15 @@ run_backend() {
     else
       bad "覆盖率未达标（详见 /tmp/gate-coverage.log）"
     fi
+
+    # ★ 增量覆盖率：只管「本次改动涉及的代码行」。
+    #   绝对值会被存量代码稀释 —— 新加一堆不测的代码照样过（实测放行过）。
+    head_ "后端 · 增量覆盖率（闸门④）"
+    if bash scripts/coverage-diff.sh >/tmp/gate-coverage-diff.log 2>&1; then
+      ok "$(grep -oE '增量覆盖率：[0-9.]+%' /tmp/gate-coverage-diff.log | head -1 || echo '增量覆盖率达标')"
+    else
+      bad "增量覆盖率不达标（详见 /tmp/gate-coverage-diff.log）"
+    fi
   else
     note "跳过覆盖率（--fast）"
   fi

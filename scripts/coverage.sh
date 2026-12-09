@@ -59,7 +59,7 @@ if [ "$MODE" = "build" ]; then
   ( cd "$BACKEND_DIR" && "${MVN_CMD[@]}" -B -pl erp-app -am verify )
   BUILD_RC=$?
   if [ "$BUILD_RC" -ne 0 ]; then
-    echo "✗ 构建失败（mvn 退出码 $BUILD_RC）—— jacoco check 门禁大概率也红了"
+    echo "✗ 构建失败（mvn 退出码 ${BUILD_RC}）—— jacoco check 门禁大概率也红了"
     echo "  继续解析已生成的报告，给出具体覆盖率数字……"
   fi
 else
