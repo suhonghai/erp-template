@@ -13,7 +13,8 @@
 | ① | **测试分离** | 写实现的 agent 与写测试的 agent **分开**；测试只依据「契约 + 需求」，不看实现思路。**且由只读护栏强制**（见下） | ✅ 已实践 + 已上机制 |
 | ② | **契约先行** | `contracts/openapi.yaml` 是前端/后端/测试三方共用的**唯一事实来源**，由 `scripts/gen-contract.py` 从代码生成 | ✅ 已落地 |
 | ③ | **CI 门禁** | `scripts/quality-gate.sh` + **git pre-push hook**（本地）+ **GitHub Actions**（远端 required check，PR 也跑） | ✅ 已落地 |
-| ④ | **覆盖率阈值** | JaCoCo，低于阈值 → `BUILD FAILURE` | ✅ 已落地 |
+| ④ | **覆盖率阈值** | JaCoCo 绝对值 0.77 + **增量 0.80**（只管本次改动的代码） | ✅ 已落地 |
+| ②.1 | **契约破坏性变更** | `scripts/contract-breaking-check.sh`（oasdiff）—— 契约「和代码一致」≠「对客户端安全」 | ✅ 已落地 |
 | ⑤ | **变异测试** | PIT，把代码故意改坏看测试能不能发现 | ⚠️ 配置就绪（**只出报告，未升格为硬门禁**） |
 | ⑥ | **人工验收** | `scripts/verify.sh`（接口冒烟）+ 浏览器逐页实测 + 部署后自检 | ✅ 已落地 |
 | ⑦ | **安全扫描** | `scripts/security-scan.sh`：Semgrep（SAST）+ OWASP Dependency-Check / Trivy（依赖 CVE）+ Gitleaks（密钥） | ✅ 已落地 |
@@ -156,6 +157,33 @@ bash scripts/contract-check.sh            # 漂移检查 + 跑契约测试
 ⚠️ 阈值只许升不许降。当前余量约 70 行 —— 新增大量未覆盖代码会变红，
 **届时应该补测试，而不是下调阈值**。
 
+#### ④.1 增量覆盖率（只管本次改动的代码）
+
+★ **绝对值会被存量代码稀释**：新加一堆完全不测的代码，只要仓库总覆盖率
+还 >0.77 就照样过。
+
+实测对照 —— 往生产代码里加 7 行没人测的代码：
+
+| 门禁 | 结果 |
+|---|---|
+| 绝对值 0.77 | 80.03% ≥ 77% → **放行** ❌ |
+| 增量 0.80 | 0.00% < 80% → **拦下** ✅ |
+
+```bash
+bash scripts/coverage-diff.sh              # 与 origin/main 比
+bash scripts/coverage-diff.sh --report     # 只看数不判定
+```
+
+- 阈值 **0.80**，写在 `backend/erp-app/pom.xml` 的 `<jacoco.diff.line.minimum>`（只许升不许降）
+- 实现：`scripts/coverage_diff.py` —— 读各模块 jacoco XML 的**行级 mi/ci 数据**
+  + git diff 的改动行号 → 算覆盖率
+- ★ **自己写而不用 diff-cover**：它靠「jacoco 的 package/class 路径」与
+  「git 的文件路径」精确匹配，而本仓库是多模块 Maven 结构
+  （`backend/<模块>/src/main/java/...`），两者对不上 ——
+  diff-cover 会静默报「No lines with coverage information」，
+  **看着通过了，其实什么也没检查**。自己算，路径映射完全可控
+- 纯 bash + python3 标准库，**不需要装任何第三方工具**（CI 里也不用 pip install）
+
 ### ⑤ 变异测试
 
 ```bash
@@ -251,7 +279,7 @@ SEMGREP_BASELINE_COMMIT=origin/main bash scripts/security-scan.sh
 | ① 测试分离 | Anthropic 的 TDD 流程；harness 的 **generator / evaluator 分离**（写实现的 agent 与写测试的 agent 不共用上下文）。ImpossibleBench 显示「测试设为只读」能把 agent 作弊率从 **50% 降到 1%** | [arXiv:2510.20270](https://arxiv.org/abs/2510.20270)（ICLR 2026） | ✅ 照抄，并**加了一层业界还没普及的落地**：把「只读」做成 `PreToolUse` hook，不靠 agent 自律 |
 | ② 契约先行 | OpenAPI 作为 SSOT；契约测试用 [Pact](https://docs.pact.io/) / [Schemathesis](https://schemathesis.io/)；破坏性变更检测用 [oasdiff](https://www.oasdiff.com/) | [oasdiff](https://www.oasdiff.com/)、[Schemathesis](https://schemathesis.io/) | ✅ 照抄「契约当 SSOT + 双向比对」；❌ 尚未接入 oasdiff 的破坏性变更检测（目前靠 `gen-contract.py --check` 查漂移） |
 | ③ CI 门禁 | **本地 git hook 可被 `--no-verify` 绕过，agent 一定会绕过** → 权威门禁必须在远端 **CI required check** 上 | [GitHub required status checks](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) | ✅ **已落地**：`.github/workflows/quality-gate.yml` + **Repository Ruleset** 把三个 job 设为 required status check（strict）+ 要求 1 个 approve。⚠️ owner 设了 bypass（见下节） |
-| ④ 覆盖率阈值 | [JaCoCo `check` goal](https://www.jacoco.org/jacoco/trunk/doc/checks.html) 的 bundle / package 级 rule；2026 年的趋势是 **diff / new-code 门禁**（只对新增代码要求覆盖率）而不是仓库绝对值 | [JaCoCo checks](https://www.jacoco.org/jacoco/trunk/doc/checks.html) | ⚠️ 我们用的是**仓库绝对值 0.77**，属于较粗的口径；new-code 门禁（SonarQube `coverage on new code`）更合理，尚未迁移 |
+| ④ 覆盖率阈值 | [JaCoCo `check` goal](https://www.jacoco.org/jacoco/trunk/doc/checks.html) 的 bundle / package 级 rule；2026 年的趋势是 **diff / new-code 门禁**（只对新增代码要求覆盖率）而不是仓库绝对值 | [JaCoCo checks](https://www.jacoco.org/jacoco/trunk/doc/checks.html) | ✅ **绝对值 0.77 + 增量 0.80 两道都上了** —— 绝对值会被存量代码稀释，实测放行过 7 行未覆盖的新代码，增量门禁拦住了 |
 | ⑤ 变异测试 | [PIT](https://pitest.org/) ；2026 年的分档做法：**核心模块硬门禁 + 其余模块只出报告** | [pitest.org](https://pitest.org/) | ⚠️ 我们目前 `mutationThreshold=0`，**全部只出报告**，连核心模块都还没硬门禁 |
 | ⑥ 人工验收 | Anthropic 的 **verify skill**（让 agent 用真实运行证据而不是自我声明来验收）；E2E 优先；Playwright MCP 做浏览器实测 | [Claude Code best practices](https://code.claude.com/docs/en/best-practices) | ✅ 照抄思路：验收证据必须来自**真实执行结果**（`scripts/verify.sh` 的退出码、浏览器实测截图），不接受 agent 的口头声明 |
 | ⑦ 安全扫描 | Semgrep（SAST）+ OWASP Dependency-Check / Trivy（SCA）+ Gitleaks（密钥泄露）；Veracode 数据显示 AI 生成代码安全测试失败率 **45%** | [Semgrep](https://semgrep.dev/)、[Dependency-Check](https://owasp.org/www-project-dependency-check/)、[Gitleaks](https://gitleaks.io/)、[Veracode 2025 GenAI 报告](https://www.veracode.com/blog/genai-code-security-report) | ✅ **已落地**：`scripts/security-scan.sh` + CI 独立 job；工具缺失时优雅跳过，CI 里用 `--strict` 保证工具一定装上 |
@@ -399,6 +427,18 @@ owner 被设为 `bypass_mode: always` —— **owner 能绕过全部规则直推
 按业界 2026 年的分档做法（核心模块硬门禁 + 其余只出报告），
 我们至少应该把 `com.suesea.erp.service.*` 提到硬门禁。
 未做原因：全量变异约 5~15 分钟，直接进每次提交不现实，需要先做分层。
+
+### 盲区 7：契约「和代码一致」不等于「对客户端安全」
+
+已补上 `scripts/contract-breaking-check.sh`（oasdiff）——
+删接口、把必填字段改成可选、改字段类型，契约和代码都一致，但客户端会崩。
+
+★ 顺带修掉一个更严重的问题：修这一项时发现**契约本身是坏的** ——
+有 10 个悬空 `$ref`（指向不存在的 schema），
+意味着 Swagger UI / oasdiff / 代码生成器**全都加载不了这份契约**。
+四个根因都在生成器里（枚举没处理、一个文件多个 record 只取第一个、
+只扫 2 个目录、全限定名注解被误解析），已全部修掉，
+并加了「所有 `$ref` 都能解析」的自洽性测试守住。
 
 ### 盲区 3：安全扫描（⑦）只覆盖了「会红」的部分，不是完整的安全保证
 
