@@ -38,6 +38,9 @@ jobs:
           # PR 用 merge commit（校验的是「合进去之后」的样子，也是分支保护检查的状态）；
           # push 用触发该次构建的 SHA。
           ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          # ★ 必须拿**完整历史** —— 破坏性变更检测要把当前契约和基线（origin/main）
+          #   的契约比一遍，浅克隆拿不到基线文件。
+          fetch-depth: 0
 
       - name: 安装 JDK 21
         uses: actions/setup-java@v4
@@ -46,6 +49,18 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: backend/**/pom.xml
+
+      - name: 安装 oasdiff（契约破坏性变更检测）
+        run: |
+          set -euo pipefail
+          # 从 Releases 取最新版（不硬编码版本号）
+          tag=$(curl -sSfL -H "Authorization: Bearer ${{ github.token }}" \
+            https://api.github.com/repos/Tufin/oasdiff/releases/latest \
+            | grep -o '"tag_name": *"v[^"]*"' | head -1 | sed 's/.*"v\([^"]*\)"/\1/')
+          echo "oasdiff version: $tag"
+          curl -sSfL "https://github.com/Tufin/oasdiff/releases/download/v${tag}/oasdiff_${tag}_linux_amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin oasdiff
+          oasdiff --version
 
       - name: 跑后端门禁
         run: bash scripts/quality-gate.sh --backend
