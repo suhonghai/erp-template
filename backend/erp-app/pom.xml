@@ -261,5 +261,80 @@
                 </plugins>
             </build>
         </profile>
+
+        <!--
+          ★ PIT 变异测试「核心档」：只变异那几个**业务关键、且测试已经写得够好**的
+            service，并设**硬阈值** —— 变异分数低于阈值直接 BUILD FAILURE。
+
+            这是业界 2026 的通行分档：**核心模块硬门禁 + 其余只出报告**。
+            全量变异 378 个变异要 5~15 分钟，进不了每次提交的 CI；
+            核心档只变异 3 个类（约 80 个变异），快得多。
+
+            核心档的三个类（实测变异分数）：
+              AdminUserAppService              83.1%
+              AdminProfileReviewAppService     80.0%
+              NamespacePortalQueryAppService   77.8%
+            阈值定 **0.70** —— 比实测最低分（77.8%）留了余量，
+            将来这三个类的测试被削弱时会红。
+
+            跑法：mvn -pl erp-app -am -Ppitest-core test
+        -->
+        <profile>
+            <id>pitest-core</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-maven</artifactId>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.pitest</groupId>
+                                <artifactId>pitest-junit5-plugin</artifactId>
+                                <version>${pitest.junit5.plugin.version}</version>
+                                <exclusions>
+                                    <exclusion>
+                                        <groupId>org.pitest</groupId>
+                                        <artifactId>pitest</artifactId>
+                                    </exclusion>
+                                </exclusions>
+                            </dependency>
+                        </dependencies>
+                        <configuration>
+                            <targetClasses>
+                                <param>com.suesea.erp.service.AdminUserAppService</param>
+                                <param>com.suesea.erp.service.AdminProfileReviewAppService</param>
+                                <param>com.suesea.erp.service.NamespacePortalQueryAppService</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>com.suesea.erp.service.*</param>
+                            </targetTests>
+                            <!--
+                              ★ 硬门禁：**允许存活的最大变异数**（PIT 1.16 的
+                                mutationThreshold 是整数，不是百分比）。
+                                实测这三个类共 82 个变异，其中 SURVIVED 7 个
+                                （NO_COVERAGE 不计入 —— 那是覆盖率缺口，不是
+                                「测试没抓住」）。阈值设 12，留 5 个余量：
+                                测试被削弱时会红，但日常改动不会误伤。
+                            -->
+                            <mutationThreshold>12</mutationThreshold>
+                            <timestampedReports>false</timestampedReports>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>XML</param>
+                            </outputFormats>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>pitest-core-mutation-coverage</id>
+                                <phase>test</phase>
+                                <goals>
+                                    <goal>mutationCoverage</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 </project>

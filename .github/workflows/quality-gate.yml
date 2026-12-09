@@ -65,6 +65,31 @@ jobs:
       - name: 跑后端门禁
         run: bash scripts/quality-gate.sh --backend
 
+  # ------------------------------------------------------------------ 变异测试
+  mutation:
+    name: 变异测试（核心档 · 硬门禁）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+      - name: 安装 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+
+      - name: 跑变异测试（核心档）
+        # ★ 只变异 3 个核心 service，实测约 2 分钟 —— 全量档（378 个变异、5~15 分钟）
+        #   进不了 CI，在本地用 `bash scripts/mutation.sh --full` 跑。
+        #   核心档设**硬门禁**：存活变异数超过阈值直接失败。
+        run: bash scripts/mutation.sh
+
   # ------------------------------------------------------------------ 前端
   frontend:
     name: 前端门禁（单元测试 + 类型检查）

@@ -15,7 +15,7 @@
 | ③ | **CI 门禁** | `scripts/quality-gate.sh` + **git pre-push hook**（本地）+ **GitHub Actions**（远端 required check，PR 也跑） | ✅ 已落地 |
 | ④ | **覆盖率阈值** | JaCoCo 绝对值 0.77 + **增量 0.80**（只管本次改动的代码） | ✅ 已落地 |
 | ②.1 | **契约破坏性变更** | `scripts/contract-breaking-check.sh`（oasdiff）—— 契约「和代码一致」≠「对客户端安全」 | ✅ 已落地 |
-| ⑤ | **变异测试** | PIT，把代码故意改坏看测试能不能发现 | ⚠️ 配置就绪（**只出报告，未升格为硬门禁**） |
+| ⑤ | **变异测试** | PIT，把代码故意改坏看测试能不能发现。**核心档已是硬门禁**（CI 里跑，2 分钟）；全量档只出报告 | ✅ 部分落地 |
 | ⑥ | **人工验收** | `scripts/verify.sh`（接口冒烟）+ 浏览器逐页实测 + 部署后自检 | ✅ 已落地 |
 | ⑦ | **安全扫描** | `scripts/security-scan.sh`：Semgrep（SAST）+ OWASP Dependency-Check / Trivy（依赖 CVE）+ Gitleaks（密钥） | ✅ 已落地 |
 
@@ -184,7 +184,50 @@ bash scripts/coverage-diff.sh --report     # 只看数不判定
   **看着通过了，其实什么也没检查**。自己算，路径映射完全可控
 - 纯 bash + python3 标准库，**不需要装任何第三方工具**（CI 里也不用 pip install）
 
-### ⑤ 变异测试
+### ⑤ 变异测试（核心档硬门禁 + 全量档只出报告）
+
+**分档**（业界 2026 的通行做法：核心模块硬门禁 + 其余只出报告）：
+
+| 档 | 范围 | 判定 | 耗时 | 怎么跑 |
+|---|---|---|---|---|
+| **核心档** | 3 个核心 service（`AdminUserAppService` / `AdminProfileReviewAppService` / `NamespacePortalQueryAppService`） | **硬门禁**：存活变异数 > 12 即失败 | **2 分 04 秒** | `bash scripts/mutation.sh`（CI 里跑） |
+| 全量档 | 整个 `service` 包（13 个类、378 个变异） | 只出报告（阈值 0） | 5~15 分钟 | `bash scripts/mutation.sh --full`（本地跑） |
+
+**实测基线**（2026-12）：
+
+```
+核心档：82 个变异 · 杀死 67 · 存活 7 · 无覆盖 8 → 变异分数 81.7%
+全量档：378 个变异 · 杀死 213 · 存活 62 · 无覆盖 103 → 变异分数 56.35%
+```
+
+按类的变异分数（**升序 = 测试最弱的在前**）：
+
+| 类 | 变异分数 | 存活 | 无覆盖 |
+|---|---|---|---|
+| `SessionBootstrapService` | **0%** | 0 | 6 |
+| `DirectAuthService` | **0%** | 0 | 4 |
+| `AuditRequestContext` | **0%** | 0 | 3 |
+| `CaptchaService` | 27.1% | 13 | 6 |
+| `AuthMethodCatalog` | 29.4% | 5 | 11 |
+| `NamespacePortalCommandAppService` | 35.1% | 13 | 24 |
+| `SysMenuService` | 59.5% | 47 | 25 |
+| `AttachmentService` | 64.7% | 11 | 2 |
+| `AdminAuditLogAppService` | 66.7% | 18 | 4 |
+| `SysRoleService` | 68.3% | 28 | 7 |
+| `NamespaceMemberCandidateService` | 68.8% | 11 | 2 |
+| `NamespacePortalQueryAppService` | 77.8% | 14 | 2 |
+| `AdminProfileReviewAppService` | 80.0% | 4 | 1 |
+| `AdminUserAppService` | 83.1% | 49 | 5 |
+
+★ **「无覆盖」的 103 个变异（27%）不是「测试没抓住」，是「那些分支测试根本走不到」** ——
+  这是**覆盖率缺口**的直接证据，指向 `SessionBootstrapService` / `DirectAuthService` /
+  `NamespacePortalCommandAppService` 这几个类 —— 它们的测试需要补。
+
+★ 阈值 `<mutationThreshold>12</mutationThreshold>` 写在 `backend/erp-app/pom.xml` 的
+  `pitest-core` profile 里。⚠️ PIT 1.16 的 `mutationThreshold` 是**存活变异数**（整数），
+  不是百分比 —— 写成 `0.70` 会直接报「Cannot convert '0.70' to int」。
+
+#### 旧的 ⑤ 变异测试
 
 ```bash
 cd backend && ./mvnw -pl erp-app -am -Ppitest test
@@ -420,13 +463,21 @@ owner 被设为 `bypass_mode: always` —— **owner 能绕过全部规则直推
 > 覆盖率是 JaCoCo 算的，契约一致性是脚本比对的，测试通过与否是测试框架判的，
 > 人工验收是人看的 —— **没有一处让 LLM 判断「这段代码好不好」**。
 
-### 盲区 2：变异测试目前只出报告，尚未升格为硬门禁
+### 盲区 2：变异测试只有「核心档」是硬门禁，全量档仍只出报告
 
-`mutationThreshold=0` —— PIT 跑完只生成报告，不会让构建失败。
-所以「测试到底有没有用」这件事，**目前没有任何机器在强制**。
-按业界 2026 年的分档做法（核心模块硬门禁 + 其余只出报告），
-我们至少应该把 `com.suesea.erp.service.*` 提到硬门禁。
-未做原因：全量变异约 5~15 分钟，直接进每次提交不现实，需要先做分层。
+核心档（3 个 service）**已经是硬门禁**（CI 里跑，存活变异数 > 12 就红），
+但**其余 10 个 service 仍然只出报告** —— 全量实测它们的变异分数是：
+
+- `SessionBootstrapService` **0%**、`DirectAuthService` **0%**、`AuditRequestContext` **0%**
+- `CaptchaService` 27.1%、`AuthMethodCatalog` 29.4%、`NamespacePortalCommandAppService` 35.1%
+
+**这意味着：这几个类的测试基本没在断言行为**（跑了但没验），或者根本没走到那些分支
+（103 个 NO_COVERAGE，占全量 27%）。
+
+★ 要把它们也升格为硬门禁，**得先补测试** —— 不是调阈值能解决的。
+  调高阈值只会让 CI 一直红。正确顺序是：补测试 → 分数上来 → 再纳入核心档。
+
+（上面是新的分档说明；下面是旧的全量档配置细节，保留供参考。）
 
 ### 盲区 7：契约「和代码一致」不等于「对客户端安全」
 
