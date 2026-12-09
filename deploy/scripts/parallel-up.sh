@@ -51,7 +51,7 @@ cat <<EOF
 Integration environment is running:
   Worktree: $INTEGRATION_DIR
   Web UI:   http://localhost:3000
-  Backend:  http://localhost:8080
+  Backend:  http://localhost:8090
 
 Next steps:
   1. Open http://localhost:3000

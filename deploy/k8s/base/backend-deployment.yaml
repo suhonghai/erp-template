@@ -19,7 +19,7 @@ spec:
           image: ghcr.io/your-org/erp-server:edge
           imagePullPolicy: IfNotPresent
           ports:
-            - containerPort: 8080
+            - containerPort: 8090
               name: http
           env:
             - name: SPRING_PROFILES_ACTIVE

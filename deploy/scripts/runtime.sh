@@ -307,7 +307,7 @@ case "$COMMAND" in
     cat <<EOF
 Erp runtime started.
 Web UI: $PUBLIC_URL
-Backend API: http://localhost:8080
+Backend API: http://localhost:8090
 Runtime dir: $ERP_HOME
 Stop with:
   curl -fsSL $ERP_RAW_BASE/scripts/runtime.sh | sh -s -- down$HOME_ARG

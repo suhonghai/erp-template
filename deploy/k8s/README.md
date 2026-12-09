@@ -108,13 +108,13 @@ kubectl wait --for=condition=ready pod --all -n erp --timeout=300s
 
 ```bash
 # 前端
-kubectl port-forward svc/erp-web -n erp 8080:80
+kubectl port-forward svc/erp-web -n erp 9527:80
 
 # 后端 API
-kubectl port-forward svc/erp-server -n erp 8081:8080
+kubectl port-forward svc/erp-server -n erp 8081:8090
 ```
 
-访问 http://localhost:8080
+访问 http://localhost:9527
 
 **方式二：Ingress 域名访问**
 
@@ -138,7 +138,7 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐  │
 │  │   (前端)    │  │  server     │  │    (扫描器)         │  │
 │  │   :80       │  │  (后端)     │  │     :8000           │  │
-│  └─────────────┘  │   :8080     │  └─────────────────────┘  │
+│  └─────────────┘  │   :8090     │  └─────────────────────┘  │
 │                   └──────┬──────┘                            │
 │                          │                                   │
 │         ┌────────────────┴────────────────┐                  │

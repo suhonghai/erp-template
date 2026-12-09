@@ -243,7 +243,7 @@ web        healthy
 
 ```bash
 # 后端健康
-curl -fsS http://127.0.0.1:8080/actuator/health
+curl -fsS http://127.0.0.1:8090/actuator/health
 
 # HTTPS 入口
 curl -fsS https://你的域名/actuator/health

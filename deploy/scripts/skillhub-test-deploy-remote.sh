@@ -190,5 +190,5 @@ if [[ -z "${web_port}" ]]; then
   web_port="80"
 fi
 
-curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null
+curl -fsS http://127.0.0.1:8090/actuator/health >/dev/null
 curl -fsS "http://127.0.0.1:${web_port}/nginx-health" >/dev/null

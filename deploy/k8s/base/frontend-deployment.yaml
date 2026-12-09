@@ -20,7 +20,7 @@ spec:
           imagePullPolicy: IfNotPresent
           env:
             - name: ERP_API_UPSTREAM
-              value: http://erp-server:8080
+              value: http://erp-server:8090
           ports:
             - containerPort: 80
               name: http

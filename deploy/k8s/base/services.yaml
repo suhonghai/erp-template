@@ -9,7 +9,7 @@ spec:
     app.kubernetes.io/name: erp-server
   ports:
     - name: http
-      port: 8080
+      port: 8090
       targetPort: http
 
 ---

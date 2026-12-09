@@ -16,7 +16,7 @@ spec:
               service:
                 name: erp-server
                 port:
-                  number: 8080
+                  number: 8090
           - path: /
             pathType: Prefix
             backend:

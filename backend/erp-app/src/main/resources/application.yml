@@ -1,5 +1,7 @@
 server:
-  port: 8080
+  # ★ 8090 而不是 Spring 默认的 8080 —— 8080 是平台项目占用的端口。
+  #   容器编排里的映射也跟着改（deploy/docker-compose.release.yml）。
+  port: 8090
   shutdown: graceful
   forward-headers-strategy: framework
   servlet:

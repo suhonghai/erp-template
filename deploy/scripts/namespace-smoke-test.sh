@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-BASE_URL="${1:-http://localhost:8080}"
+BASE_URL="${1:-http://localhost:8090}"
 PASS=0
 FAIL=0
 USER_COOKIE="$(mktemp)"

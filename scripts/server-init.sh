@@ -17,7 +17,7 @@
 #   --http-port <端口>    宿主 nginx 对外 HTTP 端口（默认 80）
 #   --https-port <端口>   宿主 nginx 对外 HTTPS 端口（默认 443）
 #   --web-port <端口>     web 容器对外端口（默认读 deploy/.env，取 80）
-#   --api-port <端口>     server 容器对外端口（默认读 deploy/.env，取 8080）
+#   --api-port <端口>     server 容器对外端口（默认读 deploy/.env，取 8090）
 #   --ssh-port <端口>     SSH 端口（防火墙放行用，默认 22）
 #   --skip-docker         跳过 Docker 安装
 #   --skip-nginx          跳过 Nginx 安装
@@ -39,7 +39,7 @@
 # 依赖：bash、curl、openssl（自签证书）、systemctl（systemd 发行版）
 # ★ 本脚本不硬编码任何密码 / 密钥；证书私钥只落在本机，权限 600。
 # ★ 本脚本不会改你的业务代码，只改服务器环境。
-# ★ 端口：web / server 容器端口跟 deploy/.env.release.example 一致（WEB_PORT=80、API_PORT=8080），
+# ★ 端口：web / server 容器端口跟 deploy/.env.release.example 一致（WEB_PORT=80、API_PORT=8090），
 #   但宿主 nginx 要占 80 / 443 —— 两者不能撞。装宿主 nginx 前请把 deploy/.env 的
 #   WEB_PORT 改成空闲端口（比如 8092），脚本会检查并拦下来。
 
@@ -164,7 +164,7 @@ if [ -z "$WEB_PORT" ]; then
   WEB_PORT=$(env_get WEB_PORT 80)
 fi
 if [ -z "$API_PORT" ]; then
-  API_PORT=$(env_get API_PORT 8080)
+  API_PORT=$(env_get API_PORT 8090)
 fi
 
 # 宿主 nginx 和 web 容器不能抢同一个端口（抢了 nginx 会把请求转回自己，死循环）

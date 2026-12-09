@@ -14,7 +14,7 @@ set -eu
 TPL_DIR="${NGINX_TPL_DIR:-/etc/nginx/tpl}"
 OUT="${NGINX_CONF_OUT:-/etc/nginx/conf.d/default.conf}"
 
-: "${ERP_API_UPSTREAM:=http://server:8080}"
+: "${ERP_API_UPSTREAM:=http://server:8090}"
 : "${ERP_SSL_CERT_PATH:=}"
 : "${ERP_SSL_KEY_PATH:=}"
 : "${ERP_SSL_SERVER_NAME:=_}"
