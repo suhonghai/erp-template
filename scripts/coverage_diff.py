@@ -71,6 +71,14 @@ def load_jacoco(report_paths, repo_root):
         if not os.path.isfile(report):
             continue
         try:
+            # ★ 这里解析的是 **JaCoCo 自己生成的覆盖率报告**（本地 mvn 构建产物），
+            #   不是任何外部输入 —— 攻击者要先控制构建才能利用 XXE。
+            #   而且 Python 的 ElementTree 默认**不解析外部实体**（DTD external entity），
+            #   实际风险很低。
+            #   ★ 不用 defusedxml 是为了保持「零第三方依赖」——
+            #     CI 里不用 pip install，脚本只用 python3 标准库。
+            # ★ nosemgrep 必须**紧贴**违规行才生效（隔一行就失效）
+            # nosemgrep: python.lang.security.use-defused-xml-parse.use-defused-xml-parse
             root = ET.parse(report).getroot()
         except ET.ParseError as e:
             print(f"  ! 解析 {report} 失败：{e}", file=sys.stderr)
