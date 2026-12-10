@@ -2,16 +2,17 @@
 
 > **基础设施 + 前端公用组件 + 一键部署 + 质量门禁。业务功能不内置，按需开发。**
 >
-> 这是**总入口**。详细的约定在子目录里，改对应部分前**必须先读**（见下表）——
-> 那里有完整的硬约束清单、踩过的坑和可复制代码。
+> 这是**总入口**。改代码前**必须先读**对应的那份（见下表）——
+> 那里才有完整的硬约束正文、踩过的坑和可复制代码。
 
 ## 一、动手前必读
 
 | 你要改什么 | 必读 |
 |---|---|
-| 后端（Controller / Service / 实体 / 迁移 / 鉴权） | **[backend/AGENTS.md](backend/AGENTS.md)** —— 14 条硬约束 + 13 个踩过的坑 |
-| 前端（页面 / 组件 / store / 路由 / 权限） | **[frontend/AGENTS.md](frontend/AGENTS.md)** —— 前端约定 + 坑 |
-| 新建一个业务模块（从零到能跑） | **[docs/extend.md](docs/extend.md)** —— 步骤、文件位置、菜单与权限码 SQL、契约 |
+| 后端（Controller / Service / 实体 / 迁移 / 鉴权） | **[backend/AGENTS.md](backend/AGENTS.md)** |
+| 前端（页面 / 组件 / store / 路由 / 权限） | **[frontend/AGENTS.md](frontend/AGENTS.md)** |
+| 从零建一个业务模块（步骤、文件位置、菜单与权限码 SQL） | **[docs/extend.md](docs/extend.md)** |
+| 新页面要手机 / 平板 / PC 都能用 | **[docs/responsive.md](docs/responsive.md)** —— 写法建议（含实测数据，**不是门禁**） |
 | 部署 / HTTPS / 备份恢复 | **[docs/deploy.md](docs/deploy.md)** |
 | 门禁为什么这么设、阈值怎么调 | **[docs/quality-gate.md](docs/quality-gate.md)** |
 
@@ -20,45 +21,56 @@
 
 ---
 
-## 二、不可协商的硬约束（违反会直接出事）
+## 二、跨前后端必须对齐的 6 条
 
-### 后端
+这几条**两边都会踩**，所以放总入口；展开说明在子目录那份里。
 
-1. **已执行过的 Flyway 迁移文件，一个字都不能改** —— 改了就 checksum mismatch，
-   **容器直接起不来**。要改就追加新迁移（下一个版本号是 `V80`）。
-2. **迁移版本号必须连续**，不能跳号（`FlywayMigrationGuardrailTest` 会拦）。
-3. **改了后端接口 → 必须重新生成契约**：`python3 scripts/gen-contract.py`。
-   契约测试做**双向比对**（契约有代码没有 / 代码有契约没有，都失败），不重新生成一定挂。
-4. **`RouteSecurityPolicyRegistry` 的规则顺序敏感** —— 新规则必须排在
-   `/api/v1/admin/**` 这类通配规则**之前**，否则会被抢先匹配。
-5. **鉴权是 Spring Session + Cookie，浏览器登录没有 token** —— 别自己加 token 逻辑。
-6. **分页后端 0 基、前端 `el-pagination` 1 基** —— 用 `toPageParams()` 换算，别手写 `page - 1`。
-7. **金额用 `BigDecimal`，在领域层算** —— 不要在 SQL 里算。
-8. **状态流转写在领域服务里** —— Controller 只做参数校验和响应封装。
-9. **domain 层不依赖 infra** —— 端口接口放 domain，实现放 infra。
-
-### 前端
-
-10. **是 Pinia，不是 Vuex**（Vuex 已全部移除）。
-11. **`v-permissions` 必须在 `main.ts` 里 `app.use(permissions)`** —— 没注册的话
-    按钮不会按权限码隐藏，权限形同虚设。
-12. **`hidden` 要放路由对象的顶层，不能放 `meta` 里** —— 侧边栏读的是 `item.hidden`。
-    放 `meta` 里菜单照样显示。
-13. **4xx 一律不重试** —— 只有 5xx 和网络错误才重试；登录接口一次都不重试。
-14. **密码校验必须与后端 `PasswordPolicyValidator` 完全一致**（≥8 位 + ≥3 种字符类型），
-    两边不一致会出现「前端过了后端拒」。
-15. **动态组件加载用 `import.meta.glob`** —— 变量式动态 import Vite 无法静态分析。
-
-### 通用
-
-16. **别用 `pickBy` 过滤请求参数** —— 它会把 `0` 和 `false` 一起丢掉（`status=0` 的筛选条件就没了）。
-17. **生产代码禁用 `LocalDateTime.now()`** —— 用 `Instant` + 注入的 `Clock`
-    （`BackendTimeGuardrailTest` 会拦）。
-18. **首次启动创建的账号（管理员等）不会被覆盖** —— 改配置对已有的库不生效。
+1. **改了后端接口 → 立刻 `python3 scripts/gen-contract.py` 重新生成契约**。
+   契约是前后端唯一的真相来源，契约测试做**双向比对**（契约有代码没有 / 代码有契约没有，都失败）。
+2. **分页基号不同**：后端 `PageRequest.of(page, size)` 是 **0 基**，前端 `el-pagination` 是 **1 基**
+   —— 换算只走 `toPageParams()`，两边别各写一套。
+3. **菜单是后端驱动的**：前端路由 = `GET /api/v1/auth/menu` 的菜单树转换来的。
+   加了前端页面但没在 `sys_menu` 插记录 → 侧边栏没有入口。
+4. **响应包统一 `{code, msg, data, timestamp, requestId}`** —— 成功看 `code` 字段，不是 HTTP 200。
+5. **权限码由 `GET /api/v1/auth/me` 的 `permissions` 下发**，前端按 `meta.permissions` / `v-permissions` 消费。
+6. **端口**：前端 dev **9527**，后端 dev **8090**。改端口要同步四处：
+   `application.yml` 的 `server.port`、`setting.config.js` 的 `devPort`、
+   `vite.config.ts` 的代理目标、compose 与 K8s 编排里的映射。
 
 ---
 
-## 三、常用命令
+## 三、后端硬约束清单（★ 正文见 [backend/AGENTS.md](backend/AGENTS.md) 第五节）
+
+子目录那份列了 **14 条**，这里摘最容易踩的 **10 条**供你对照 ——
+**细节、原因和正确写法看子目录那份**：
+
+1. 已执行的 **Flyway 迁移内容一个字都不能改** → 改了就 checksum mismatch，**容器直接起不来**。
+   （**文件名可以改**，但已部署的库要跑一次 `flyway repair` 更新 description，且改完要 `mvn clean`。）
+   下一个版本号 `V81`。
+2. **迁移版本号必须连续**，不能跳号。
+3. domain 端口的 **`save` 不能声明 `void`** → 两个父接口签名冲突，编译不过。
+4. **`@Modifying` 批量删除的返回类型只能是 `void` / `int` / `Integer`**，不能写 `long`。
+5. **状态流转写在领域服务里**，Controller 只做参数校验和响应封装。
+6. **金额用 `BigDecimal`，在领域层算**，不要在 SQL 里算。
+7. **`RouteSecurityPolicyRegistry` 规则顺序敏感** —— 具体规则必须排在 `/api/v1/admin/**` 之前；通配写 `/**`，**不写 `{/**}`**（那样会静默失效）。
+8. **domain 层不依赖 infra** —— 端口接口放 domain，实现放 infra。
+9. **生产代码禁用 `LocalDateTime.now()`** —— 用 `Instant` + 注入的 `Clock`。
+10. **首次启动创建的账号不会被覆盖** —— 改配置对已有的库不生效。
+
+## 四、前端硬约束清单（★ 正文见 [frontend/AGENTS.md](frontend/AGENTS.md)）
+
+1. **是 Pinia，不是 Vuex**；`main.ts` 里必须先 `app.use(createPinia())` 再 `app.use(router)`。
+2. **`v-permissions` 必须在 `main.ts` 里 `app.use(permissions)`** —— 没注册则全项目按钮权限失效。
+3. **`hidden` 要放路由对象顶层，不能放 `meta` 里** —— 侧边栏读的是 `item.hidden`。
+4. **4xx 一律不重试** —— 只有 5xx 和网络错误才重试；登录接口一次都不重试。
+5. **密码校验必须与后端 `PasswordPolicyValidator` 完全一致**（≥8 位 + ≥3 种字符类型），两边不一致会出现「前端过了后端拒」。
+6. **动态组件加载用 `import.meta.glob`** —— 变量式动态 import Vite 无法静态分析。
+7. **别用 `pickBy` 过滤请求参数** —— 它会把 `0` 和 `false` 一起丢掉（`status=0` 的筛选条件就没了）。
+8. **别用 `@ts-ignore` / `as any` 绕过类型问题**。
+
+---
+
+## 五、常用命令
 
 ```bash
 # 质量门禁（提交前会自动跑，CI 上跑的是同一份脚本）
@@ -85,20 +97,7 @@ bash scripts/verify.sh               # 编译/测试/迁移/关键表/接口冒�
 
 ---
 
-## 四、端口
-
-| | 端口 |
-|---|---|
-| 前端 dev | **9527** |
-| 后端 dev | **8090** |
-| 容器编排对外 | `deploy/.env` 的 `WEB_PORT` / `API_PORT` |
-
-改端口要同步四处：`application.yml` 的 `server.port`、`frontend/src/config/setting.config.js` 的
-`devPort`、`frontend/vite.config.ts` 的代理目标、compose 与 K8s 编排里的映射。
-
----
-
-## 五、这个仓库不提供什么
+## 六、这个仓库不提供什么
 
 **业务模块**（订单 / 客户 / 商品 / 库存 / 应收应付 / 报表…）一个都不内置，
 **代码生成器**也没有，**单据 / 审批流 / 主数据引擎**也没有——

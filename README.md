@@ -86,7 +86,7 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
 ```
 erp-template/
 ├── CLAUDE.md                   ★ AI 助手的入口（Claude Code 自动加载，内含 @AGENTS.md 导入）
-├── AGENTS.md                   ★ 总入口：硬约束索引 + 不可协商的 18 条 + 常用命令
+├── AGENTS.md                   ★ 总入口：跨端必须对齐的 6 条 + 前后端硬约束索引 + 常用命令
 ├── frontend/                   Vue3 前端
 │   ├── src/views/index/        ★ 欢迎页（登录后你看到的页面）
 │   ├── src/views/login/        登录页（含图形验证码）
@@ -117,6 +117,7 @@ erp-template/
 ├── scripts/                    部署 / 备份 / 恢复 / 质量门禁脚本
 └── docs/
     ├── extend.md               二次开发指南（怎么加一个业务模块）
+    ├── responsive.md           响应式适配建议（手机 / 平板 / PC 三端）
     ├── deploy.md               裸机部署指南（含 HTTPS）
     ├── quality-gate.md         质量门禁怎么用
 ```
@@ -191,7 +192,7 @@ cd frontend && pnpm install && pnpm dev
 
 | 检查 | 落地方式 |
 |---|---|
-| **后端测试** | `./mvnw test`（503 个用例） |
+| **后端测试** | `./mvnw test`（514 个用例） |
 | **契约一致性** | `contracts/openapi.yaml` 自动生成 + **双向比对**（契约有代码没有 / 代码有契约没有，都失败） |
 | **契约破坏性变更** | `scripts/contract-breaking-check.sh`（oasdiff）—— 契约「和代码一致」≠「对客户端安全」：删接口、把必填改可选，客户端会崩 |
 | **覆盖率** | JaCoCo 绝对值 0.77 + **增量 0.80**（只管本次改动的代码行） |
@@ -242,18 +243,21 @@ bash scripts/contract-check.sh         # 校验一致性
 |---|---|
 | **全文搜索** | ⬜ `erp-search` 只有骨架，**没有对外端点** |
 | **菜单与前端路由双写** | ⬜ 菜单走后端 `sys_menu`（前端有静态 `asyncRoutes` 兜底）；加新页面时 `sys_menu` 的 component 路径要与前端实际路径对上 |
+| **业务页三端适配** | ⚠️ **布局外壳已适配**（手机/平板自动折叠侧边栏，登录页三级断点）；但**业务表格页仍是 PC 优先** —— 手机下表格会挤、操作按钮要横滚才够得着。写法建议见 [docs/responsive.md](docs/responsive.md)（是建议，不是门禁） |
 | **K8s 编排** | ⚠️ 文件在 `deploy/k8s/`，但**没有实测过**（非主要路径） |
 
 ---
 
 ## 来源与许可
 
-本模板基于两个开源项目改造：
+本模板基于两个开源项目改造（前端基线 MIT、后端与部署基线 Apache-2.0）。
 
-| 来源 | 用途 | 许可 |
-|---|---|---|
-| [vue-admin-better](https://github.com/zxwk1998/vue-admin-better)（Vue3 版） | 前端基线 | MIT |
-| [erp-me](https://github.com/suhonghai/erp-me) 的 `server/` + `deploy/` | 后端与部署基线 | Apache-2.0 |
+完整的**版权声明与许可证全文**见：
 
-许可证全文见 `deploy/LICENSE.frontend` 与 `deploy/LICENSE.backend`。
-★ 两个许可都允许商用闭源分发，**保留上游版权声明与 LICENSE 文件**。
+| 文件 | 许可 |
+|---|---|
+| `deploy/LICENSE.frontend` | MIT |
+| `deploy/LICENSE.backend` | Apache-2.0 |
+
+★ 两个许可都允许商用闭源分发，但都要求**保留上游版权声明**——
+  这部分以 LICENSE 文件为准，不要删改这两个文件。

@@ -78,7 +78,7 @@
 
 | 东西 | 约定 | 例（都是真实存在的类） |
 |---|---|---|
-| Flyway 迁移 | `V{序号}__{snake_case 描述}.sql` | `V80__sys_sales_order.sql` |
+| Flyway 迁移 | `V{序号}__{snake_case 描述}.sql` | `V81__sys_sales_order.sql` |
 | 领域包 | 小写单数 | `salesorder` |
 | 领域实体 | `<名>.java` | `SysMenu.java`、`SysRoleMenu.java` |
 | 状态枚举 | `<名>Status.java` | `SysMenuType.java` |
@@ -263,7 +263,7 @@ role（角色） → permission（权限码，如 system:user:create）
 ## 六、Flyway 迁移怎么写
 
 ```sql
--- V80__sys_sales_order.sql
+-- V81__sys_sales_order.sql
 CREATE TABLE sys_sales_order (
     id            BIGSERIAL PRIMARY KEY,
     order_no     VARCHAR(64)  NOT NULL,
@@ -280,10 +280,10 @@ CREATE UNIQUE INDEX uk_sys_sales_order_no ON sys_sales_order (order_no);
 ★ 规矩：
 - **只写 `CREATE` / `ALTER`**
 - 迁移文件名序号接着上一个 —— 查 `db/migration/` 里最大的 V 号
-  （★ 当前最大是 **V79**（`V79__restore_profile_menu.sql`）；
+  （★ 当前最大是 **V80**（`V80__rename_builtin_system_account.sql`）；
   `V77__remove_business_modules.sql` 删除了字典/参数/公告/部门岗位/主数据/单据/审批流，
   `V78__remove_remaining_demo_menus.sql` 清理残留演示菜单。
-  **下一个业务模块从 V80 开始**）
+  **下一个业务模块从 V81 开始**）
 - **已执行的迁移一个字都不能改**（Flyway 校验 checksum，改了启动即崩），
   要改结构就**追加新迁移**
 - 版本号必须**连续**（`FlywayMigrationGuardrailTest` 会守：跳号、重号、命名不规范都直接失败）
@@ -366,26 +366,30 @@ GET /api/v1/auth/menu（当前用户可见的 M/C 菜单树）
 
 ---
 
-## 八、新增业务模块必须一起做的 5 件事
+## 八、新增业务模块必须一起做的 6 件事
 
 ★ 漏一件的结果：接口能调但页面进不去 / 菜单看不到 / 按钮全灰 / 契约测试挂。
 
 | # | 做什么 | 落在哪 | 漏了会怎样 |
 |---|---|---|---|
-| 1 | 写 Flyway 迁移（版本号连续，已执行的不能改） | `backend/erp-app/src/main/resources/db/migration/V80__*.sql` | 表不存在 / 启动即崩 |
+| 1 | 写 Flyway 迁移（版本号连续，已执行的不能改） | `backend/erp-app/src/main/resources/db/migration/V81__*.sql` | 表不存在 / 启动即崩 |
 | 2 | 领域实体 + 端口（+ 状态枚举、领域服务） | `backend/erp-domain/.../domain/<模块>/` | 编译不过 |
 | 3 | infra 的 JPA 实现（端口实现） | `backend/erp-infra/.../infra/jpa/<模块>JpaRepository.java` | 装配不起来 |
 | 4 | AppService + Controller + DTO | `backend/erp-app/.../service/`、`.../dto/`、`.../controller/admin/` | 编译不过 |
 | 5 | **菜单记录 + 权限码**（`sys_menu` / `permission` / 两张授权表） | 同一个迁移文件里 | **接口能用，但侧边栏没有入口、按钮全灰** |
+| 6 | **在 `RouteSecurityPolicyRegistry` 注册新路由的鉴权规则** | `backend/erp-auth/.../policy/RouteSecurityPolicyRegistry.java` | 落到 `"/api/v1/admin/**"` 通配规则上 → **只要求登录、不校验角色** |
 
 ★ 第 5 条是最容易漏的：**菜单和权限码是元数据，不在 `contracts/openapi.yaml` 里**，
 契约测试不会提醒你，必须自己写迁移。
 
-★ 别忘了第 6 件（不在迁移里）：在 `RouteSecurityPolicyRegistry` 注册新路由的鉴权规则，
-否则新接口落到 `"/api/v1/admin/**"` 通配规则上，**只要求登录、不校验角色**。
+★ 第 6 条不在迁移里，也容易忘；注册时注意**具体规则要排在通配规则之前**。
 
 ★ 前端侧对应要做的：接口封装 `frontend/src/api/<模块>.ts` + 页面
 `frontend/src/views/<模块>/index.vue` + 在 `frontend/src/views/index/index.vue` 加快捷入口。
+
+★ **新页面还要能在手机上用** —— 表格操作列别写太宽、查询表单别用 inline、
+弹窗宽度写 `min(560px, 92vw)`。具体写法见
+[`responsive.md`](responsive.md)（**建议，不是门禁**，写坏了 CI 不会拦）。
 
 ---
 
@@ -429,7 +433,7 @@ bash scripts/contract-check.sh            # 漂移检查 + 跑契约测试
 2. **照抄现有的 `sys_*` 模块写法** —— 找 `SysMenuService` / `SysMenuController`，
    照它的结构写，不要自创风格
 3. **必须带测试** —— 单元测试放 `backend/erp-app/src/test/`
-4. **迁移脚本序号不能重、不能跳号** —— 先查 `db/migration/` 最大 V 号（当前 V79，下一个 V80）
+4. **迁移脚本序号不能重、不能跳号** —— 先查 `db/migration/` 最大 V 号（当前 V80，下一个 V81）
 5. **不加新依赖** —— 需要新依赖先问
 6. **前端用 Pinia + TypeScript** —— 不要写 Vuex，不要新写 `.js`
 7. **复用 `frontend/src/components/erp/` 的通用组件** —— 不要重写 CRUD 表格
