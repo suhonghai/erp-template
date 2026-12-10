@@ -215,23 +215,16 @@ Controller 用 `ok(messageKey, data)` 包装，不要自己 new `ApiResponse`。
 
 ## 六、加一个业务模块的标准流程
 
-以「订单」为例，**七模块结构已定，不要新建 Maven 模块**：
+★ 完整的步骤、文件位置、可复制代码见 **[../docs/extend.md](../docs/extend.md) 第八节**
+（那边是操作手册，这里只留不可协商的规则）。
 
-| # | 位置 | 内容 |
-|---|---|---|
-| 1 | `erp-domain/.../domain/order/` | 实体 `Order`、状态枚举 `OrderStatus`、端口 `OrderRepository`、领域服务 `OrderService`（状态机在这里） |
-| 2 | `erp-infra/.../infra/jpa/` | `OrderJpaRepository extends JpaRepository<Order, Long>, OrderRepository` |
-| 3 | `erp-app/.../dto/` | `OrderRequest` / `OrderResponse`（record） |
-| 4 | `erp-app/.../service/` | `OrderAppService`（用例编排） |
-| 5 | `erp-app/.../controller/admin/` | `OrderController`（校验 + 包装，不写业务） |
-| 6 | `erp-app/.../db/migration/` | `V80__sys_order.sql`（**必须是下一个连续版本号**） |
-| 7 | `erp-auth/.../policy/RouteSecurityPolicyRegistry.java` | 注册新路由的鉴权规则（**放在通配规则之前**） |
-| 8 | 前端 `src/views/order/index.vue` + `src/api/order.ts` | 页面 + 接口层（`toPageParams` 换算分页） |
-| 9 | 后端菜单表 | 插一条 `sys_menu` 记录，否则页面**在侧边栏里不出现** |
+两条最容易漏的：
 
-自测顺序：
-1. `./mvnw -pl erp-app -am test` —— 绿了再往下走
-2. 启后端 → 用 `admin` 账号登录 → 确认菜单出现、路由能跳、按钮权限按 `permissionCode` 生效
+1. **不要新建 Maven 模块** —— 七模块结构已定，业务代码放进对应的现有模块
+2. **菜单要在 `sys_menu` 插一条记录** —— 否则页面**在侧边栏里不出现**
+   （菜单是后端驱动的，见硬约束 #10）
+
+---
 
 ---
 
@@ -253,7 +246,10 @@ cd backend && ./mvnw -pl erp-app -am -Ppitest test
 
 - **JaCoCo**：真实门禁只设在 `erp-app`（`jacoco.line.minimum = 0.77`，`check.skip = false`）；
   其他模块只出报告。**阈值只许升不许降**。
-- **PIT**：`mutationThreshold` 故意设 0，先看报告不设硬门禁。
+  另有**增量覆盖率** `jacoco.diff.line.minimum = 0.80`（只管本次改动的代码行，
+  由 `scripts/coverage-diff.sh` 算）—— 绝对值会被存量代码稀释，两道都要满足。
+- **PIT**：分两档 —— `-Ppitest-core` 是**硬门禁**（核心 3 个 service，
+  存活变异数 > 12 即失败，CI 里跑）；`-Ppitest` 全量只出报告（慢，本地跑）。
 - **守卫测试**（改坏了会直接让 `mvn test` 失败）：
   - `FlywayMigrationGuardrailTest` —— 迁移版本唯一 / 连续 / 命名规范；并对 **V43** 的字面量做原文断言
     （**别改 V43，也别改断言里的字面量**，它必须与迁移文件逐字一致）

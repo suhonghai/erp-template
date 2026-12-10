@@ -73,6 +73,9 @@
 
 ## 二、命名约定
 
+★ **规则本身在 [`../backend/AGENTS.md`](../backend/AGENTS.md) 第四节**（那是硬约束，改代码前先看）。
+这里是一张**带真实例子的速查表**：
+
 | 东西 | 约定 | 例（都是真实存在的类） |
 |---|---|---|
 | Flyway 迁移 | `V{序号}__{snake_case 描述}.sql` | `V80__sys_sales_order.sql` |
@@ -461,21 +464,14 @@ bash scripts/verify.sh                    # 全量验收：编译+测试+迁移+
 
 ## 十一、常见坑
 
+★ **完整的坑清单在 [`../backend/AGENTS.md`](../backend/AGENTS.md) 第八节**，
+前端的在 [`../frontend/AGENTS.md`](../frontend/AGENTS.md)——
+那边是「不可协商的规则 + 每个坑的成因」，这里不重复。
+
+最常撞的三个：
+
 | 坑 | 怎么避免 |
 |---|---|
-| Controller 里写业务逻辑 / 状态被直接改 | Controller 只做参数校验与响应封装；状态迁移只能走领域服务 |
-| domain 依赖了 infra | 端口接口放 domain，实现放 infra |
-| 前端自己造权限判断 | 用 `v-permissions` + 后端 `@PreAuthorize` |
-| 迁移脚本重号 / 跳号 | 先查 `db/migration/` 最大 V 号（当前 V79） |
-| 改了已执行的迁移 | 永远不改老文件，追加新迁移 |
-| 加了接口忘了契约 | `python3 scripts/gen-contract.py` |
 | 页面写完了侧边栏没有入口 | `sys_menu` + `sys_role_menu` 都要插记录 |
 | 权限码写了但按钮全灰 | `permission` 插了没授给角色 → 补 `role_permission` |
-| 新接口只要求登录不校验角色 | `RouteSecurityPolicyRegistry` 里把新规则排在通配规则**之前** |
-| 金额用 double | 用 `BigDecimal` |
-| 库存扣减不幂等 | 走 `IdempotencyInterceptor` |
-| 分页页码差 1 | 后端 0-based，前端 1-based，用 `toPageParams()` 换算 |
-| 提交表单时 0 值丢失 | `request.ts` 里别用 `pickBy` |
-| Pinia store 解构丢响应性 | 整体用 `store.xxx` 或 `storeToRefs` |
-| 路由组件用变量式 import | Vite 无法静态分析，用 `import.meta.glob` |
-| 以为登录后有 token 可以存 / 引用已删除的业务类 | 没有 token，鉴权走 Session + Cookie；字典/参数/公告/部门岗位/主数据/单据/审批流都没有了 |
+| 加了接口忘了契约 | `python3 scripts/gen-contract.py` |

@@ -12,6 +12,21 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
 # 打开 http://localhost → 用 .env 里的管理员账号登录 → 看到欢迎页
 ```
 
+### 默认账号
+
+| 场景 | 账号 | 密码 |
+|---|---|---|
+| **本地开发**（local profile） | `admin` | `ChangeMe!2026` |
+| **容器 / 生产** | `admin` | `deploy/.env` 里的 `ERP_BOOTSTRAP_ADMIN_PASSWORD`（**模板里是占位符，必须改**） |
+
+- 生产部署时 `deploy/validate-release-config.sh` 会**拒绝**占位符密码，所以 `cp` 之后
+  第一件事就是改 `ERP_BOOTSTRAP_ADMIN_PASSWORD`。
+- 登录后**立刻改密码**（右上角头像 → 个人中心 → 修改密码）。
+- 另有两个内置测试账号 `local-user` / `local-admin`，它们**没有密码、不能登录**，
+  只是给本地开发占 user_id 用来绑角色和权限。
+- 想换管理员账号：改 `deploy/.env` 的 `ERP_BOOTSTRAP_ADMIN_USERNAME`，
+  但**只在首次启动时生效**（账号已存在就不会被覆盖）。
+
 > ★ **用 HTTP 调试时，`deploy/.env` 里的 `SESSION_COOKIE_SECURE` 必须保持 `false`**。
 > 设成 `true` 的话，浏览器收到带 `Secure` 的会话 cookie 后在 HTTP 下**不会回传**，
 > 表现是「登录接口返回 200，但页面立刻被踢回登录页」—— 很难查。
