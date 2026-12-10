@@ -10,7 +10,7 @@ import {
 /**
  * ★ 回归测试：主题色变量
  *
- *   上游的「主题风格」只切 body 上的 class，仓库里没有对应 CSS —— 点了没反应。
+ *   早期版本的「主题风格」只切 body 上的 class，仓库里没有对应 CSS —— 点了没反应。
  *   现在改成真正写 Element Plus 的 CSS 变量。
  *   其中 --el-color-primary-rgb 特别关键：EP 很多组件用它派生半透明色
  *   （rgba(var(--el-color-primary-rgb), .1)），不一起改的话

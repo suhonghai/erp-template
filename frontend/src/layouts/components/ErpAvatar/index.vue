@@ -44,9 +44,9 @@
 
         <el-divider></el-divider>
 
-        <!-- ★ ERP 模板改造点：删掉了上游的 6 个外链菜单项
+        <!-- ★ ERP 模板改造点：删掉了 6 个外链菜单项
              （GitHub / 码云 / Admin Pro / Admin Plus / Shop Vite / 好工作就业参考网）
-             —— 那些是上游作者的推广链接，ERP 交付物里不该带别人的地址 -->
+             —— 那些是原作者的推广链接，ERP 交付物里不该带别人的地址 -->
 
         <el-dropdown-item command="logout" class="dropdown-item logout-item">
           <!-- 直接使用图标组件 -->
@@ -118,7 +118,7 @@ const handleCommand = (command) => {
 };
 
 const personalCenter = () => {
-  // ★ ERP 模板改造点：上游这里是 "/personalCenter/personalCenter"，
+  // ★ ERP 模板改造点：早期版本这里是 "/personalCenter/personalCenter"，
   //   但那个页面在本 fork 里根本不存在（属于 Vue2 版仓库）→ 跳不过去。
   //   改为跳本模板的个人中心页 /profile
   router.push("/profile").catch(() => {
@@ -134,7 +134,7 @@ const logout = async () => {
   //   3) ★ 等后端登出接口返回再跳转 —— 后端要靠这个请求清掉 SESSION cookie
   //      （cookie 是 HttpOnly，前端删不掉）。如果先跳转再发请求，
   //      组件卸载会中断请求，cookie 清不掉 → 登录页请求验证码会带失效 cookie → 401。
-  //      本地这个请求通常 100ms 内完成，比上游的整页 reload（2 秒+）快得多。
+  //      本地这个请求通常 100ms 内完成，比整页 reload（2 秒+）快得多。
   userStore.resetAccessToken();
   await resetRouter();
   await userStore.logout().catch(() => {

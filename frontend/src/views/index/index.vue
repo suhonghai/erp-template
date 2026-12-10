@@ -8,10 +8,6 @@
           {{ today }}<span v-if="roleText"> · {{ roleText }}</span>
         </p>
       </div>
-      <el-button type="primary" plain :loading="checking" @click="checkHealth">
-        <el-icon><Refresh /></el-icon>
-        <span>刷新状态</span>
-      </el-button>
     </div>
 
     <!-- ============ 快捷入口 ============ -->
@@ -100,7 +96,6 @@ import { ElMessage } from 'element-plus'
 import {
   Key,
   List,
-  Refresh,
   User,
 } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
@@ -152,7 +147,6 @@ const greeting = computed(() => {
 })
 
 /* ---------------------------------------------------------------- 后端健康 */
-const checking = ref(false)
 const healthState = ref<{
   type: 'success' | 'danger' | 'info'
   text: string
@@ -160,7 +154,6 @@ const healthState = ref<{
 }>({ type: 'info', text: '检测中…' })
 
 async function checkHealth() {
-  checking.value = true
   try {
     const res = await fetch('/api/v1/health', { credentials: 'same-origin' })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -172,7 +165,7 @@ async function checkHealth() {
       detail: e instanceof Error ? e.message : '未知错误',
     }
   } finally {
-    checking.value = false
+    // 检测结束
   }
 }
 

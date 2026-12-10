@@ -45,7 +45,7 @@ describe("handleRoutes.resolveView —— 组件路径解析", () => {
   });
 
   it("★ glob 的 key 用的是项目根绝对路径（历史 bug：相对路径永远查不到）", () => {
-    // 上游写的是相对路径 glob，key 变成 "../views/xxx.vue"，
+    // 早期版本写的是相对路径 glob，key 变成 "../views/xxx.vue"，
     // 与 resolveView 里的 "/src/..." 查表对不上 —— 永远查不到组件。
     expect(resolveView("views/index/index")).toBeTruthy();
     expect(resolveView("views/login/index")).toBeTruthy();

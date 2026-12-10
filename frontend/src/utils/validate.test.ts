@@ -37,7 +37,7 @@ describe("validate.isPassword", () => {
   });
 
   it("★ 与后端 PasswordPolicyValidator 一致：8 位 + 3 类字符（回归）", () => {
-    // 上游模板这里只判 6 位，前端放行、后端拒绝 —— 用户点了才知道不合规
+    // 早期版本这里只判 6 位，前端放行、后端拒绝 —— 用户点了才知道不合规
     expect(isPassword("abc12!")).toBe(false); // 6 位，后端拒绝
     expect(isPassword("abc12!x")).toBe(false); // 7 位 → 仍应为 false
     expect(isPassword("abc12!xy")).toBe(true); // 8 位 + 3 类 → 通过

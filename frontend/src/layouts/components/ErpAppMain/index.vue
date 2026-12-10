@@ -1,7 +1,7 @@
 <template>
   <div v-if="routerView" class="app-main-container">
-    <!-- ★ ERP 模板改造点：删掉了上游的 GitHub 角标组件（ErpGithubCorner）——
-         那是上游作者的推广入口，ERP 交付物里不该带别人的 GitHub 链接 -->
+    <!-- ★ ERP 模板改造点：删掉了 GitHub 角标组件（ErpGithubCorner）——
+         那是原作者的推广入口，ERP 交付物里不该带别人的 GitHub 链接 -->
     <transition mode="out-in" name="fade-transform">
       <keep-alive :include="cachedRoutes" :max="keepAliveMaxNum">
         <router-view :key="key" class="app-main-height" />

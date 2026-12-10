@@ -26,7 +26,7 @@ const setting = {
   //路由 base（hash 模式）
   publicPath: "",
   //copyright
-  // ★ ERP 模板改造点：去掉上游作者署名，交付方自行填写
+  // ★ ERP 模板改造点：去掉原作者署名，交付方自行填写
   copyright: "",
   //是否显示页面底部自定义版权信息
   footerCopyright: true,

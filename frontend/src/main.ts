@@ -1,4 +1,15 @@
 import { createApp } from "vue";
+/*
+ * ★ Element Plus 的响应式工具类（hidden-xs-only / hidden-md-and-down …）
+ *
+ *   这些类定义在 element-plus/theme-chalk/display.css 里，而本项目是
+ *   **按需自动导入** Element Plus（unplugin-vue-components）——
+ *   按需导入只带组件样式，**不会**带进 display.css。
+ *   结果就是 `hidden-xs-only` 之类从来没生效过：
+ *   393px 下顶栏面包屑没隐藏，被 flex 压成一个「首」字。
+ *   → 这里显式引入（该文件只有工具类，无副作用）。
+ */
+import "element-plus/theme-chalk/display.css";
 import { createPinia } from "pinia";
 import App from "./App.vue";
 import router from "./router";
@@ -17,7 +28,7 @@ import { restorePrimaryColor } from "@/utils/theme";
 // ★ ERP 模板改造点：删掉了 mock 引入 —— mock 目录已整体移除（前端连真后端）。
 
 /**
- * @description ★ ERP 模板改造：上游是「生产环境默认都使用 mock」——
+ * @description ★ ERP 模板改造：早期版本是「生产环境默认都使用 mock」——
  *   本模板反过来 —— 生产环境连真后端，mock 默认关闭。
  *   确实要 mock 时设 VUE_APP_MOCK_ENABLE=true。
  */
@@ -43,7 +54,7 @@ plugins(app);
 registerLayoutComponents(app);
 
 // ★ ERP 模板改造点：注册 `v-permissions` 按钮级权限指令
-//   `layouts/Permissions/index.js` 定义了它，但上游从来没在 main 里 app.use 过 ——
+//   `layouts/Permissions/index.js` 定义了它，但早期版本从来没在 main 里 app.use 过 ——
 //   指令未注册 → 用了 v-permissions 的页面会报「Failed to resolve directive: permissions」，
 //   而且按钮**不会按权限码隐藏**（权限形同虚设）。
 //   全项目有 15 处 v-permissions 用法（views/system/{user,role,menu} + views/profile），必须在这里注册。
@@ -59,7 +70,7 @@ app.config.globalProperties.$baseTitle = title;
 window.$eventBus = eventBus;
 window.$baseTitle = title;
 
-// ★ ERP 模板改造点：删掉了上游「生产环境启用 mock」的逻辑 ——
+// ★ ERP 模板改造点：删掉了「生产环境启用 mock」的逻辑 ——
 //   那会让所有接口请求被 mock 拦截，表现为登录报「登录接口异常」
 //   （真后端根本没被调用）。本模板前端连真后端，不需要 mock。
 // 在控制台打印项目信息

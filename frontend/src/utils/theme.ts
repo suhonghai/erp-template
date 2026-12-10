@@ -1,7 +1,7 @@
 /**
  * 主题色工具
  *
- * ★ 背景：上游模板的「主题风格」只切换 body 上的 class（erp-theme-xxx），
+ * ★ 背景：早期版本的「主题风格」只切换 body 上的 class（erp-theme-xxx），
  *   但仓库里并没有对应的 CSS，实际点了一点变化都没有。
  *   这里改成真正生效的做法：直接改 Element Plus 的 CSS 变量
  *   （--el-color-primary 及其 light-3…light-9 / dark-2 派生色）。
@@ -16,7 +16,7 @@ export interface ThemePreset {
   primary: string
 }
 
-/** 内置主题风格（名字沿用上游的 default / green / glory，避免旧配置失效） */
+/** 内置主题风格（名字沿用 default / green / glory，避免旧配置失效） */
 export const THEME_PRESETS: ThemePreset[] = [
   { name: 'default', label: '经典蓝', primary: '#409eff' },
   { name: 'green', label: '绿荫草场', primary: '#00b96b' },
@@ -67,7 +67,7 @@ export function applyPrimaryColor(primary: string): void {
   root.style.setProperty('--el-color-primary-dark-2', mix(primary, '#000000', 0.2))
 }
 
-/** 供页面持久化用：写回上游约定的那个 localStorage key */
+/** 供页面持久化用：写回约定的那个 localStorage key */
 export function saveThemePreference(preference: {
   name: string
   layout: string

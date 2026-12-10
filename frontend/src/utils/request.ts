@@ -16,7 +16,7 @@ import router from "@/router";
 import { isArray } from "@/utils/validate";
 import { ElLoading, ElMessage } from "element-plus";
 // ★ ERP 模板改造点：删掉了 mockjs 引入与「生产环境引入 mock 数据」那段 ——
-//   mock 目录已整体移除（前端连真后端）。上游那段在生产环境里会拦截所有请求。
+//   mock 目录已整体移除（前端连真后端）。早期那段在生产环境里会拦截所有请求。
 
 let loadingInstance: any;
 
@@ -47,7 +47,7 @@ const handleCode = (code: any, msg: any, url: any) => {
       ElMessage.error(msg || `后端接口${code}异常`);
       if (isLoginApi(url)) break;
       // ★ ERP 模板改造点：后端是 Session 鉴权，401 表示会话已失效，
-      // 清掉本地登录标记并回到登录页（原来上游是整页 reload）
+      // 清掉本地登录标记并回到登录页（原来是整页 reload）
       // ★ Pinia 迁移改造点：`store.dispatch("user/resetAccessToken")` → Pinia action
       useUserStore().resetAccessToken();
       if (loginInterception) {
@@ -92,12 +92,12 @@ instance.interceptors.request.use(
     }
 
     // ★ ERP 模板改造点：后端靠 SESSION cookie 鉴权，同源请求必须带上 cookie；
-    // 跨域请求（上游演示用的外部接口）不能带 withCredentials，否则会被 CORS 拦掉
+    // 跨域请求（演示用的外部接口）不能带 withCredentials，否则会被 CORS 拦掉
     if (!/^https?:\/\//i.test(config.url || "")) {
       config.withCredentials = true;
     }
 
-    // ★★ 修复上游埋的数据丢失 bug：
+    // ★★ 修复早期埋的数据丢失 bug：
     //   原实现是 `pickBy(config.data, identity)`，lodash 的 identity 是
     //   「返回第一个真值参数的函数」，所以值为 0 / false / "" 的字段会被**静默剔除**。
     //   后果：表单提交 orderNum=0、parentId=0、status="0"、金额 0、enabled=false 时，

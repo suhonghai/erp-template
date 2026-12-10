@@ -75,7 +75,7 @@ export const useSettingsStore = defineStore('settings', {
 
     /**
      * 切换多标签页显示。
-     * ★ 上游 Vuex 版写成 `if (tabsBar) this.tabsBar = tabsBar`，
+     * ★ 早期 Vuex 版写成 `if (tabsBar) this.tabsBar = tabsBar`，
      *   导致「关掉标签页」永远不生效；这里必须允许 false。
      */
     changeTabsBar(tabsBar: boolean): void {

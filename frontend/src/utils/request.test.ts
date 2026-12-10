@@ -5,12 +5,12 @@ import request from "@/utils/request";
 /**
  * ★ 回归测试：本轮开发中真实踩过的坑
  *
- *   1. pickBy 丢 0 值 —— 上游用 `pickBy(config.data, identity)`，
+ *   1. pickBy 丢 0 值 —— 早期版本用 `pickBy(config.data, identity)`，
  *      lodash 的 identity 返回第一个**真值**，所以 orderNum=0 / enabled=false /
  *      status="0" 这些字段会被静默剔除，后端收到的请求缺字段。
  *      现在改成只剔 undefined / null。
  *
- *   2. 4xx 不该重试 —— 上游只排除了 401/403/429，
+ *   2. 4xx 不该重试 —— 早期版本只排除了 401/403/429，
  *      结果注册页密码不合法时一次点击发了 4 个请求。
  *      现在 4xx 全部不重试，只有 5xx 和网络中断才重试。
  *
@@ -61,7 +61,7 @@ afterEach(() => {
 });
 
 describe("request 请求拦截器 —— 数据不能被吃成空值", () => {
-  it("★ orderNum=0 不会被丢掉（上游 pickBy bug 回归）", async () => {
+  it("★ orderNum=0 不会被丢掉（早期 pickBy bug 回归）", async () => {
     await request({
       url: "/v1/admin/orders",
       method: "post",
@@ -136,7 +136,7 @@ describe("request 响应拦截器 —— 4xx 不重试", () => {
     expect(callCount).toBe(1);
   });
 
-  it("★ 400 也不会重发 3 次（上游 bug：一次点击 4 个请求）", async () => {
+  it("★ 400 也不会重发 3 次（早期 bug：一次点击 4 个请求）", async () => {
     await expect(
       request({ url: "/v1/auth/local/register", method: "post", data: {} } as any)
     ).rejects.toBeTruthy();

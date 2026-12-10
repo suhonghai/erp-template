@@ -54,6 +54,19 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
 | **一键部署** | Docker Compose（前后端 + PG + Redis）、宿主机 Nginx 反代、**HTTPS 证书申请与自动续期**、K8s 编排、Prometheus 监控 |
 | **质量门禁** | 八道机器可判定的检查：后端测试 / 契约一致性 / 契约破坏性变更 / 覆盖率 / 增量覆盖率 / 前端测试 / 类型检查 / 安全扫描（见 [docs/quality-gate.md](docs/quality-gate.md)） |
 
+> **哪些功能打开就能用，哪些只有 API** —— 别把「后端骨架里列了」当成「界面里现成的」：
+>
+> | 界面里直接可用 | 只有后端 API（前端页面要自己写） |
+> |---|---|
+> | 登录 / 注册 / 图形验证码 / 个人中心 | 多租户命名空间（`/api/v1/namespaces`） |
+> | 用户管理 / 角色权限 / 菜单管理 | 站内通知与通知偏好（`/api/v1/notifications`） |
+> | 附件上传下载（前端有 FileUpload 组件） | 审计日志（`/api/v1/admin/audit-logs`） |
+> | 后端驱动的侧边栏菜单与路由 | API Token 管理（`/api/v1/tokens`，CLI 设备码登录依赖它） |
+> | | 资料审核（`/api/v1/admin/profile-reviews`）/ 账号合并（`/api/v1/account/merge`）/ 密码重置 / OAuth 身份绑定 |
+>
+> 数据库里那 20 张表就是这些功能的落地 —— 每一张都有活的实体、Service 和 Controller，
+> 不是空壳；只是其中一部分**没做前端页面**。
+
 **不做**
 
 - ❌ **业务模块**（订单 / 客户 / 商品 / 库存 / 应收应付 / 报表…）—— 一个都不内置

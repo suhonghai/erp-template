@@ -157,7 +157,7 @@
 import { useSettingsStore } from "@/stores/settings";
 import { layout as defaultLayout } from "@/config";
 import { Brush, Picture, Grid, Setting } from "@element-plus/icons-vue";
-// ★ 主题换色工具：上游只切 body 的 class，但仓库里没有对应的 CSS
+// ★ 主题换色工具：早期版本只切 body 的 class，但仓库里没有对应的 CSS
 //   （src/styles/themes/*.scss 是空文件），所以点了主题一点变化都没有。
 //   真正生效的做法是改 Element Plus 的 CSS 变量 --el-color-primary。
 import {
@@ -235,7 +235,7 @@ export default {
     handleSaveTheme() {
       let { name, layout, header, tabsBar } = this.theme;
       // ★ 真正让主题色生效：改 Element Plus 的 CSS 变量
-      //   （上游只切 body class，但仓库里没有对应 CSS，等于什么都没做）
+      //   （早期版本只切 body class，但仓库里没有对应 CSS，等于什么都没做）
       const preset =
         THEME_PRESETS.find((item) => item.name === name) || THEME_PRESETS[0];
       applyPrimaryColor(preset.primary);

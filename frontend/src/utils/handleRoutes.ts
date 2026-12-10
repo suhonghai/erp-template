@@ -2,7 +2,7 @@
  * @description all模式渲染后端返回路由
  *
  * ★ ERP 模板改造点（Vite）：
- *   上游用 `import(`@/${path}`)` 这种**变量式动态 import** 加载后端下发的路由组件。
+ *   早期版本用 `import(`@/${path}`)` 这种**变量式动态 import** 加载后端下发的路由组件。
  *   Vite/Rollup **无法静态分析**这种写法 —— 构建时会告警，运行时也可能加载失败。
  *   改用 `import.meta.glob` 预编译 views 目录，运行时按路径查表：
  *   既能被 Vite 静态分析（每个视图成为独立 chunk），又支持运行时按字符串路径取组件。
