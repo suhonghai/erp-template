@@ -2,7 +2,7 @@
 
 > **基础设施 + 前端公用组件 + 一键部署（含 HTTPS）+ 质量门禁。**
 > clone 下来、改个 `.env`、`docker compose` 起起来就能用。
-> **业务功能不内置** —— 用你自己的 AI 按这个框架增量开发。
+> **业务功能不内置** —— 按自己的需要在这个框架上开发。
 
 ```bash
 git clone <repo> my-erp && cd my-erp
@@ -16,6 +16,86 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
 > 设成 `true` 的话，浏览器收到带 `Secure` 的会话 cookie 后在 HTTP 下**不会回传**，
 > 表现是「登录接口返回 200，但页面立刻被踢回登录页」—— 很难查。
 > 真正上了 HTTPS 之后再改成 `true`（见 [docs/deploy.md](docs/deploy.md)）。
+
+---
+
+## 这个项目做什么、不做什么
+
+**做**（clone 即得，不用再搭）
+
+| | |
+|---|---|
+| **后端骨架** | Spring Boot 3 七模块分层、PostgreSQL 16 + Flyway 迁移、Redis 会话、RBAC 权限、审计日志、通知、附件存储、多租户命名空间 |
+| **前端骨架** | Vue 3.5 + Element Plus + Pinia 4 + TypeScript、登录/注册/验证码/个人中心、用户/角色/菜单管理、**后端驱动的菜单与路由** |
+| **前端公用组件** | CRUD 表格、查询表单、树选择、文件上传、Excel 导入导出、富文本编辑器（见下） |
+| **一键部署** | Docker Compose（前后端 + PG + Redis）、宿主机 Nginx 反代、**HTTPS 证书申请与自动续期**、K8s 编排、Prometheus 监控 |
+| **质量门禁** | 八道机器可判定的检查：后端测试 / 契约一致性 / 契约破坏性变更 / 覆盖率 / 增量覆盖率 / 前端测试 / 类型检查 / 安全扫描（见 [docs/quality-gate.md](docs/quality-gate.md)） |
+
+**不做**
+
+- ❌ **业务模块**（订单 / 客户 / 商品 / 库存 / 应收应付 / 报表…）—— 一个都不内置
+- ❌ **代码生成器** —— 不用表单定义生成 CRUD 骨架
+- ❌ **单据引擎 / 审批流引擎 / 主数据引擎** —— 那些是业务形态，不该由脚手架替你决定
+- ❌ 上游示例页面（`views/examples/`）—— 已删除
+
+> **为什么删**：模板的价值是「稳定的框架 + 可信的质量保障」，不是「一堆半成品的业务」。
+> 业务怎么做，按 [docs/extend.md](docs/extend.md) 的约定自己开发。
+
+---
+
+## 技术栈
+
+| | |
+|---|---|
+| **前端** | Vue **3.5** + Element Plus **2.14** + Vite **7** + **Pinia 4** + TypeScript 5.6 + vue-router 5 |
+| **前端测试** | Vitest 5 + @vue/test-utils + jsdom |
+| **后端** | Spring Boot **3.5.16** + Java **21** + Maven 多模块（**7 个**） |
+| **持久化** | PostgreSQL **16** + JPA（`ddl-auto=validate`）+ **Flyway** |
+| **缓存/会话** | Redis **7** + Redisson；`spring-session-data-redis`（会话存 Redis） |
+| **鉴权** | **Spring Session + Cookie（浏览器登录没有 token）**；RBAC + 路由安全策略注册表 |
+| **接口文档** | springdoc-openapi（`/v3/api-docs`、`/swagger-ui`）；**契约文件自动生成** |
+| **部署** | 裸机 Docker Compose + **宿主机 Nginx** + **容器化 certbot**（webroot 模式，证书落宿主机） |
+
+---
+
+## 目录结构
+
+```
+erp-template/
+├── frontend/                   Vue3 前端
+│   ├── src/views/index/        ★ 欢迎页（登录后你看到的页面）
+│   ├── src/views/login/        登录页（含图形验证码）
+│   ├── src/views/profile/      个人中心（入口在右上角头像下拉）
+│   ├── src/views/system/       系统管理：用户 / 角色 / 菜单
+│   ├── src/layouts/            侧边栏 / 顶栏（含主题切换）/ 多标签页
+│   ├── src/components/erp/     ★ 前端公用组件（见下表）
+│   ├── src/api/                接口封装（/api 前缀，同源）
+│   ├── src/stores/             Pinia（user / settings / tabsBar / routes…）
+│   └── src/utils/request.ts    axios 封装（Session Cookie / 多成功码 / 401 跳登录）
+├── backend/                    Spring Boot 后端（七模块）
+│   ├── erp-app/                Web 层：Controller / 业务 Service / 配置
+│   ├── erp-domain/             领域层：实体 / 领域服务 / 端口
+│   ├── erp-auth/               鉴权：Session / RBAC / API Token / OAuth
+│   ├── erp-infra/              基础设施实现
+│   ├── erp-search/             检索骨架（**暂无对外端点**）
+│   ├── erp-storage/            附件存储（本地 / S3）
+│   └── erp-notification/       通知与站内消息
+├── contracts/openapi.yaml      ★ 接口契约（**自动生成**，前后端共用的唯一事实来源）
+├── deploy/
+│   ├── docker-compose.release.yml  生产编排（后端+前端+PG+Redis）
+│   ├── docker-compose.https.yml    HTTPS 编排（容器内 nginx 直接终止 TLS）
+│   ├── .env.release.example        全部配置项模板
+│   ├── nginx.conf.template         反代模板（容器内 nginx）
+│   ├── certbot/                    ★ HTTPS 证书申请与自动续期
+│   ├── k8s/                        Kustomize 部署（可选）
+│   └── monitoring/                 Prometheus + Grafana
+├── scripts/                    部署 / 备份 / 恢复 / 质量门禁脚本
+└── docs/
+    ├── extend.md               二次开发指南（怎么加一个业务模块）
+    ├── deploy.md               裸机部署指南（含 HTTPS）
+    ├── quality-gate.md         质量门禁怎么用
+    └── rich-text.md            富文本组件用法
+```
 
 ---
 
@@ -47,87 +127,6 @@ cd frontend && pnpm install && pnpm dev
 ★ **local profile 的默认数据库密码是 `erp_dev`**，与 `deploy/docker-compose.dev.yml`
   里的 postgres 密码**配套**。别把 release 模式的 `deploy/.env` 和 local profile 混用
   （两者的密码不同）。
-
----
-
-## ★ 这个项目做什么、不做什么
-
-**做**（clone 即得，不用再搭）
-
-| | |
-|---|---|
-| **后端骨架** | Spring Boot 3 七模块分层、PostgreSQL 16 + Flyway 迁移、Redis 会话、RBAC 权限、审计日志、通知、附件存储、多租户命名空间 |
-| **前端骨架** | Vue 3.5 + Element Plus + Pinia 4 + TypeScript、登录/注册/验证码/个人中心、用户/角色/菜单管理、**后端驱动的菜单与路由** |
-| **前端公用组件** | CRUD 表格、查询表单、树选择、文件上传、Excel 导入导出、富文本编辑器（见下） |
-| **一键部署** | Docker Compose（前后端 + PG + Redis）、宿主机 Nginx 反代、**HTTPS 证书申请与自动续期**、K8s 编排、Prometheus 监控 |
-| **质量门禁** | 七道机器可判定的闸门：测试分离 / 契约先行 / CI 门禁 / 覆盖率阈值 / 变异测试 / 人工验收 / **安全扫描**（见 [docs/quality-gate.md](docs/quality-gate.md)） |
-
-**不做**
-
-- ❌ **业务模块**（订单 / 客户 / 商品 / 库存 / 应收应付 / 报表…）—— 一个都不内置
-- ❌ **代码生成器** —— 不用表单定义生成 CRUD 骨架
-- ❌ **单据引擎 / 审批流引擎 / 主数据引擎** —— 那些是业务形态，不该由脚手架替你决定
-- ❌ 上游示例页面（`views/examples/`）—— 已删除，避免 AI 照抄假数据逻辑
-
-> **为什么删**：模板的价值是「稳定的框架 + 可信的质量保障」，不是「一堆半成品的业务」。
-> 留着示例页和示例模块，AI 很容易照抄其中过时的写法。
-> 业务怎么做，是你的 AI 读懂这个框架后该干的事 —— 怎么读、读哪些，见 **[docs/extend.md](docs/extend.md)**。
-
----
-
-## 技术栈
-
-| | |
-|---|---|
-| **前端** | Vue **3.5** + Element Plus **2.14** + Vite **7** + **Pinia 4** + TypeScript 5.6 + vue-router 5 |
-| **前端测试** | Vitest 5 + @vue/test-utils + jsdom |
-| **后端** | Spring Boot **3.2.3** + Java **21** + Maven 多模块（**7 个**） |
-| **持久化** | PostgreSQL **16** + JPA（`ddl-auto=validate`）+ **Flyway** |
-| **缓存/会话** | Redis **7** + Redisson；`spring-session-data-redis`（会话存 Redis） |
-| **鉴权** | **Spring Session + Cookie（浏览器登录没有 token）**；RBAC + 路由安全策略注册表 |
-| **接口文档** | springdoc-openapi（`/v3/api-docs`、`/swagger-ui`）；**契约文件自动生成**，见质量门禁 |
-| **部署** | 裸机 Docker Compose + **宿主机 Nginx** + **容器化 certbot**（webroot 模式，证书落宿主机） |
-
----
-
-## 目录结构
-
-```
-erp-template/
-├── frontend/                   Vue3 前端
-│   ├── src/views/index/        ★ 欢迎页（登录后你看到的页面）
-│   ├── src/views/login/        登录页（含图形验证码）
-│   ├── src/views/profile/      个人中心（入口在右上角头像下拉）
-│   ├── src/views/system/       系统管理：用户 / 角色 / 菜单
-│   ├── src/layouts/            侧边栏 / 顶栏（含主题切换）/ 多标签页
-│   ├── src/components/erp/     ★ 前端公用组件（见下表）
-│   ├── src/api/                接口封装（/api 前缀，同源）
-│   ├── src/stores/             Pinia（user / settings / tabsBar / routes…）
-│   └── src/utils/request.ts    axios 封装（Session Cookie / 多成功码 / 401 跳登录）
-├── backend/                    Spring Boot 后端（七模块）
-│   ├── erp-app/                Web 层：Controller / 业务 Service / 配置
-│   ├── erp-domain/             领域层：实体 / 领域服务 / 端口
-│   ├── erp-auth/               鉴权：Session / RBAC / API Token / OAuth
-│   ├── erp-infra/              基础设施实现
-│   ├── erp-search/             检索骨架（**暂无对外端点**）
-│   ├── erp-storage/            附件存储（本地 / S3）
-│   └── erp-notification/       通知与站内消息
-├── contracts/openapi.yaml      ★ 接口契约（**自动生成**，三方共用的唯一事实来源）
-├── deploy/
-│   ├── docker-compose.release.yml  生产编排（后端+前端+PG+Redis）
-│   ├── .env.release.example        全部配置项模板
-│   ├── nginx.conf.template         反代模板（容器内 nginx）
-│   ├── certbot/                    ★ HTTPS 证书申请与自动续期
-│   ├── k8s/                        Kustomize 部署（可选）
-│   └── monitoring/                 Prometheus + Grafana
-├── scripts/                    部署 / 备份 / 恢复 / 质量门禁脚本
-├── docs/
-│   ├── extend.md               ★★ 二次开发指南 —— **AI 动手前先读这个**
-│   ├── deploy.md               裸机部署指南（含 HTTPS）
-│   ├── quality-gate.md         七道闸门怎么用
-│   └── rich-text.md            富文本组件用法
-└── backend/AGENTS.md           ★ 后端 AI 指南（硬约束 + 踩过的坑）
-```
 
 ---
 
@@ -166,40 +165,28 @@ erp-template/
 
 ---
 
-## 质量门禁：靠机制，不靠自觉
+## 质量门禁
 
-> 目标不是「零 bug」，而是 **bug 不上线**。
-> 每道闸门都是机器可判定或有人签字的，不依赖开发者/AI 自己判断「差不多了」。
+> 目标不是「零 bug」，而是 **bug 不上线** —— 每道检查都是机器可判定的，不靠人（或工具）自己判断「差不多了」。
 
-| # | 闸门 | 落地方式 |
-|---|---|---|
-| ① | **测试分离** | 写实现的 agent 与写测试的 agent 分开 —— 同一个 agent 写实现又写测试，会为自己的 bug 写一个「证明 bug 不存在」的测试 |
-| ② | **契约先行** | `contracts/openapi.yaml` 自动生成 + **双向比对**（契约有代码没有 / 代码有契约没有，都失败） |
-| ③ | **CI 门禁** | `scripts/quality-gate.sh` + **git pre-push hook**（本地）+ **GitHub Actions**（远端 PR 也跑，agent 绕不过去） |
-| ④ | **覆盖率阈值** | JaCoCo，低于阈值 → `BUILD FAILURE`（阈值只许升不许降） |
-| ⑤ | **变异测试** | PIT，把代码故意改坏看测试能不能发现（只出报告） |
-| ⑥ | **人工验收** | `scripts/verify.sh` + 浏览器逐页实测（机器替不了人看一眼页面） |
-| ⑦ | **安全扫描** | `scripts/security-scan.sh`：Semgrep（SAST）+ Dependency-Check/Trivy（依赖 CVE）+ Gitleaks（密钥） |
+| 检查 | 落地方式 |
+|---|---|
+| **后端测试** | `./mvnw test`（503 个用例） |
+| **契约一致性** | `contracts/openapi.yaml` 自动生成 + **双向比对**（契约有代码没有 / 代码有契约没有，都失败） |
+| **契约破坏性变更** | `scripts/contract-breaking-check.sh`（oasdiff）—— 契约「和代码一致」≠「对客户端安全」：删接口、把必填改可选，客户端会崩 |
+| **覆盖率** | JaCoCo 绝对值 0.77 + **增量 0.80**（只管本次改动的代码行） |
+| **变异测试** | PIT，把代码故意改坏看测试能不能发现。核心档是**硬门禁**（存活变异数 > 12 即失败） |
+| **前端测试** | Vitest（348 个用例，7 个公用组件全覆盖） |
+| **类型检查** | `vue-tsc`（前端）、`mvn` 编译（后端） |
+| **安全扫描** | `scripts/security-scan.sh`：Semgrep（SAST）+ Dependency-Check/Trivy（依赖 CVE）+ Gitleaks（密钥） |
 
 ```bash
 bash scripts/quality-gate.sh            # 全量
-bash scripts/quality-gate.sh --fast     # 跳过慢的覆盖率 + 依赖 CVE 扫描
+bash scripts/quality-gate.sh --fast     # 跳过慢的覆盖率
+bash scripts/quality-gate.sh --backend  # 只跑后端
+bash scripts/quality-gate.sh --frontend # 只跑前端
 bash scripts/quality-gate.sh --security # 只跑安全扫描
 ```
-
-> ★ **为什么门禁要放在 CI**：本地 hook 可以被 `git push --no-verify` 绕过，
-> **AI agent 一定会绕过它**。只有远端的 required status check 是 agent 够不着的地方。
-> `.github/workflows/quality-gate.yml` 在 push 和 PR 时都跑**同一份** `scripts/quality-gate.sh`，
-> 三个 job 都被设成了 **required status check**（Repository Ruleset）——
-> PR 合并前必须全绿，且要求 1 个 approve。
->
-> ★ **clone 之后记得把远端门禁也配上**（不然只有本地 hook）：
-> 照 [docs/quality-gate.md 的「远端门禁怎么配的」](docs/quality-gate.md#远端门禁怎么配的可复现)
-> 抄一段 `gh api` 命令即可 —— 那边记了几个 GitHub API 的字段名坑。
->
-> ⚠️ **注意信任假设**：owner 被设成了 `bypass_mode: always`（owner 可直推 main）。
-> 这意味着**只要 agent 拿的是 owner 的凭据，远端门禁也挡不住它**。
-> 想让门禁真的挡 agent，就用**权限更小的独立账号 / GitHub App** 跑 agent。
 
 **改了后端接口 → 必须重新生成契约**：
 
@@ -208,8 +195,13 @@ python3 scripts/gen-contract.py        # 重新生成
 bash scripts/contract-check.sh         # 校验一致性
 ```
 
-契约是三方（前端 / 后端 / 测试）共用的唯一事实来源，**手写必然漂移**，所以它由脚本从代码生成。
-不重新生成，pre-push hook 会拦下来。
+契约是前后端共用的唯一事实来源，**手写必然漂移**，所以它由脚本从代码生成。
+
+**本地提交前自动跑**：`git config core.hooksPath .githooks`（一次性设置，之后每次 push 自动执行）。
+**远端也跑**：`.github/workflows/quality-gate.yml` 在 push 和 PR 时都跑**同一份** `scripts/quality-gate.sh`。
+★ clone 之后记得把远端门禁也配上（不然只有本地 hook）——
+照 [docs/quality-gate.md 的「远端门禁怎么配的」](docs/quality-gate.md#远端门禁怎么配的可复现)
+抄一段 `gh api` 命令即可。
 
 详见 [docs/quality-gate.md](docs/quality-gate.md)。
 
@@ -217,14 +209,10 @@ bash scripts/contract-check.sh         # 校验一致性
 
 ## 二次开发
 
-**AI 动手前先读这两份**（别跳过，这是模板给 AI 的说明书）：
+看 **[docs/extend.md](docs/extend.md)** —— 怎么加一个业务模块、代码放哪、命名约定、
+迁移脚本怎么写、改了接口要重新生成契约、新增模块必须一起建的东西（含容易漏的菜单与权限码）。
 
-1. **[docs/extend.md](docs/extend.md)** —— 怎么加一个业务模块、代码放哪、命名约定、
-   迁移脚本怎么写、**加了接口要重新生成契约**、**新增模块必须一起建的 5 件事**（含容易漏的菜单与权限码）
-2. **[backend/AGENTS.md](backend/AGENTS.md)** —— 后端的 **14 条硬约束**和 **13 个踩过的坑**
-   （比如「已执行的 Flyway 迁移一个字都不能改」「类级 `@RequestMapping` 可能是数组」「`{/**}` 在 AntPathMatcher 下静默失效」）
-
-前端约定目前分散在各组件注释和 `frontend/src/**` 的类型定义里。
+后端的硬约束与踩过的坑记在 `backend/AGENTS.md`（比如「已执行的 Flyway 迁移一个字都不能改」「类级 `@RequestMapping` 可能是数组」），前端约定在各组件的注释与 `frontend/src/**` 的类型定义里。
 
 ---
 
@@ -237,7 +225,6 @@ bash scripts/contract-check.sh         # 校验一致性
 | **全文搜索** | ⬜ `erp-search` 只有骨架，**没有对外端点** |
 | **菜单与前端路由双写** | ⬜ 菜单走后端 `sys_menu`（前端有静态 `asyncRoutes` 兜底）；加新页面时 `sys_menu` 的 component 路径要与前端实际路径对上 |
 | **K8s 编排** | ⚠️ 文件在 `deploy/k8s/`，但**没有实测过**（非主要路径） |
-| **示例页面 / 组件示例页** | ⬜ 已删除 —— 避免 AI 照抄假数据写法 |
 
 ---
 
