@@ -192,7 +192,7 @@ cd frontend && pnpm install && pnpm dev
 
 | 检查 | 落地方式 |
 |---|---|
-| **后端测试** | `./mvnw test`（514 个用例） |
+| **后端测试** | `./mvnw test`（513 个用例） |
 | **契约一致性** | `contracts/openapi.yaml` 自动生成 + **双向比对**（契约有代码没有 / 代码有契约没有，都失败） |
 | **契约破坏性变更** | `scripts/contract-breaking-check.sh`（oasdiff）—— 契约「和代码一致」≠「对客户端安全」：删接口、把必填改可选，客户端会崩 |
 | **覆盖率** | JaCoCo 绝对值 0.77 + **增量 0.80**（只管本次改动的代码行） |
