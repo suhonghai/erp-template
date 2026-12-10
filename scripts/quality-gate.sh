@@ -99,8 +99,15 @@ run_backend() {
     # ★ 增量覆盖率：只管「本次改动涉及的代码行」。
     #   绝对值会被存量代码稀释 —— 新加一堆不测的代码照样过（实测放行过）。
     head_ "后端 · 增量覆盖率（闸门④）"
-    if bash scripts/coverage-diff.sh >/tmp/gate-coverage-diff.log 2>&1; then
+    bash scripts/coverage-diff.sh >/tmp/gate-coverage-diff.log 2>&1
+    diff_rc=$?
+    if [ "$diff_rc" -eq 0 ]; then
       ok "$(grep -oE '增量覆盖率：[0-9.]+%' /tmp/gate-coverage-diff.log | head -1 || echo '增量覆盖率达标')"
+    elif [ "$diff_rc" -eq 3 ]; then
+      # ★ 跳过（缺基线/缺报告）—— **不能算通过**。
+      #   跳过时脚本退出码是 3，这里如实标出来，
+      #   免得门禁在根本没检查的情况下显示绿色。
+      note "增量覆盖率**被跳过**，未真正检查（详见 /tmp/gate-coverage-diff.log）"
     else
       bad "增量覆盖率不达标（详见 /tmp/gate-coverage-diff.log）"
     fi

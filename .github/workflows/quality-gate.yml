@@ -50,6 +50,17 @@ jobs:
           cache: maven
           cache-dependency-path: backend/**/pom.xml
 
+      - name: 拉取基线分支
+        # ★ actions/checkout 在 PR 场景下**不会**创建 refs/remotes/origin/main ——
+        #   而「增量覆盖率」和「契约破坏性变更检测」都要拿 main 当基线。
+        #   不显式 fetch 的话，脚本会找不到基线 → 静默跳过 →
+        #   门禁在根本没检查的情况下显示绿色。
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "${{ github.event.repository.default_branch }}"
+          git branch -f "origin/${{ github.event.repository.default_branch }}" "FETCH_HEAD"
+          echo "基线已就绪：origin/${{ github.event.repository.default_branch }}"
+
       - name: 安装 oasdiff（契约破坏性变更检测）
         run: |
           set -euo pipefail

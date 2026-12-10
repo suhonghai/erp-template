@@ -59,9 +59,12 @@ echo "▶ 增量覆盖率（只管本次改动的代码 · 基线 ${BASE_REF}）
 
 # ------------------------------------------------------------ 基线
 if ! git rev-parse --verify "$BASE_REF" >/dev/null 2>&1; then
+  # ★ 跳过用**退出码 3**（0=达标，1=不达标，3=跳过）——
+  #   否则调用方分不清「检查过了没问题」和「压根没检查」，
+  #   门禁会在根本没跑的情况下显示绿色。
   warn "基线 ref '$BASE_REF' 不存在 —— 跳过本项"
   warn "  （本地没 fetch 过远端时会这样；CI 里会 checkout 完整历史）"
-  exit 0
+  exit 3
 fi
 
 # ------------------------------------------------------------ 找报告
@@ -73,7 +76,7 @@ done < <(find backend -path "*/target/site/jacoco/jacoco.xml" -type f 2>/dev/nul
 if [ "${#REPORTS[@]}" -eq 0 ]; then
   warn "没有找到 JaCoCo XML 报告 —— 跳过本项"
   warn "  先跑：bash scripts/coverage.sh"
-  exit 0
+  exit 3
 fi
 
 # ------------------------------------------------------------ 阈值
