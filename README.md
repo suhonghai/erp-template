@@ -85,6 +85,8 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
 
 ```
 erp-template/
+├── CLAUDE.md                   ★ AI 助手的入口（Claude Code 自动加载，内含 @AGENTS.md 导入）
+├── AGENTS.md                   ★ 总入口：硬约束索引 + 不可协商的 18 条 + 常用命令
 ├── frontend/                   Vue3 前端
 │   ├── src/views/index/        ★ 欢迎页（登录后你看到的页面）
 │   ├── src/views/login/        登录页（含图形验证码）
