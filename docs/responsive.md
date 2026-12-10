@@ -40,7 +40,9 @@
   本项目的 `views/system/**` 三个页面是照着 PC 布局写死的。
 
 ★ 所以「三端适配」不是修一个回归，是**补一块从未存在过的东西**。
-新建页面时按下面的建议写，就是补齐；照抄现有三个页面，就是复制问题。
+现在这块已经补齐，并且能力下沉到了公用组件 ——
+**新建页面照抄 `views/system/{user,role,menu}` 这三个页面就行**（它们现在是三端适配的样板），
+或者直接用 `<search-form>` / `<crud-table>`，响应式会自动继承。
 
 ### ⚠️ 断点有三套口径，别踩
 
@@ -121,27 +123,23 @@ Element Plus **不会**自动换算成百分比——窄屏上就是左右溢出
 
 ## 三、表单（`SearchForm` / `el-form`）
 
-`SearchForm` 用的是 `el-form :inline="true"`。inline 布局在窄屏会**一行挤两个表单项**，
-`el-select` / `el-date-picker` 被压到几十像素宽。
+`SearchForm` 用的是 `el-form :inline="true"`（行内表单）。行内表单在窄屏会
+**一行挤两个表单项**，`el-select` / `el-date-picker` 被压到几十像素宽。
 
-**建议**：查询区用 **`el-row` + `el-col`**（带 `xs` / `md` 断点）而不是 inline：
+**现在已经在 `SearchForm` 组件内部处理好了**（不用页面自己写）：
 
-```vue
-<!-- ✅ 建议：xs=24（一行一个），md=12（一行两个） -->
-<el-form>
-  <el-row :gutter="12">
-    <el-col :xs="24" :md="12">
-      <el-form-item label="关键字"><el-input /></el-form-item>
-    </el-col>
-    <el-col :xs="24" :md="12">
-      <el-form-item label="状态"><el-select /></el-form-item>
-    </el-col>
-  </el-row>
-</el-form>
-```
+| 视口 | 表现 |
+|---|---|
+| **≤768** | 每个表单项**整行一个**，标签在上、控件在下；项间距 14px；按钮组上方有 1px 分隔线，与查询条件分开 |
+| **769~1200** | 保持行内，但控件宽度上限 320px —— 否则容器越宽、输入框被拉得越长、比例失调 |
+| **>1200** | 原生行内布局 |
 
-★ `el-form-item` 的 `label-width` 在窄屏会占掉不少空间，
-窄屏下建议 `label-position="top"` 或把 label-width 调小。
+★ 写新页面时**直接用 `<search-form>` 就行**，不要自己再套 `el-row/el-col` 栅格 ——
+组件内部已经处理了，页面再套一层反而会和组件的断点打架。
+
+⚠️ 有一条踩过的坑：`.el-form-item` 的 `margin-bottom` 在行内布局时被设成了 **0**
+（行内时不需要间距），所以切成垂直堆叠后**必须补回间距**，否则项与项贴在一起，
+按钮组会紧贴在最后一个输入框下面、看起来像它的附属物。
 
 ---
 

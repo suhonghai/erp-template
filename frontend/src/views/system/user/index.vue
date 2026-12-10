@@ -74,6 +74,18 @@
               <el-tag :type="statusType(row)" size="small" disable-transitions>
                 {{ statusText(row) }}
               </el-tag>
+              <!-- ★ 角色也放进名片里：手机档只保留「用户 + 操作」两列，
+                   角色是识别这个账号的关键信息，不能因为裁列就丢了 -->
+              <el-tag
+                v-for="role in (row.platformRoles || []).slice(0, 2)"
+                :key="role"
+                size="small"
+                type="info"
+                disable-transitions
+                class="user-cell__role"
+              >
+                {{ role }}
+              </el-tag>
               <span class="user-cell__email">{{ row.email || "-" }}</span>
             </div>
           </div>
@@ -597,6 +609,9 @@ onMounted(() => {
     align-items: center;
     gap: 6px;
     min-width: 0;
+    // ★ 必须允许换行：名片里现在有「状态 + 角色 + 邮箱」三样，
+    //   手机档单元格只有 ~155px 宽，不换行会被挤成一团。
+    flex-wrap: wrap;
   }
 
   &__email {

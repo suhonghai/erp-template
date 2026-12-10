@@ -164,6 +164,15 @@ const handleReset = () => {
   &__actions {
     margin-left: 8px;
   }
+
+  /* 窄屏下把按钮组与「查询条件」在视觉上分开 */
+  @media screen and (max-width: 768px) {
+    &__actions {
+      margin-left: 0;
+      padding-top: 2px;
+      border-top: 1px solid var(--el-border-color-lighter);
+    }
+  }
 }
 
 /*
@@ -194,6 +203,13 @@ const handleReset = () => {
       display: block;
       width: 100%;
       margin-right: 0;
+      /*
+       * ★ 必须补回垂直间距 —— 基础样式里是 `margin-bottom: 0`
+       *   （inline 布局时一行挤在一起，不需要间距）。
+       *   切成「标签在上、控件在下」的堆叠后，项与项之间零间距，
+       *   按钮组会紧贴在最后一个输入框下面，看起来像它的附属物。
+       */
+      margin-bottom: 14px;
     }
 
     :deep(.el-form-item__label) {
