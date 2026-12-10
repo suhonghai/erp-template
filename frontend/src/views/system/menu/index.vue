@@ -3,7 +3,7 @@
     <el-card shadow="never" class="erp-page__card">
       <template #header>
         <div class="erp-page__toolbar">
-          <div class="erp-page__toolbar-left">
+          <el-space wrap :size="8" class="erp-page__toolbar-left">
             <el-button
               v-permissions="'system:menu:create'"
               type="primary"
@@ -12,19 +12,24 @@
             >
               新增
             </el-button>
-            <el-button :icon="Refresh" @click="handleRefresh">刷新</el-button>
-          </div>
+          </el-space>
           <el-input
             v-model="keyword"
             :prefix-icon="Search"
             placeholder="搜索菜单名称"
             clearable
-            style="width: 220px"
+            class="erp-page__search"
           />
         </div>
       </template>
 
-      <!-- 树形表格：目录 / 菜单 / 按钮 三级 -->
+      <!--
+        ★ 树形表格：目录 / 菜单 / 按钮 三级
+           列随视口裁剪（isMobile / isCompact）：
+           - 手机：只留「菜单名称（类型标签合并进去）」+「操作」；
+           - 平板：去掉「组件路径 / 排序」，操作列不 fixed（fixed 会压住路由路径列）；
+           - PC  ：完整列 + 操作列 fixed="right"。
+      -->
       <el-table
         v-loading="loading"
         :data="filteredTree"
@@ -35,8 +40,28 @@
         stripe
         style="width: 100%"
       >
-        <el-table-column prop="menuName" label="菜单名称" min-width="200" />
-        <el-table-column label="类型" width="100" align="center">
+        <el-table-column prop="menuName" label="菜单名称" min-width="120">
+          <template #default="{ row }">
+            <div class="menu-cell">
+              <span class="menu-cell__name">{{ row.menuName || "-" }}</span>
+              <el-tag
+                v-if="isMobile"
+                :type="menuTypeTag(row.menuType)"
+                size="small"
+                effect="light"
+                disable-transitions
+              >
+                {{ menuTypeText(row.menuType) }}
+              </el-tag>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column
+          v-if="!isMobile"
+          label="类型"
+          width="66"
+          align="center"
+        >
           <template #default="{ row }">
             <el-tag :type="menuTypeTag(row.menuType)" effect="light">
               {{ menuTypeText(row.menuType) }}
@@ -44,65 +69,114 @@
           </template>
         </el-table-column>
         <el-table-column
+          v-if="!isMobile"
           prop="path"
           label="路由路径"
-          min-width="180"
+          min-width="100"
           show-overflow-tooltip
         >
           <template #default="{ row }">{{ row.path || "-" }}</template>
         </el-table-column>
         <el-table-column
+          v-if="!isMobile"
           prop="component"
           label="组件路径"
-          min-width="180"
+          min-width="100"
           show-overflow-tooltip
         >
           <template #default="{ row }">{{ row.component || "-" }}</template>
         </el-table-column>
         <el-table-column
+          v-if="!isMobile"
           prop="permissionCode"
           label="权限标识"
-          min-width="170"
+          min-width="100"
           show-overflow-tooltip
         >
           <template #default="{ row }">{{ row.permissionCode || "-" }}</template>
         </el-table-column>
-        <el-table-column label="排序" width="80" align="center">
+        <el-table-column
+          v-if="!isMobile"
+          label="排序"
+          width="55"
+          align="center"
+        >
           <template #default="{ row }">{{ row.orderNum ?? 0 }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="90" align="center">
+        <el-table-column
+          v-if="!isMobile"
+          label="状态"
+          width="62"
+          align="center"
+        >
           <template #default="{ row }">
             <el-tag :type="isDisabled(row) ? 'info' : 'success'">
               {{ isDisabled(row) ? "停用" : "启用" }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="220" align="center" fixed="right">
+        <!--
+          ★ 操作列：
+            PC   —— 3 个文字按钮 + fixed="right"；
+            窄屏 —— 收进「更多」下拉，且**取消 fixed**
+                    （fixed 列会浮在表格上层，820px 视口下会盖住右侧的列）。
+        -->
+        <el-table-column
+          label="操作"
+          :width="isCompact ? 90 : 200"
+          align="center"
+          :fixed="isCompact ? false : 'right'"
+        >
           <template #default="{ row }">
-            <el-button
-              v-permissions="'system:menu:create'"
-              type="primary"
-              link
-              @click="handleCreate(row)"
+            <el-dropdown
+              v-if="isCompact"
+              trigger="click"
+              @command="(command: string) => handleRowCommand(command, row)"
             >
-              新增下级
-            </el-button>
-            <el-button
-              v-permissions="'system:menu:update'"
-              type="primary"
-              link
-              @click="handleEdit(row)"
-            >
-              编辑
-            </el-button>
-            <el-button
-              v-permissions="'system:menu:delete'"
-              type="danger"
-              link
-              @click="handleDelete(row)"
-            >
-              删除
-            </el-button>
+              <el-button type="primary" link>
+                更多
+                <el-icon><ArrowDown /></el-icon>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item v-if="canCreate" command="child">
+                    新增下级
+                  </el-dropdown-item>
+                  <el-dropdown-item v-if="canUpdate" command="edit">
+                    编辑
+                  </el-dropdown-item>
+                  <el-dropdown-item v-if="canDelete" command="delete">
+                    删除
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+            <template v-else>
+              <el-button
+                v-permissions="'system:menu:create'"
+                type="primary"
+                link
+                @click="handleCreate(row)"
+              >
+                新增下级
+              </el-button>
+              <el-button
+                v-permissions="'system:menu:update'"
+                type="primary"
+                link
+                @click="handleEdit(row)"
+              >
+                编辑
+              </el-button>
+              <el-button
+                v-permissions="'system:menu:delete'"
+                type="danger"
+                link
+                @click="handleDelete(row)"
+              >
+                删除
+              </el-button>
+            </template>
           </template>
         </el-table-column>
 
@@ -116,7 +190,7 @@
     <el-dialog
       v-model="dialogVisible"
       :title="dialogTitle"
-      width="680px"
+      width="min(680px, 92vw)"
       destroy-on-close
       @closed="handleDialogClosed"
     >
@@ -201,18 +275,29 @@
  */
 import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { Plus, Refresh, Search } from "@element-plus/icons-vue";
+import { ArrowDown, Plus, Search } from "@element-plus/icons-vue";
 import {
   createMenu,
   deleteMenu,
   getMenuTree,
   updateMenu,
 } from "@/api/menu";
+import { useUserStore } from "@/stores/user";
+import { useViewport } from "@/components/erp/useViewport";
 import { STATUS_OPTIONS } from "../constants";
 
 defineOptions({
   name: "SystemMenu",
 });
+
+/** 视口断点：决定表格保留哪些列 */
+const { isMobile, isCompact } = useViewport();
+
+const userStore = useUserStore();
+/** 按钮级权限（下拉菜单项没法用 v-permissions 指令，只能走 store 判断） */
+const canCreate = computed(() => userStore.hasPermission("system:menu:create"));
+const canUpdate = computed(() => userStore.hasPermission("system:menu:update"));
+const canDelete = computed(() => userStore.hasPermission("system:menu:delete"));
 
 /** 菜单类型 → 中文 */
 const MENU_TYPE_TEXT: Record<string, string> = {
@@ -458,6 +543,13 @@ const handleDelete = async (row: any) => {
   }
 };
 
+/** 窄屏「更多」下拉的命令分发 */
+const handleRowCommand = (command: string, row: any) => {
+  if (command === "child") handleCreate(row);
+  if (command === "edit") handleEdit(row);
+  if (command === "delete") handleDelete(row);
+};
+
 onMounted(fetchTree);
 </script>
 
@@ -473,12 +565,42 @@ onMounted(fetchTree);
     display: flex;
     align-items: center;
     justify-content: space-between;
+    /* ★ 窄屏时按钮组必须能换行，否则「刷新 / 搜索框」直接被挤出视口 */
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
+  /*
+   * ★ 按钮组用 <el-space wrap> 而不是 flex + gap：
+   *   el-button 自带 `margin-left: 12px`（相邻按钮生效），
+   *   外面再套 flex gap 的话间距会变成 8 + 12 = 20px。
+   *   el-space 把每个按钮放进独立的 .el-space__item，
+   *   `+` 选择器不再命中 —— 间距只由 el-space 的 size 决定，
+   *   而且 wrap 是组件自带的，新页面照抄即可，不用再写 :deep() 归零。
+   */
   &__toolbar-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* 搜索框：PC 固定 220px，窄屏撑满一行 */
+  &__search {
+    width: 220px;
+    max-width: 100%;
+  }
+}
+
+/* 菜单名称单元格（手机端把「类型」标签并进来） */
+.menu-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+
+  &__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -486,5 +608,21 @@ onMounted(fetchTree);
   font-size: 12px;
   color: #909399;
   line-height: 1.6;
+}
+
+/* ★ 窄屏：整页内边距收窄，给表格留出更多可用宽度 */
+@media screen and (max-width: 768px) {
+  .erp-page {
+    padding: 10px;
+
+    /* 卡片内边距也收一收，把宽度让给表格 */
+    :deep(.el-card__body) {
+      padding: 12px;
+    }
+
+    &__search {
+      width: 100%;
+    }
+  }
 }
 </style>

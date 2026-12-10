@@ -235,6 +235,17 @@ onUnmounted(() => {
   margin-bottom: $base-padding;
 }
 
+/*
+ * ★ 描述表格的 label 列不许折行
+ *   el-descriptions 的 label 列宽是内容自适应的，中文可以在任意字之间断行，
+ *   于是浏览器把 label 列压到「一个字」宽 —— 「前端框架」被折成
+ *   「前端框 / 架」两行（390 / 820 / 1440 三个视口全都会）。
+ *   label 设 nowrap 后，它的最小宽度就是整段文字的宽度，列不会再被压扁。
+ */
+.erp-home :deep(.el-descriptions__label) {
+  white-space: nowrap;
+}
+
 .section-title {
   font-weight: 600;
   font-size: $base-font-size-big;

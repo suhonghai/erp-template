@@ -13,7 +13,7 @@
     <el-card shadow="never" class="erp-page__card">
       <template #header>
         <div class="erp-page__toolbar">
-          <div class="erp-page__toolbar-left">
+          <el-space wrap :size="8" class="erp-page__toolbar-left">
             <el-button
               v-permissions="'system:role:create'"
               type="primary"
@@ -32,12 +32,11 @@
               批量删除
             </el-button>
             <excel-export-button
-              :columns="columns"
+              :columns="allColumns"
               :data="list"
               filename="角色管理"
             />
-          </div>
-          <el-button :icon="Refresh" @click="handleRefresh">刷新</el-button>
+          </el-space>
         </div>
       </template>
 
@@ -53,41 +52,102 @@
         @refresh="handleRefresh"
         @selection-change="handleSelectionChange"
       >
-        <!-- 操作列：编辑 / 删除 / 分配权限 / 分配菜单 -->
+        <!--
+          ★ 角色列（窄屏用）：
+            把「角色名称 + 角色编码 + 状态」合并成一格，
+            免得窄屏下为了看个状态还得横滚。
+        -->
+        <template #col-roleName="{ row }">
+          <div v-if="isMobile" class="role-cell">
+            <div class="role-cell__name">{{ row.roleName || "-" }}</div>
+            <div class="role-cell__meta">
+              <el-tag
+                :type="statusType(row)"
+                size="small"
+                disable-transitions
+              >
+                {{ statusText(row) }}
+              </el-tag>
+              <span class="role-cell__code">{{ row.roleCode || "-" }}</span>
+            </div>
+          </div>
+          <span v-else>{{ row.roleName || "-" }}</span>
+        </template>
+
+        <!--
+          ★ 操作列：编辑 / 删除 / 分配权限 / 分配菜单
+            PC   —— 4 个文字按钮并排（操作列 320px）；
+            窄屏 —— 收进「更多」下拉。
+                    ★ 这一列原来是 320px 宽且**没有 fixed**，
+                      390px 视口下 4 个按钮落在 x=892~1123，
+                      要横滚 500+px 才够得着 —— 现在不用了。
+        -->
         <template #col-actions="{ row }">
-          <el-button
-            v-permissions="'system:role:update'"
-            type="primary"
-            link
-            @click="handleEdit(row)"
+          <el-dropdown
+            v-if="isCompact"
+            trigger="click"
+            @command="(command: string) => handleRowCommand(command, row)"
           >
-            编辑
-          </el-button>
-          <el-button
-            v-permissions="'system:role:delete'"
-            type="danger"
-            link
-            @click="handleDelete(row)"
-          >
-            删除
-          </el-button>
-          <el-button
-            v-permissions="'system:role:assign-permission'"
-            type="primary"
-            link
-            @click="openPermission(row)"
-          >
-            分配权限
-          </el-button>
-          <!-- ★ 后端驱动路由改造：给角色分配「菜单」（菜单管理页管的是菜单表） -->
-          <el-button
-            v-permissions="'system:menu:assign'"
-            type="success"
-            link
-            @click="openMenuAssign(row)"
-          >
-            分配菜单
-          </el-button>
+            <el-button type="primary" link>
+              更多
+              <el-icon><ArrowDown /></el-icon>
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-if="canUpdate" command="edit">
+                  编辑
+                </el-dropdown-item>
+                <el-dropdown-item v-if="canDelete" command="delete">
+                  删除
+                </el-dropdown-item>
+                <el-dropdown-item
+                  v-if="canAssignPermission"
+                  command="permission"
+                >
+                  分配权限
+                </el-dropdown-item>
+                <!-- ★ 后端驱动路由改造：给角色分配「菜单」 -->
+                <el-dropdown-item v-if="canAssignMenu" command="menu">
+                  分配菜单
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <template v-else>
+            <el-button
+              v-permissions="'system:role:update'"
+              type="primary"
+              link
+              @click="handleEdit(row)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-permissions="'system:role:delete'"
+              type="danger"
+              link
+              @click="handleDelete(row)"
+            >
+              删除
+            </el-button>
+            <el-button
+              v-permissions="'system:role:assign-permission'"
+              type="primary"
+              link
+              @click="openPermission(row)"
+            >
+              分配权限
+            </el-button>
+            <!-- ★ 后端驱动路由改造：给角色分配「菜单」（菜单管理页管的是菜单表） -->
+            <el-button
+              v-permissions="'system:menu:assign'"
+              type="success"
+              link
+              @click="openMenuAssign(row)"
+            >
+              分配菜单
+            </el-button>
+          </template>
         </template>
       </crud-table>
     </el-card>
@@ -96,7 +156,7 @@
     <el-dialog
       v-model="dialogVisible"
       :title="dialogTitle"
-      width="560px"
+      width="min(560px, 92vw)"
       destroy-on-close
       @closed="handleDialogClosed"
     >
@@ -144,7 +204,7 @@
     <el-drawer
       v-model="permDrawerVisible"
       :title="`分配权限 · ${currentRole?.roleName || ''}`"
-      size="480px"
+      size="min(480px, 92vw)"
       destroy-on-close
     >
       <div v-loading="permLoading" class="perm-drawer">
@@ -182,7 +242,7 @@
     <el-drawer
       v-model="menuDrawerVisible"
       :title="`分配菜单 · ${currentRole?.roleName || ''}`"
-      size="640px"
+      size="min(640px, 92vw)"
       destroy-on-close
     >
       <div v-loading="menuLoading" class="menu-drawer">
@@ -231,7 +291,7 @@
  */
 import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { Delete, Plus, Refresh } from "@element-plus/icons-vue";
+import { ArrowDown, Delete, Plus } from "@element-plus/icons-vue";
 import CrudTable from "@/components/erp/CrudTable.vue";
 import SearchForm from "@/components/erp/SearchForm.vue";
 import ExcelExportButton from "@/components/erp/ExcelExportButton.vue";
@@ -245,6 +305,8 @@ import {
   updateRolePermissions,
 } from "@/api/role";
 import { getMenuTree, getRoleMenuIds, updateRoleMenus } from "@/api/menu";
+import { useUserStore } from "@/stores/user";
+import { useViewport } from "@/components/erp/useViewport";
 import { STATUS_OPTIONS } from "../constants";
 import type { CrudColumn, SearchField } from "@/components/erp/types";
 
@@ -263,7 +325,21 @@ const searchFields: SearchField[] = [
   },
 ];
 
-const columns: CrudColumn[] = [
+/**
+ * ★ 表格列随视口变化
+ *
+ *   PC    —— 完整列（编码 / 名称 / 用户数 / 状态 / 描述 / 操作 320px）；
+ *   平板  —— 去掉「描述」列（放不下），操作列收窄成「更多」下拉；
+ *   手机  —— 只留「角色（编码 + 名称 + 状态合并成一格）」+「操作」。
+ */
+const { isMobile, isCompact } = useViewport();
+
+/**
+ * ★ 完整列（PC 视图 + Excel 导出的列定义）
+ *   导出始终用这一份 —— 窄屏下表格列会被裁剪，
+ *   但导出的列不能跟着裁（导出的表头必须完整）。
+ */
+const allColumns: CrudColumn[] = [
   { prop: "index", label: "序号", render: "index", width: 70, align: "center" },
   { prop: "roleCode", label: "角色编码", minWidth: 140 },
   { prop: "roleName", label: "角色名称", minWidth: 140 },
@@ -279,14 +355,86 @@ const columns: CrudColumn[] = [
   {
     prop: "description",
     label: "描述",
-    minWidth: 200,
+    minWidth: 180,
     showOverflowTooltip: true,
   },
-  // ★ 不写 slot：CrudTable 默认按 `col-${prop}` 取插槽，
-  //   页面里用的是 <template #col-actions>，写死 slot: "actions" 会取不到插槽
-  //   （那样「分配权限 / 分配菜单」两个按钮根本不会渲染出来）
-  { prop: "actions", label: "操作", width: 320, align: "center" },
+  { prop: "actions", label: "操作", width: 290, align: "center" },
 ];
+
+const columns = computed<CrudColumn[]>(() => {
+  if (isMobile.value) {
+    return [
+      {
+        prop: "roleName",
+        label: "角色",
+        minWidth: 130,
+      },
+      // ★ 不写 slot：CrudTable 默认按 `col-${prop}` 取插槽，
+      //   页面里用的是 <template #col-actions>，写死 slot: "actions" 会取不到插槽
+      //   （那样「分配权限 / 分配菜单」两个按钮根本不会渲染出来）
+      { prop: "actions", label: "操作", width: 90, align: "center" },
+    ];
+  }
+
+  if (isCompact.value) {
+    // ★ 平板档保留完整字段（含「描述」），放不下就横向滚动
+    return [
+      { prop: "index", label: "序号", render: "index", width: 50, align: "center" },
+      { prop: "roleCode", label: "角色编码", minWidth: 110 },
+      { prop: "roleName", label: "角色名称", minWidth: 120 },
+      { prop: "userCount", label: "用户数", width: 70, align: "center" },
+      {
+        prop: "status",
+        label: "状态",
+        width: 80,
+        align: "center",
+        render: "status",
+        options: STATUS_OPTIONS,
+      },
+      {
+        prop: "description",
+        label: "描述",
+        minWidth: 120,
+        showOverflowTooltip: true,
+      },
+      { prop: "actions", label: "操作", width: 100, align: "center" },
+    ];
+  }
+
+  return allColumns;
+});
+
+const userStore = useUserStore();
+/** 按钮级权限（下拉菜单项没法用 v-permissions 指令，只能走 store 判断） */
+const canUpdate = computed(() => userStore.hasPermission("system:role:update"));
+const canDelete = computed(() => userStore.hasPermission("system:role:delete"));
+const canAssignPermission = computed(() =>
+  userStore.hasPermission("system:role:assign-permission")
+);
+const canAssignMenu = computed(() => userStore.hasPermission("system:menu:assign"));
+
+/** 状态文案 / 颜色（窄屏时合并进「角色」单元格） */
+const statusText = (row: any) => {
+  const hit = STATUS_OPTIONS.find(
+    (option: any) => String(option.value) === String(row.status ?? "1")
+  );
+  return hit ? hit.label : row.status ?? "-";
+};
+
+const statusType = (row: any) => {
+  const hit = STATUS_OPTIONS.find(
+    (option: any) => String(option.value) === String(row.status ?? "1")
+  );
+  return (hit && hit.type) || "info";
+};
+
+/** 窄屏「更多」下拉的命令分发 */
+const handleRowCommand = (command: string, row: any) => {
+  if (command === "edit") handleEdit(row);
+  if (command === "delete") handleDelete(row);
+  if (command === "permission") openPermission(row);
+  if (command === "menu") openMenuAssign(row);
+};
 
 const loading = ref<boolean>(false);
 const submitting = ref<boolean>(false);
@@ -609,12 +757,22 @@ onMounted(fetchList);
     display: flex;
     align-items: center;
     justify-content: space-between;
+    /* ★ 窄屏时按钮组必须能换行，否则「导出 / 刷新」直接被挤出视口 */
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
+  /*
+   * ★ 按钮组用 <el-space wrap> 而不是 flex + gap：
+   *   el-button 自带 `margin-left: 12px`（相邻按钮生效），
+   *   外面再套 flex gap 的话间距会变成 8 + 12 = 20px。
+   *   el-space 把每个按钮放进独立的 .el-space__item，
+   *   `+` 选择器不再命中 —— 间距只由 el-space 的 size 决定，
+   *   而且 wrap 是组件自带的，新页面照抄即可，不用再写 :deep() 归零。
+   */
   &__toolbar-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
   }
 }
 
@@ -644,6 +802,9 @@ onMounted(fetchList);
   align-items: center;
   margin-bottom: 6px;
   width: 100%;
+  /* 窄屏下「权限名 + 权限码」必须能换行，否则长权限码会顶破抽屉 */
+  flex-wrap: wrap;
+  word-break: break-all;
 }
 
 .perm-code {
@@ -686,6 +847,74 @@ onMounted(fetchList);
 
   &__tag {
     margin: 0 6px 6px 0;
+  }
+}
+
+/* 窄屏「角色」单元格里的名片 */
+.role-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  &__name {
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  &__code {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .erp-page {
+    padding: 10px;
+
+    /* 卡片内边距也收一收，把宽度让给表格 */
+    :deep(.el-card__body) {
+      padding: 12px;
+    }
+  }
+}
+
+/*
+ * ★ 窄屏抽屉内部：树和「已选菜单」改成上下堆叠
+ *   原来是左右两栏（树 1fr + 已选 200px），
+ *   在 390px 视口下会把树压到只剩几十像素。
+ */
+@media screen and (max-width: 768px) {
+  .menu-drawer {
+    flex-direction: column;
+    min-height: 0;
+
+    &__tree {
+      max-height: 40vh;
+    }
+
+    &__selected {
+      flex: none;
+      width: 100%;
+      max-height: 30vh;
+      padding-left: 0;
+      padding-top: 12px;
+      border-left: none;
+      border-top: 1px solid #ebeef5;
+    }
   }
 }
 </style>

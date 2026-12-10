@@ -57,7 +57,7 @@
             ref="formRef"
             :model="form"
             :rules="rules"
-            label-width="100px"
+            :label-width="isMobile ? '72px' : '100px'"
             class="profile-form"
           >
             <el-form-item label="当前密码" prop="currentPassword">
@@ -152,6 +152,7 @@ import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { useUserStore } from "@/stores/user";
 import { changePassword } from "@/api/profile";
+import { useViewport } from "@/components/erp/useViewport";
 
 defineOptions({
   name: "Profile",
@@ -159,6 +160,9 @@ defineOptions({
 
 const router = useRouter();
 const userStore = useUserStore();
+
+/* ★ 窄屏时表单标签收窄，否则「当前密码」这类标签会把输入框挤到没法用 */
+const { isMobile } = useViewport();
 
 /* ---------------------------------------------------------------- 用户信息 */
 const displayName = computed(
@@ -263,6 +267,19 @@ onMounted(() => {
     margin-bottom: $base-padding;
   }
 
+  /* ★ 窄屏：收窄内外边距，避免描述表格被撑出横向滚动 */
+  @media screen and (max-width: 768px) {
+    padding: 10px;
+
+    :deep(.el-card__body) {
+      padding: 12px;
+    }
+
+    :deep(.el-descriptions__label) {
+      width: 88px;
+    }
+  }
+
   &__card-title {
     font-weight: 600;
     font-size: 16px;
@@ -300,6 +317,15 @@ onMounted(() => {
 
 .profile-desc {
   margin-top: 8px;
+}
+
+/*
+ * ★ 描述表格的 label 列不许折行
+ *   同首页：中文 label 可以在任意字之间断行，浏览器会把 label 列
+ *   压到「一个字」宽（「显示名」→「显示 / 名」）。
+ */
+.erp-page :deep(.el-descriptions__label) {
+  white-space: nowrap;
 }
 
 .profile-alert {

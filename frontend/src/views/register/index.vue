@@ -115,7 +115,7 @@ const state = reactive({
       },
     ],
     // ★ ERP 模板改造点：后端注册接口要求 username / password / email，
-    // 上游的手机号+验证码流程在本后端不存在，这里换成邮箱
+    // 早期的手机号+验证码流程在本后端不存在，这里换成邮箱
     email: [
       { required: true, trigger: "blur", message: "请输入邮箱" },
       {
@@ -181,18 +181,20 @@ const { form, registerRules } = toRefs(state);
 
 <style lang="scss" scoped>
 .register-container {
-  height: 100vh;
-  width: 100vw;
+  min-height: 100vh;
+  width: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
+  box-sizing: border-box;
   background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
 }
 
 .register-box {
   width: 80%;
   max-width: 1000px;
-  height: 700px;
+  /* ★ 用 min() 限高：矮屏下 700px 固定高度会把内容顶出视口 */
+  height: min(700px, 92vh);
   border-radius: 16px;
   overflow: hidden;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
@@ -203,6 +205,7 @@ const { form, registerRules } = toRefs(state);
 .register-form-container {
   width: 50%;
   padding: 50px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
 }
@@ -356,49 +359,85 @@ const { form, registerRules } = toRefs(state);
 }
 
 // 响应式设计
+//
+// ★ 与登录页保持一致的三档策略：
+//   > 992px —— 左表单 + 右插图；
+//   ≤ 992px —— 上下堆叠，表单限宽居中；
+//   ≤ 576px —— 插图整块隐藏，表单占满整屏。
 @media screen and (max-width: 992px) {
+  .register-container {
+    min-height: 100vh;
+    height: auto;
+    padding: 24px 0;
+    box-sizing: border-box;
+  }
+
   .register-box {
     width: 100%;
     max-width: 100%;
     flex-direction: column;
     height: auto;
-    max-height: 90vh;
-    overflow-y: auto;
+    max-height: none;
+    overflow-y: visible;
+    box-sizing: border-box;
   }
 
   .register-form-container,
   .register-image {
     width: 100%;
+    // ★ 必须 border-box：原来 width:100% + padding:50px 是 content-box，
+    //   实际宽度 = 100% + 100px，多出来的部分被 overflow:hidden 裁掉。
+    box-sizing: border-box;
+  }
+
+  .register-form-container {
+    padding: 40px 32px;
+  }
+
+  .register-form {
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
   }
 
   .register-image {
-    height: 200px;
+    height: 180px;
     order: -1;
+    flex: 0 0 auto;
   }
 }
 
 @media screen and (max-width: 576px) {
   .register-container {
     padding: 0;
-    height: 100%;
+    min-height: 100vh;
     background: #fff;
+    align-items: flex-start;
   }
 
   .register-box {
     width: 100%;
     max-width: 100%;
-    height: 100%;
+    height: auto;
+    min-height: 100vh;
     border-radius: 0;
     box-shadow: none;
   }
 
+  // ★ 手机端隐藏插图：抢地方且挤得表单要滚动
+  .register-image {
+    display: none;
+  }
+
   .register-form-container {
-    padding: 20px;
+    padding: 32px 20px 24px;
     width: 100%;
     box-sizing: border-box;
   }
 
   .register-form {
+    max-width: 100%;
+
     .el-form-item {
       margin-bottom: 15px;
       width: 100%;
@@ -451,10 +490,6 @@ const { form, registerRules } = toRefs(state);
 @media screen and (max-width: 375px) {
   .register-form-container {
     padding: 15px 10px;
-  }
-
-  .register-image {
-    height: 150px;
   }
 
   .verification-code-item {

@@ -1,7 +1,7 @@
 <template>
   <div class="error-container">
     <div class="error-content">
-      <el-row :gutter="20">
+      <el-row :gutter="0">
         <el-col :lg="12" :md="12" :sm="24" :xl="12" :xs="24">
           <div class="pic-error">
             <img
@@ -100,7 +100,16 @@ export default {
     .pic-error {
       position: relative;
       float: left;
-      width: 120%;
+      /* 原来靠 el-row 的 gutter(20) 撑出间距，改成 gutter=0 后自己补回来 */
+      padding-right: 20px;
+      box-sizing: border-box;
+      /*
+       * ★ 原来是 120% —— 那是为了给飘动的云朵留位置，
+       *   但它会让这一列比容器宽 20%，内容溢出（探针报 trunc）。
+       *   云朵的动画终点最右到 362px，100% 宽度足够放下，
+       *   而且 .pic-error 自身 overflow:hidden 会裁掉超出部分。
+       */
+      width: 100%;
       overflow: hidden;
 
       &-parent {
@@ -298,6 +307,54 @@ export default {
         100% {
           opacity: 1;
           transform: translateY(0);
+        }
+      }
+    }
+  }
+}
+
+/*
+ * ★ 窄屏适配
+ *   .pic-error 原本是 `width: 120%`（为了盖住飘动的云朵），
+ *   在 390px 视口下会把页面撑出 8px 横向滚动。
+ *   同时 .error-container 是 absolute + translate 居中的，
+ *   窄屏下内容一高就会被顶出视口。
+ */
+@media screen and (max-width: 768px) {
+  .error-container {
+    position: static;
+    top: auto;
+    left: auto;
+    transform: none;
+    width: 100%;
+    padding: 32px 16px;
+    box-sizing: border-box;
+    /* el-row 的 gutter 用负 margin（-10px）撑开，会让内容左右各出血 10px；
+       这里裁掉，避免内容比容器宽（探针报 trunc）。 */
+    overflow: hidden;
+
+    /*
+     * ★ 必须嵌在 .error-container 里面：
+     *   原规则编译出来是 `.error-container .error-content .pic-error`（4 级），
+     *   如果这里写成顶层的 `.error-content .pic-error`（3 级），
+     *   特异性不够，压不住原来的 `width: 120%`。
+     */
+    .error-content {
+      .pic-error {
+        float: none;
+        padding-right: 0;
+        margin-bottom: 12px;
+      }
+
+      .bullshit {
+        float: none;
+        width: 100%;
+        padding: 0;
+        text-align: center;
+
+        &-return-home {
+          float: none;
+          display: inline-block;
         }
       }
     }

@@ -50,7 +50,7 @@
             </span>
           </el-form-item>
 
-          <!-- ★ 图形验证码（上游 fork 下来就没有，这里补上） -->
+          <!-- ★ 图形验证码（早期版本就没有，这里补上） -->
           <el-form-item prop="captcha" class="captcha-item">
             <el-input
               v-model="form.captcha"
@@ -275,18 +275,20 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 
 <style lang="scss" scoped>
 .login-container {
-  height: 100vh;
-  width: 100vw;
+  min-height: 100vh;
+  width: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
+  box-sizing: border-box;
   background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
 }
 
 .login-box {
   width: 80%;
   max-width: 1000px;
-  height: 700px;
+  /* ★ 用 min() 限高：矮屏（如 1440×700）下 700px 固定高度会把内容顶出视口 */
+  height: min(700px, 92vh);
   border-radius: 16px;
   overflow: hidden;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
@@ -297,6 +299,7 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 .login-form-container {
   width: 50%;
   padding: 50px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
 }
@@ -359,6 +362,11 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   .forgot-password {
     color: #409eff;
     text-decoration: none;
+    /* ★ 不许折行：flex 项的 min-content 只有最后一个字符（「?」），
+       容器一窄整句话就被压成两行（探针报 wrap）。
+       加 nowrap + 不许收缩，链接始终完整一行。 */
+    white-space: nowrap;
+    flex: 0 0 auto;
 
     &:hover {
       text-decoration: underline;
@@ -436,44 +444,95 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 }
 
 // 响应式设计
+//
+// ★ 三端布局约定：
+//   > 992px —— 左表单 + 右插图（两栏）；
+//   ≤ 992px —— 上下堆叠（插图变成顶部横幅），表单本身限宽居中，
+//              不再被插图挤成一条窄缝；
+//   ≤ 576px —— 插图整块隐藏，表单占满整屏（手机上插图纯属抢地方）。
 @media screen and (max-width: 992px) {
+  .login-container {
+    // ★ 用 min-height 而不是 height：内容比视口高时要能往下滚，
+    //   固定 height + align-items:center 会把顶部内容顶出视口。
+    min-height: 100vh;
+    height: auto;
+    // ★ 左右也要留白：原来写 `24px 0`，在 768px（iPad Mini）这类宽度下
+    //   卡片直接贴到视口两边，中间这档（576~992）看起来很挤。
+    padding: 24px;
+    box-sizing: border-box;
+  }
+
   .login-box {
     width: 100%;
-    max-width: 100%;
+    // ★ 中间这档限宽居中：与手机（420px）、PC（1000px）都留出边距
+    max-width: 720px;
     flex-direction: column;
     height: auto;
-    max-height: 90vh;
-    overflow-y: auto;
+    max-height: none;
+    overflow-y: visible;
+    box-sizing: border-box;
   }
 
   .login-form-container,
   .login-image {
     width: 100%;
+    // ★ 必须 border-box：原来 width:100% + padding:50px 是 content-box，
+    //   实际宽度 = 100% + 100px，多出来的 100px 被 login-box 的
+    //   overflow:hidden 直接裁掉 —— 表单右侧的输入框少了一截。
+    box-sizing: border-box;
+  }
+
+  .login-form-container {
+    padding: 40px 32px;
+  }
+
+  // 表单本身限宽居中，避免在平板上被拉成一整行
+  .login-form {
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
   }
 
   .login-image {
-    height: 200px;
+    height: 180px;
     order: -1;
+    flex: 0 0 auto;
   }
 }
 
 @media screen and (max-width: 576px) {
   .login-container {
-    padding: 0;
-    height: 100%;
-    background: #fff;
+    padding: 16px;
+    min-height: 100vh;
+    // ★ 与 PC / 平板保持一致：容器是渐变底，card 才有对比、才看得出是一张卡片
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    align-items: center;
+    justify-content: center;
   }
 
   .login-box {
     width: 100%;
-    max-width: 100%;
-    height: 100%;
-    border-radius: 0;
-    box-shadow: none;
+    max-width: 420px;
+    height: auto;
+    min-height: 0;
+    // ★ 保留 card：圆角 + 阴影（原来这里清成 0 / none，手机端就看不到卡片了）
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+  }
+
+  // ★ 手机端也保留背景插图（顶部横幅），与平板一致 ——
+  //   原来在 ≤576 直接 display:none，手机端就变成一片纯白了。
+  .login-image {
+    display: block;
+    width: 100%;
+    height: 140px;
+    order: -1;
+    flex: 0 0 auto;
   }
 
   .login-form-container {
-    padding: 20px;
+    padding: 32px 20px 24px;
     width: 100%;
     box-sizing: border-box;
   }
@@ -491,6 +550,8 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   }
 
   .login-form {
+    max-width: 100%;
+
     .el-form-item {
       margin-bottom: 15px;
       width: 100%;
@@ -530,9 +591,15 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 //   （踩过一次：写在 `@media (max-width: 992px)` 里，宽屏完全没效果。）
 .captcha-item {
   :deep(.el-form-item__content) {
+    margin-left: 0 !important;
     // ★ 类名是 `el-form-item__content`（Element Plus 的前缀是 el-），
     //   写成 `.captcha-item__content` 匹配不到任何元素，flex 布局压根不会生效
     display: flex;
+    // ★★ 必须显式 nowrap —— Element Plus 给 `.el-form-item__content` 的默认是
+    //   `flex-wrap: wrap`（为了响应式 label）。不覆盖它的话：
+    //   输入框占满整行（313px）+ 验证码图（112px）超出容器 → **图片换行到下一行**
+    //   （iPad Pro 13 竖屏 1032px 下实测就是这个现象）。
+    flex-wrap: nowrap;
     align-items: center;
     gap: 10px;
   }
@@ -546,7 +613,10 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
     //   输入框和验证码图片都保持同一行；用 nowrap 反而会在极窄时溢出。
     flex: 1 1 auto;
     min-width: 0;
-    width: auto;
+    // ★ 要 !important：`.login-form :deep(.el-input) { width: 100% }` 与本条
+    //   特异性相同、却写在前面，导致本条的 width:auto 被压掉，
+    //   输入框仍占满整行，把验证码图片挤到下一行。
+    width: auto !important;
   }
 }
 

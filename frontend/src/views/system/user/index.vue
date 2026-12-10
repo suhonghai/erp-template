@@ -13,7 +13,7 @@
     <el-card shadow="never" class="erp-page__card">
       <template #header>
         <div class="erp-page__toolbar">
-          <div class="erp-page__toolbar-left">
+          <el-space wrap :size="8" class="erp-page__toolbar-left">
             <el-button
               v-permissions="'system:user:update'"
               type="success"
@@ -37,8 +37,7 @@
               :data="list"
               filename="用户管理"
             />
-          </div>
-          <el-button :icon="Refresh" @click="handleRefresh">刷新</el-button>
+          </el-space>
         </div>
       </template>
 
@@ -60,6 +59,27 @@
           </el-avatar>
         </template>
 
+        <!--
+          ★ 用户列：
+            PC   —— 纯文本；
+            手机 —— 名片式（姓名 + 状态标签 + 邮箱），把被裁掉的列信息合并进来，
+                    免得窄屏下「只有一列名字、别的什么都看不到」。
+        -->
+        <template #col-displayName="{ row }">
+          <div v-if="isMobile" class="user-cell">
+            <div class="user-cell__name">
+              {{ row.displayName || row.username || "-" }}
+            </div>
+            <div class="user-cell__meta">
+              <el-tag :type="statusType(row)" size="small" disable-transitions>
+                {{ statusText(row) }}
+              </el-tag>
+              <span class="user-cell__email">{{ row.email || "-" }}</span>
+            </div>
+          </div>
+          <span v-else>{{ row.displayName || row.username || "-" }}</span>
+        </template>
+
         <template #col-platformRoles="{ row }">
           <el-tag
             v-for="role in row.platformRoles || []"
@@ -72,23 +92,59 @@
           <span v-if="!(row.platformRoles || []).length">-</span>
         </template>
 
+        <!--
+          ★ 操作列：
+            PC   —— 两个文字按钮并排；
+            窄屏 —— 收进「更多」下拉。
+                    原因：操作列一旦 fixed="right"，在 390px 视口下它会占掉
+                    半个屏幕、把中间的数据列压成一条缝；就算取消 fixed，
+                    4 个 320px 宽的按钮也够不着 —— 必须横滚几百像素。
+        -->
         <template #col-operation="{ row }">
-          <el-button
-            v-permissions="'system:user:update'"
-            type="primary"
-            link
-            @click="handleEditRole(row)"
+          <el-dropdown
+            v-if="isCompact"
+            trigger="click"
+            @command="(command: string) => handleRowCommand(command, row)"
           >
-            分配角色
-          </el-button>
-          <el-button
-            v-permissions="'system:user:update'"
-            :type="isActive(row) ? 'warning' : 'success'"
-            link
-            @click="handleToggleStatus(row)"
-          >
-            {{ isActive(row) ? "禁用" : "启用" }}
-          </el-button>
+            <el-button type="primary" link>
+              更多
+              <el-icon><ArrowDown /></el-icon>
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item
+                  v-if="canUpdate"
+                  command="role"
+                >
+                  分配角色
+                </el-dropdown-item>
+                <el-dropdown-item
+                  v-if="canUpdate"
+                  command="status"
+                >
+                  {{ isActive(row) ? "禁用" : "启用" }}
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <template v-else>
+            <el-button
+              v-permissions="'system:user:update'"
+              type="primary"
+              link
+              @click="handleEditRole(row)"
+            >
+              分配角色
+            </el-button>
+            <el-button
+              v-permissions="'system:user:update'"
+              :type="isActive(row) ? 'warning' : 'success'"
+              link
+              @click="handleToggleStatus(row)"
+            >
+              {{ isActive(row) ? "禁用" : "启用" }}
+            </el-button>
+          </template>
         </template>
       </crud-table>
     </el-card>
@@ -96,7 +152,7 @@
     <el-dialog
       v-model="dialogVisible"
       title="分配角色"
-      width="480px"
+      width="min(480px, 92vw)"
       destroy-on-close
       @closed="handleDialogClosed"
     >
@@ -146,14 +202,16 @@
  *   后端返回字段名在不同版本间有差异（userId/id、displayName/username），
  *   这里统一做了兼容取值。
  */
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { CircleCheck, CircleClose, Refresh } from "@element-plus/icons-vue";
+import { ArrowDown, CircleCheck, CircleClose } from "@element-plus/icons-vue";
 import CrudTable from "@/components/erp/CrudTable.vue";
 import SearchForm from "@/components/erp/SearchForm.vue";
 import ExcelExportButton from "@/components/erp/ExcelExportButton.vue";
 import { getUserPage, updateUserRole, updateUserStatus } from "@/api/system";
 import { getRolePage } from "@/api/role";
+import { useUserStore } from "@/stores/user";
+import { useViewport } from "@/components/erp/useViewport";
 import { USER_ROLE_OPTIONS, USER_STATUS_OPTIONS } from "../constants";
 import type { CrudColumn, SearchField } from "@/components/erp/types";
 import type { ExcelColumn } from "@/utils/xlsx";
@@ -178,40 +236,112 @@ const searchFields: SearchField[] = [
   },
 ];
 
-const columns: CrudColumn[] = [
-  { prop: "index", label: "序号", render: "index", width: 70, align: "center" },
-  { prop: "avatarUrl", label: "头像", width: 80, align: "center", slot: "avatarUrl" },
-  {
-    prop: "displayName",
-    label: "用户",
-    minWidth: 180,
-    formatter: (row: any) => row.displayName || row.username || "-",
-  },
-  { prop: "email", label: "邮箱", minWidth: 200, showOverflowTooltip: true },
-  {
-    prop: "platformRoles",
-    label: "角色",
-    minWidth: 200,
-    slot: "platformRoles",
-    formatter: (row: any) => (row.platformRoles || []).join("、"),
-  },
-  {
-    prop: "status",
-    label: "状态",
-    width: 110,
-    align: "center",
-    render: "status",
-    options: USER_STATUS_OPTIONS,
-  },
-  {
-    prop: "operation",
-    label: "操作",
-    width: 190,
-    align: "center",
-    slot: "operation",
-    fixed: "right",
-  },
-];
+/**
+ * ★ 表格列随视口变化
+ *
+ *   ★ 插槽名规则：CrudTable 取 `column.slot || 'col-' + column.prop`。
+ *     本页的模板用的是 `#col-avatarUrl` / `#col-displayName` /
+ *     `#col-platformRoles` / `#col-operation`，
+ *     所以列定义里**不能**再写 `slot: "avatarUrl"` 之类 ——
+ *     写了名字就对不上，插槽永远不命中（操作列会一直是个空格子）。
+ *
+ *   PC    —— 完整列（头像 / 用户 / 邮箱 / 角色 / 状态 / 操作），
+ *            操作列 fixed="right"，宽 190px。
+ *   平板  —— 去掉头像列，操作列**取消 fixed** 并收窄成「更多」下拉。
+ *            ★ fixed 的坑：右侧固定列是浮在表格上层的，它一压，
+ *              邮箱列就被盖住（820px 视口下必现）。
+ *   手机  —— 只留「用户（名片式）」+「操作」两列，
+ *            信息合并进单元格里，保证内容真的看得见、按钮也点得到。
+ */
+const { isMobile, isCompact } = useViewport();
+
+const columns = computed<CrudColumn[]>(() => {
+  if (isMobile.value) {
+    return [
+      {
+        prop: "displayName",
+        label: "用户",
+        minWidth: 150,
+      },
+      {
+        prop: "operation",
+        label: "操作",
+        width: 90,
+        align: "center",
+      },
+    ];
+  }
+
+  if (isCompact.value) {
+    // ★ 平板档**保留完整字段**（含头像）。
+    //   之前的做法是「宁可少一列也不横滚」，用户明确不接受 ——
+    //   「表格部分在宽度较小时为什么字段变少了」。
+    //   现在只压缩列宽，放不下就让 el-table 自己横向滚动，
+    //   用户能滑到看全所有字段。
+    return [
+      { prop: "index", label: "序号", render: "index", width: 56, align: "center" },
+      { prop: "avatarUrl", label: "头像", width: 64, align: "center" },
+      {
+        prop: "displayName",
+        label: "用户",
+        minWidth: 120,
+      },
+      { prop: "email", label: "邮箱", minWidth: 110, showOverflowTooltip: true },
+      {
+        prop: "platformRoles",
+        label: "角色",
+        minWidth: 100,
+        formatter: (row: any) => (row.platformRoles || []).join("、"),
+      },
+      {
+        prop: "status",
+        label: "状态",
+        width: 80,
+        align: "center",
+        render: "status",
+        options: USER_STATUS_OPTIONS,
+      },
+      {
+        prop: "operation",
+        label: "操作",
+        width: 100,
+        align: "center",
+      },
+    ];
+  }
+
+  return [
+    { prop: "index", label: "序号", render: "index", width: 70, align: "center" },
+    { prop: "avatarUrl", label: "头像", width: 80, align: "center" },
+    {
+      prop: "displayName",
+      label: "用户",
+      minWidth: 180,
+    },
+    { prop: "email", label: "邮箱", minWidth: 190, showOverflowTooltip: true },
+    {
+      prop: "platformRoles",
+      label: "角色",
+      minWidth: 190,
+      formatter: (row: any) => (row.platformRoles || []).join("、"),
+    },
+    {
+      prop: "status",
+      label: "状态",
+      width: 110,
+      align: "center",
+      render: "status",
+      options: USER_STATUS_OPTIONS,
+    },
+    {
+      prop: "operation",
+      label: "操作",
+      width: 190,
+      align: "center",
+      fixed: "right",
+    },
+  ];
+});
 
 /** 导出用列（把展示格式固化下来） */
 const exportColumns: ExcelColumn[] = [
@@ -252,6 +382,32 @@ const rules = {
 const getUserId = (row: any) => row.userId || row.id;
 
 const isActive = (row: any) => String(row.status || "").toUpperCase() === "ACTIVE";
+
+/** 状态文案（窄屏时合并进「用户」单元格） */
+const statusText = (row: any) => {
+  const hit = USER_STATUS_OPTIONS.find(
+    (option: any) => String(option.value).toUpperCase() === String(row.status || "").toUpperCase()
+  );
+  return hit ? hit.label : row.status || "-";
+};
+
+/** 状态标签颜色 */
+const statusType = (row: any) => {
+  const hit = USER_STATUS_OPTIONS.find(
+    (option: any) => String(option.value).toUpperCase() === String(row.status || "").toUpperCase()
+  );
+  return (hit && hit.type) || "info";
+};
+
+const userStore = useUserStore();
+/** 按钮级权限（下拉菜单项没法用 v-permissions 指令，只能走 store 判断） */
+const canUpdate = computed(() => userStore.hasPermission("system:user:update"));
+
+/** 窄屏「更多」下拉的命令分发 */
+const handleRowCommand = (command: string, row: any) => {
+  if (command === "role") handleEditRole(row);
+  if (command === "status") handleToggleStatus(row);
+};
 
 const fetchList = async () => {
   loading.value = true;
@@ -394,12 +550,22 @@ onMounted(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    /* ★ 窄屏时按钮组必须能换行，否则「导出 / 刷新」直接被挤出视口 */
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
+  /*
+   * ★ 按钮组用 <el-space wrap> 而不是 flex + gap：
+   *   el-button 自带 `margin-left: 12px`（相邻按钮生效），
+   *   外面再套 flex gap 的话间距会变成 8 + 12 = 20px。
+   *   el-space 把每个按钮放进独立的 .el-space__item，
+   *   `+` 选择器不再命中 —— 间距只由 el-space 的 size 决定，
+   *   而且 wrap 是组件自带的，新页面照抄即可，不用再写 :deep() 归零。
+   */
   &__toolbar-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
   }
 
   &__role-tag {
@@ -408,6 +574,48 @@ onMounted(() => {
 
   &__full {
     width: 100%;
+  }
+}
+
+/* 窄屏「用户」单元格里的名片 */
+.user-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  &__name {
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  &__email {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .erp-page {
+    padding: 10px;
+
+    /* 卡片内边距也收一收，把宽度让给表格 */
+    :deep(.el-card__body) {
+      padding: 12px;
+    }
   }
 }
 </style>
