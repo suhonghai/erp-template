@@ -186,7 +186,20 @@ jobs:
         #   而那个 jar 只存在于 reactor 里、没被 install 到本地仓库），
         #   会报 "Could not find artifact com.suesea.erp:erp-storage"。
         #   install 能把外部依赖和兄弟模块一起放进 ~/.m2，trivy 才解析得完整。
-        run: cd backend && ./mvnw -q -B install -DskipTests -Dmaven.test.skip=true
+        #
+        # ★ 重试 3 次 —— Maven Central 对 runner 的出口 IP 限流（429），
+        #   实测 2026-12-10 直接把这一步打挂（整条流水线红）。
+        run: |
+          ok=0
+          for i in 1 2 3; do
+            if (cd backend && ./mvnw -q -B install -DskipTests -Dmaven.test.skip=true); then
+              ok=1
+              break
+            fi
+            echo "::warning::Maven 预填充第 $i 次失败（Maven Central 429 限流），20s 后重试"
+            sleep 20
+          done
+          [ "$ok" = "1" ]
 
       - name: 缓存 OWASP 漏洞库
         # Dependency-Check 的 NVD 库有几百 MB —— 缓存下来，不装 NVD_API_KEY 也能跑得动

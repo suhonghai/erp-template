@@ -105,6 +105,25 @@ a {
   --el-menu-active-color: var(--el-color-primary) !important;
 }
 
+/**
+ * ★ 折叠态侧边栏弹出的子菜单面板：去掉「缩成 0.45 倍」的收尾动效
+ *
+ * element-plus 2.14 的 `el-zoom-in-left`（折叠态菜单弹层用的就是这个）里，
+ * `leave-active` / `enter-from` 都带着 `transform: scale(.45)`：
+ * 面板会一边缩到 45% 一边淡出 —— 用户看到的就是「点击菜单项后冒出一个缩小版面板」。
+ *
+ * 这个弹层用的是 gpuAcceleration: false（定位走 left/top，不用 transform），
+ * 所以这里把 transform 归零不会影响位置，只留下 opacity 淡入淡出。
+ *
+ * :has() 用来把规则限定在「菜单弹层」上 —— 表格的溢出提示等浮层也要保留自己的动效。
+ */
+.el-popper:has(.el-menu--popup-container) {
+  &.el-zoom-in-left-enter-from,
+  &.el-zoom-in-left-leave-active {
+    transform: none !important;
+  }
+}
+
 svg {
   transition: none;
 
