@@ -72,37 +72,42 @@ class FlywayMigrationGuardrailTest {
         assertThat(invalidFiles).isEmpty();
     }
 
+    /**
+     * ★ 迁移历史已 squash 成「一个基线 + 一份种子」，所以守护对象换了：
+     *   原来守的是「V43 这条迁移不能被改坏」（它保护系统账号不被误提升）。
+     *   现在守的是**同一件事在基线形态下的等价物** ——
+     *   ① 基线里必须保留 system_account 列（内置账号的标记位）；
+     *   ② 种子里不能插入管理员账号（否则 BootstrapAdminInitializer 不覆盖它，
+     *      新部署就登不进去 —— 这是最容易犯且最难查的坑）；
+     *   ③ 内置账号必须带 system_account = true。
+     */
     @Test
-    void systemAccountMigration_mustNotPromoteUsersWithApiTokens() throws IOException {
-        String migration = Files.readString(migrationPath("V43__user_account_system_account.sql"));
+    void baselineMigration_mustKeepSystemAccountColumn() throws IOException {
+        String baseline = Files.readString(migrationPath("V1__baseline.sql"));
 
-        assertThat(migration).contains("FROM api_token");
-        assertThat(migration).contains("api_token.user_id = user_account.id");
+        assertThat(baseline).contains("system_account");
+        assertThat(baseline).contains("CREATE TABLE public.user_account");
+        assertThat(baseline).contains("CREATE TABLE public.sys_menu");
+        assertThat(baseline).contains("CREATE TABLE public.permission");
     }
 
     @Test
-    void systemAccountMigration_mustNotPromoteUsersWithRolesOrNamespaceMemberships() throws IOException {
-        String migration = Files.readString(migrationPath("V43__user_account_system_account.sql"));
+    void seedData_mustNotInsertBootstrapAdminAccount() throws IOException {
+        String seed = Files.readString(migrationPath("V2__seed_data.sql"));
 
-        assertThat(migration).contains("FROM user_role_binding");
-        assertThat(migration).contains("user_role_binding.user_id = user_account.id");
-        assertThat(migration).contains("FROM namespace_member");
-        assertThat(migration).contains("namespace_member.user_id = user_account.id");
+        // ★ 管理员账号由 BootstrapAdminInitializer 用部署配置里的密码创建，
+        //   并自动绑定 SUPER_ADMIN 角色与命名空间 OWNER。
+        //   种子里如果预先插了它，bootstrap 就会跳过（账号已存在），
+        //   新部署就永远登不进去 —— 所以这里明确禁止。
+        assertThat(seed).doesNotContain("docker-admin");
     }
 
     @Test
-    void systemAccountMigration_mustPromoteLegacyBuiltinPublisherSafely() throws IOException {
-        String migration = Files.readString(migrationPath("V43__user_account_system_account.sql"));
+    void seedData_mustMarkBuiltinAccountAsSystemAccount() throws IOException {
+        String seed = Files.readString(migrationPath("V2__seed_data.sql"));
 
-        // ★ 这里的字面量必须与 V43 迁移文件保持**原样**（'SkillHub Built-in Publisher'）。
-        //   迁移文件一旦执行就不可改（Flyway 校验 checksum，改一个字启动即崩），
-        //   所以断言里也不能跟着改名 —— 断言的是「迁移文件里的原文」，不是「代码里的命名」。
-        assertThat(migration).contains("SkillHub Built-in Publisher");
-        assertThat(migration).contains("builtin-skill-publisher@example.invalid");
-        assertThat(migration).contains("legacy_namespace.slug = 'global'");
-        assertThat(migration).contains("legacy_member.role = 'OWNER'");
-        assertThat(migration).contains("bad_member.user_id = user_account.id");
-        assertThat(migration).contains("bad_namespace.slug <> 'global'");
+        assertThat(seed).contains("builtin-system-account");
+        assertThat(seed).contains("system_account");
     }
 
     private List<Path> migrationFiles() throws IOException {

@@ -46,7 +46,7 @@
 
 1. 已执行的 **Flyway 迁移内容一个字都不能改** → 改了就 checksum mismatch，**容器直接起不来**。
    （**文件名可以改**，但已部署的库要跑一次 `flyway repair` 更新 description，且改完要 `mvn clean`。）
-   下一个版本号 `V81`。
+   下一个版本号 `V3`（迁移已 squash 成「基线 + 种子」两个文件）。
 2. **迁移版本号必须连续**，不能跳号。
 3. domain 端口的 **`save` 不能声明 `void`** → 两个父接口签名冲突，编译不过。
 4. **`@Modifying` 批量删除的返回类型只能是 `void` / `int` / `Integer`**，不能写 `long`。

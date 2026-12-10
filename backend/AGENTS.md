@@ -57,7 +57,7 @@ backend/
 │           ├── application.yml     主配置（端口/PG/Redis/会话/存储/搜索/限流）
 │           ├── application-local.yml
 │           ├── messages.properties / messages_zh.properties   国际化文案
-│           └── db/migration/       ★ Flyway 迁移（V1…V80，见硬约束 1）
+│           └── db/migration/       ★ Flyway 迁移（V1 基线 + V2 种子，见硬约束 1）
 ├── erp-domain/             领域层：实体 + 状态枚举 + **仓储端口接口** + 领域服务
 ├── erp-auth/               认证授权：local / oauth / device / session / rbac / policy / token
 ├── erp-infra/              基础设施：jpa（端口实现）+ http（WebClient 封装）
@@ -139,10 +139,10 @@ cd backend && ./mvnw -pl erp-app flyway:repair \
 ```
 ★ 改完还要 **`mvn clean`** —— `target/classes` 里留着旧文件副本会让 Flyway 报
 `Found more than one migration with version N`。
-当前是 **V1…V80**，共 80 个文件。
+当前是 **V1…V2**，共 2 个文件（`V1__baseline.sql` + `V2__seed_data.sql`）。
 `FlywayMigrationGuardrailTest` 会检查：版本唯一、版本连续、文件名符合 `V<数字>__<描述>.sql`
 （**不允许** `R__` 重复迁移、不允许小写 `v`）。
-新增迁移 → 用 **V81**，同时要保证 V81 之前没有空洞。
+新增迁移 → 用 **V3**，同时要保证 V3 之前没有空洞。
 
 ### 3. domain 端口接口的 `save` 返回类型**不能写 `void`**
 底层是 `JpaRepository`，签名是 `<S extends T> S save(S entity)`。
@@ -293,10 +293,14 @@ cd backend && ./mvnw -pl erp-app -am -Ppitest test
 10. **`erp-search` 只是骨架**：`SearchQueryService` / `SearchRebuildService` **没有实现类**，
     也没有任何 Controller 提供搜索端点（注册表里的 `/api/v1/search` 是历史残留）。
     需要搜索能力要自己实现端口 + 建端点。
-11. **`erp-app/src/main/resources/db/migration/` 里 V1…V49 有不少文件名带上游业务词**
-    （如 `V2__phase2_skill_tables.sql` 这类）：
-    那是上游历史遗留的**表名**，不代表本项目存在该功能 —— 那些表大多已被后续迁移删掉。
-    ★ **绝对不要**因为名字难看就去重命名迁移文件（会破坏 Flyway 的 checksum 校验，硬约束 1）。
+11. **迁移历史已 squash 成两个文件**：`V1__baseline.sql`（当前 schema 的完整快照）
+    + `V2__seed_data.sql`（菜单 / 权限 / 角色 / 内置账号 / 命名空间）。
+    早期那 80 个增量迁移里大半是「建了上游业务表 → 后面又删掉」，对新 clone 的用户
+    毫无意义（只剩一屏上游命名的文件），所以收敛成了基线。
+    ★ **代价**：已部署的库**不能**直接升级到这套迁移（history 里的 checksum 对不上，
+    Flyway 会拒绝启动）—— 已有部署请继续用旧版本迁移；新部署从基线开始。
+    ★ 种子**故意不插入管理员账号** —— 它由 `BootstrapAdminInitializer` 用部署配置里的
+    密码创建并自动绑 SUPER_ADMIN；种子里预插会让新部署登不进去（守卫测试盯着这条）。
 12. **`listener/` 包目前只有占位** `package-info.java`，需要事件监听时再往里加。
 13. **前端不是「纯 TS」**：`src/` 里还剩两个上游遗留的 `.js` 文件 ——
     `src/router/index.js`（静态路由表）和 `src/config/setting.config.js`（通用配置）。
