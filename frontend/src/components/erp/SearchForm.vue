@@ -1,6 +1,11 @@
 <template>
   <el-form class="search-form" :inline="inline" @submit.prevent>
-    <el-form-item v-for="field in fields" :key="field.prop" :label="field.label">
+    <el-form-item
+      v-for="field in fields"
+      :key="field.prop"
+      class="search-form__field"
+      :label="field.label"
+    >
       <el-input
         v-if="!field.type || field.type === 'input'"
         :model-value="form[field.prop]"
@@ -53,10 +58,15 @@
     </el-form-item>
 
     <el-form-item class="search-form__actions">
-      <el-button type="primary" :loading="loading" @click="emit('search')">
+      <el-button
+        type="primary"
+        class="motion-pressable"
+        :loading="loading"
+        @click="emit('search')"
+      >
         查询
       </el-button>
-      <el-button @click="handleReset">重置</el-button>
+      <el-button class="motion-pressable" @click="handleReset">重置</el-button>
     </el-form-item>
   </el-form>
 </template>
@@ -135,12 +145,94 @@ const handleReset = () => {
 
 <style lang="scss" scoped>
 .search-form {
+  /*
+   * ★ 查询条件逐项进入（错峰 20ms，最多 8 项）。
+   *   查询区是页面里最先被看到的东西 —— 逐项浮现能让用户注意到
+   *   「这里有几个筛选项」，但幅度必须小（4px），不能像营销页那样飞进来。
+   */
   .el-form-item {
     margin-bottom: 0;
+    animation: motion-rise-in var(--motion-duration-base) var(--motion-ease-entrance) backwards;
+  }
+
+  @for $i from 1 through 8 {
+    .el-form-item:nth-child(#{$i}) {
+      animation-delay: #{($i - 1) * 20}ms;
+    }
   }
 
   &__actions {
     margin-left: 8px;
+  }
+}
+
+/*
+ * ★ 窄屏查询表单：一行一个表单项
+ *
+ *   `el-form` 的 inline 模式是「行内表单」：.el-form-item 是 inline-flex，
+ *   窄屏下两个表单项会并排、控件被压扁成一团。
+ *
+ *   这里在 ≤768px 时把每个表单项拉成整行：
+ *   .el-form--inline 本身就是 `display:flex; flex-wrap:wrap`，
+ *   表单项作为 flex item 已经是块级的 —— 只要 `width:100%` + 去掉
+ *   `margin-right`，就会自然地一行一个。
+ *
+ *   ★ 用 :deep() 的原因：.el-form-item__content / .el-form-item__label
+ *     是 ElFormItem 的**内部**元素，拿不到本组件的 scope id，
+ *     不加 :deep() 匹配不到（.el-input 是 ElInput 的根元素，可以直接命中）。
+ */
+@media screen and (max-width: 768px) {
+  .search-form {
+    /*
+     * ★ 窄屏改成「标签在上、控件在下」的垂直堆叠。
+     *   之前是「标签在左 + 控件拉满整行」—— 比例失调、视觉空旷。
+     *
+     *   ★ .el-form-item__label / .el-form-item__content 是 ElFormItem 的
+     *     **内部**元素，拿不到本组件的 scope id —— 必须用 :deep()。
+     */
+    .el-form-item {
+      display: block;
+      width: 100%;
+      margin-right: 0;
+    }
+
+    :deep(.el-form-item__label) {
+      width: auto !important;
+      display: block;
+      text-align: left;
+      margin-bottom: 4px;
+      padding-right: 0;
+    }
+
+    :deep(.el-form-item__content) {
+      margin-left: 0 !important;
+      min-width: 0;
+    }
+
+    :deep(.el-input),
+    :deep(.el-select),
+    :deep(.el-date-editor) {
+      width: 100%;
+    }
+
+    &__actions {
+      margin-left: 0;
+    }
+  }
+}
+
+/*
+ * ★ 中等宽度（769~1200）：控件不许无限拉长
+ *   窄屏媒体查询只覆盖 ≤768；一旦超过 768 就回到 inline 布局，
+ *   控件会占满「标签以外的全部空间」—— 容器越宽越空旷
+ *   （用户截图里「输入框一路拉到 1000+px」就是这个）。
+ *   这里给控件一个上限，宽度稳定在 240~320px，不随容器无限增长。
+ */
+@media screen and (min-width: 769px) and (max-width: 1200px) {
+  .search-form {
+    :deep(.el-form-item__content) {
+      max-width: 320px;
+    }
   }
 }
 </style>

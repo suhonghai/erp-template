@@ -1,5 +1,5 @@
 <template>
-  <div id="tabs-container" class="tabs-container">
+  <div id="tabs-container" class="tabs-container erp-glass">
     <el-tabs
       v-model="tabActive"
       class="tabs-content"
@@ -23,7 +23,12 @@
     </el-tabs>
 
     <el-dropdown @command="handleCommand">
-      <span style="cursor: pointer">
+      <!--
+        ★ 触发器不能折行：
+          窄屏（393px）下标签栏本来就挤，「更多操作」被折成两行
+          （h=31 / 行高 14）会既难看又占高度。
+      -->
+      <span class="tabs-more-trigger">
         更多操作
         <el-icon class="el-icon--right"><arrow-down /></el-icon>
       </span>
@@ -312,28 +317,8 @@ export default {
   padding-right: $base-padding;
   padding-left: $base-padding;
   user-select: none;
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border-top: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
-    0 2px 4px -1px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.6);
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.4) 0%,
-      rgba(255, 255, 255, 0.1) 50%,
-      rgba(255, 255, 255, 0.2) 100%
-    );
-    pointer-events: none;
-  }
+  /* ★ 标签栏改成液态玻璃：模糊/半透明/描边统一交给 .erp-glass，
+   *   这里**不要写 background**（scoped 优先级更高，会把玻璃底色顶掉）。 */
 
   :deep(.fold-unfold) {
     margin-right: $base-padding;
@@ -444,6 +429,15 @@ export default {
     }
   }
 
+  /* 「更多操作」下拉触发器 */
+  .tabs-more-trigger {
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+
   .more {
     position: relative;
     display: flex;
@@ -494,6 +488,10 @@ export default {
 
     .more {
       padding: 6px 12px;
+      font-size: 12px;
+    }
+
+    .tabs-more-trigger {
       font-size: 12px;
     }
   }

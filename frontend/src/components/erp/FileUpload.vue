@@ -15,10 +15,10 @@
       :on-exceed="handleExceed"
       :on-error="handleError"
     >
-      <el-button v-if="listType === 'picture-card'" type="primary" plain>
+      <el-button v-if="listType === 'picture-card'" type="primary" plain class="motion-pressable">
         上传文件
       </el-button>
-      <el-button v-else type="primary" plain :icon="Upload">
+      <el-button v-else type="primary" plain :icon="Upload" class="motion-pressable">
         点击上传
       </el-button>
       <template v-if="tip" #tip>
@@ -227,5 +227,23 @@ const handleError = () => {
   color: var(--el-text-color-secondary);
   font-size: 12px;
   line-height: 20px;
+  animation: motion-fade-in var(--motion-duration-base) var(--motion-ease-out) backwards;
+}
+
+/*
+ * ★ 已上传文件项逐项进入（错峰 20ms）。
+ *   el-upload 的文件项按 uid 复用 DOM —— 同一个文件不会重播动画，
+ *   只有真正新增的文件才会浮现。
+ */
+.file-upload {
+  :deep(.el-upload-list__item) {
+    animation: motion-rise-in var(--motion-duration-base) var(--motion-ease-entrance) backwards;
+  }
+
+  @for $i from 1 through 6 {
+    :deep(.el-upload-list__item:nth-child(#{$i})) {
+      animation-delay: #{($i - 1) * 20}ms;
+    }
+  }
 }
 </style>

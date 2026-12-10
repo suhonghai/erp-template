@@ -39,14 +39,14 @@ frontend/
 │   ├── router/                路由（**index.js，不是 .ts**）
 │   ├── config/                setting.config.js 等
 │   └── types/                 全局类型声明
-└── layouts/                   ← 上游「布局定制」目录，**不在 src 里**
+└── layouts/                   ← 「布局定制」目录，**不在 src 里**
     ├── index.js
     └── Permissions/           ★ v-permissions 指令（index.js + permissions.js + index.d.ts）
 ```
 
 ★ **两个 layouts 的区别**：
 - `src/layouts/` —— 实际渲染用的布局**组件**（侧边栏、顶栏、多标签页）
-- `layouts/`（项目根）—— 上游模板的「布局定制」机制，**`Permissions/` 在这里**
+- `layouts/`（项目根）—— 「布局定制」机制，**`Permissions/` 在这里**
   → 所以 `main.ts` 里是 `import permissions from "../layouts/Permissions"`（相对 `src/` 往上一级）
 
 ---
@@ -106,7 +106,7 @@ app.use(router);
 | 按钮 | `v-permissions` 指令 / `CrudTable` 的 `edit-permission`、`delete-permission` |
 
 ★ **`v-permissions` 必须在 `main.ts` 注册**（`app.use(permissions)`）。
-上游从来没注册过，导致全项目 15 处用法（`views/system/{user,role,menu}` + `views/profile`）
+早期版本从来没注册过，导致全项目 15 处用法（`views/system/{user,role,menu}` + `views/profile`）
 全部失效 —— 按钮不会按权限码隐藏，权限形同虚设。改 `main.ts` 时别把这个删了。
 
 权限码由 `GET /api/v1/auth/me` 的 `permissions` 字段下发。
@@ -234,3 +234,35 @@ TypeScript 改造还没覆盖到它们。别在 `.js` 里加新逻辑。
 2. `../docs/extend.md` —— 怎么加一个业务模块（前端那部分）
 3. `../docs/responsive.md` —— 新页面要三端可用时的写法建议
 4. `../docs/quality-gate.md` —— 改完接口要重新生成契约，推送前门禁会拦
+
+---
+
+## 十四、动效
+
+**完整规范见 [`../docs/motion.md`](../docs/motion.md)** —— token 表、各类交互该用什么动效、
+后台系统里的「反例」清单、以及专门给 AI 的落地说明。
+
+速查要点：
+
+1. **动效只为「状态变化有反馈」服务** —— 用户没触发任何操作时，屏幕上不能有东西在动。
+   整页入场、无限循环、滚动视差、卡片弹跳，在 ERP 里全是噪音。
+2. **参数一律引用 `var(--motion-*)`**（定义在 `src/styles/motion.scss`，已全局引入）：
+   时长 120~250ms、缓动只有 ease-out / standard 两档、位移 ≤ 8px、缩放 ≥ 0.98
+   —— 不写时长字面量、不用弹跳曲线。
+3. **Element Plus 自带的 transition 优先** —— 弹窗、下拉、`ElMessage`、`v-loading`、
+   按钮 `:loading` 都别自己重写动画。
+4. **列表逐项进入最多错峰 8 项**（间隔 20ms），超出的同时出现；
+   错误提示用红字 + 图标，**不要抖动**（错误是要被读的文字）。
+5. **必须支持 `prefers-reduced-motion: reduce`** —— CSS 动画由 `motion.scss` 全局兜底，
+   JS 动画要用 `src/composables/useMotion.ts` 的 `useReducedMotion()` 自己判断。
+6. **液态玻璃只做「壳」**：顶栏 `ErpTop` / 侧边栏 `ErpSide` / 标签栏 `ErpTabs` 用
+   `erp-glass`（浅色）或 `erp-glass--dark`（深色）类（材质在 `src/styles/glass.scss`）；
+   **表格与表单保持实心**。⚠️ 改这几个组件时**别在 `<style scoped>` 里写 `background`**
+   （连 `background: transparent` 都不行）—— scoped 优先级高于全局 `.erp-glass`，
+   一写就把玻璃底色顶掉，面板变全透明、字看不清。
+7. **玻璃要能降级**：不支持 `backdrop-filter` 或系统开启「减弱透明度」时，
+   `@supports` / `prefers-reduced-transparency` 会自动回落到**实心**底色；
+   自己写玻璃时也必须留这条兜底（透明不可读 = 事故）。
+8. **玻璃背后必须有颜色变化**：页面背景有一层极淡（≤8%）的主题色壁纸
+   （`glass.scss` 的 `--erp-wall-*`）—— 没有它，`backdrop-filter` 模糊一块纯色，
+   玻璃就退化成普通深色栏（用户会问「我怎么没看到液态玻璃」）。

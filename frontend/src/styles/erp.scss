@@ -7,6 +7,8 @@
 @import "./normalize.scss";
 @import "./transition.scss";
 @import "./loading.scss";
+@import "./motion.scss"; // 动效令牌与工具类（详见 ../docs/motion.md）
+@import "./glass.scss"; // 液态玻璃材质层（详见 ../docs/motion.md）
 @import "./nav-icons.scss"; // 导入导航图标样式
 
 $base: ".erp";

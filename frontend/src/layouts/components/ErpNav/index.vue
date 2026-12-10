@@ -1,5 +1,5 @@
 <template>
-  <div class="nav-container">
+  <div class="nav-container erp-glass">
     <el-row :gutter="15">
       <el-col :lg="12" :md="12" :sm="12" :xl="12" :xs="4">
         <div class="left-panel">
@@ -69,12 +69,8 @@ onBeforeUnmount(() => {
   padding-left: $base-padding;
   overflow: hidden;
   user-select: none;
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
-    0 2px 4px -1px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  /* ★ 顶栏改成液态玻璃：模糊/半透明/描边统一交给 .erp-glass，
+   *   这里**不要写 background**（scoped 优先级更高，会把玻璃底色顶掉）。 */
 
   .left-panel {
     position: relative;

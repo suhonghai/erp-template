@@ -236,12 +236,27 @@ defineExpose({
 .rich-text-editor {
   width: 100%;
 
+  /*
+   * ★ 工具栏是在 editor 实例就绪后才挂载的（v-if="editor"），
+   *   所以它出现的那一刻就是一次「状态变化」—— 给一个淡入即可。
+   */
   &__toolbar {
     border-bottom: 1px solid var(--el-border-color-lighter);
+    animation: motion-fade-in var(--motion-duration-base) var(--motion-ease-out) backwards;
   }
 
   &__body {
     overflow-y: hidden;
+    animation: motion-fade-in var(--motion-duration-base) var(--motion-ease-out) backwards;
+
+    /* 聚焦时只改边框颜色，不做缩放/位移 —— 不产生任何布局抖动 */
+    :deep(.w-e-text-container) {
+      transition: border-color var(--motion-duration-fast) var(--motion-ease-standard);
+    }
+  }
+
+  &__body:focus-within :deep(.w-e-text-container) {
+    border-color: var(--el-color-primary);
   }
 }
 </style>

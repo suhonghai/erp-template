@@ -12,6 +12,7 @@
         :type="buttonType"
         :size="size"
         :icon="Upload"
+        class="motion-pressable"
         :loading="loading"
         :disabled="disabled"
       >
@@ -24,6 +25,7 @@
       :size="size"
       link
       :icon="Download"
+      class="motion-pressable"
       :disabled="disabled"
       @click="handleDownloadTemplate"
     >
@@ -91,9 +93,10 @@
       />
 
       <template #footer>
-        <el-button @click="mappingVisible = false">取 消</el-button>
+        <el-button class="motion-pressable" @click="mappingVisible = false">取 消</el-button>
         <el-button
           type="primary"
+          class="motion-pressable"
           :loading="validating"
           :disabled="unmappedRequired.length > 0"
           @click="handleStartImport"
@@ -124,7 +127,7 @@
       </el-table>
 
       <template #footer>
-        <el-button :icon="Download" @click="handleDownloadErrors">下载错误明细</el-button>
+        <el-button :icon="Download" class="motion-pressable" @click="handleDownloadErrors">下载错误明细</el-button>
         <el-button @click="resultVisible = false">关 闭</el-button>
         <el-button type="primary" @click="resultVisible = false">返回修改</el-button>
       </template>
@@ -446,6 +449,17 @@ const handleMappingClosed = () => {
 
   &__table {
     margin-top: 12px;
+
+    /* ★ 弹窗里的表格行逐项进入（错峰 20ms，最多 8 行） */
+    :deep(.el-table__body tbody tr.el-table__row) {
+      animation: motion-rise-in var(--motion-duration-base) var(--motion-ease-entrance) backwards;
+    }
+
+    @for $i from 1 through 8 {
+      :deep(.el-table__body tbody tr.el-table__row:nth-child(#{$i})) {
+        animation-delay: #{($i - 1) * 20}ms;
+      }
+    }
   }
 
   &__sample {

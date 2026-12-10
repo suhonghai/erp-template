@@ -1,5 +1,6 @@
 <template>
   <el-tree-select
+    class="tree-select"
     :model-value="innerValue"
     :data="data"
     :props="treeProps"
@@ -103,3 +104,14 @@ const handleChange = (val: any) => {
   emit("change", val);
 };
 </script>
+
+<style lang="scss" scoped>
+/*
+ * ★ 树选择整体淡入。
+ *   树的下拉面板展开/收起用 Element Plus 自带的 transition，
+ *   这里只补「控件本身出现」这一次反馈 —— 不做弹跳、不做缩放。
+ */
+.tree-select {
+  animation: motion-fade-in var(--motion-duration-base) var(--motion-ease-out) backwards;
+}
+</style>

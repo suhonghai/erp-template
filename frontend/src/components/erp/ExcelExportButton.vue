@@ -3,6 +3,8 @@
     :type="buttonType"
     :size="size"
     :icon="Download"
+    class="motion-pressable excel-export-button"
+    :class="{ 'motion-flash-success': justExported }"
     :disabled="disabled || !rows.length"
     :loading="exporting"
     @click="handleExport"
@@ -26,7 +28,7 @@
  *   传 type="xlsx" 则表示导出 xlsx。
  *   想显式指定导出格式，用 `format` prop。
  */
-import { computed, ref, type PropType } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, type PropType } from "vue";
 import { Download } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import type { ButtonProps } from "element-plus";
@@ -97,6 +99,27 @@ const props = defineProps({
 
 /** 导出过程中的 loading 态 */
 const exporting = ref<boolean>(false);
+
+/**
+ * ★ 导出成功后的一次性「成功闪动」。
+ *   动效只是补充反馈 —— 真正的反馈是 ElMessage 提示和下载动作本身，
+ *   所以这里只闪 600ms，不做循环动画。
+ */
+const justExported = ref<boolean>(false);
+let flashTimer: ReturnType<typeof setTimeout> | null = null;
+
+const markExported = () => {
+  // ★ 先摘掉 class，等 DOM 落盘后再挂上 —— 否则连续两次导出时
+  //   class 名没变，CSS 动画不会重新播放。
+  justExported.value = false;
+  nextTick(() => {
+    justExported.value = true;
+  });
+  if (flashTimer) clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => {
+    justExported.value = false;
+  }, 600);
+};
 
 /** 只导出带 prop 的列 */
 const exportColumns = computed<ExcelColumn[]>(() =>
@@ -201,6 +224,7 @@ const handleExport = async () => {
   try {
     if (exportFormat.value === "csv") {
       downloadCsvFile(name);
+      markExported();
       return;
     }
     await exportToExcel({
@@ -209,10 +233,31 @@ const handleExport = async () => {
       data: rows.value,
       sheetName: props.sheetName,
     });
+    markExported();
   } catch (error: any) {
     ElMessage.error(`导出失败：${error?.message || error}`);
   } finally {
     exporting.value = false;
   }
 };
+
+onBeforeUnmount(() => {
+  if (flashTimer) {
+    clearTimeout(flashTimer);
+    flashTimer = null;
+  }
+});
 </script>
+
+<style lang="scss" scoped>
+/*
+ * ★ 导出按钮在窄屏工具栏里不能被压扁
+ *   按钮宽度随文案变（「导出」/「导出全部」…），
+ *   在 flex 容器里默认会被压缩、按钮文字还会折行（变成两行「导/出」）。
+ *   这里锁定不收缩 + 文字不换行 —— 让外层容器去换行，而不是压按钮。
+ */
+.excel-export-button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+</style>

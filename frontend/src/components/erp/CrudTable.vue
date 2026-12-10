@@ -2,6 +2,7 @@
   <div class="crud-table">
     <el-table
       v-loading="loading"
+      class="crud-table__table"
       :data="data"
       :row-key="rowKey"
       :default-expand-all="defaultExpandAll"
@@ -24,7 +25,7 @@
       >
         <template #default="scope">
           <slot
-            :name="column.slot || `col-${column.prop}`"
+            :name="slotName(column)"
             :row="scope.row"
             :column="column"
             :value="scope.row[column.prop]"
@@ -50,32 +51,36 @@
         label="操作"
         :width="actionWidth"
         align="center"
-        fixed="right"
+        :fixed="actionColumnFixed"
       >
         <template #default="scope">
           <slot name="action" :row="scope.row" :index="scope.$index">
-            <el-button
-              v-if="showEdit && canEdit"
-              type="primary"
-              link
-              @click="emit('row-edit', scope.row)"
-            >
-              编辑
-            </el-button>
-            <el-button
-              v-if="showDelete && canDelete"
-              type="danger"
-              link
-              @click="emit('row-delete', scope.row)"
-            >
-              删除
-            </el-button>
+            <div class="crud-table__actions">
+              <el-button
+                v-if="showEdit && canEdit"
+                type="primary"
+                link
+                class="motion-pressable"
+                @click="emit('row-edit', scope.row)"
+              >
+                编辑
+              </el-button>
+              <el-button
+                v-if="showDelete && canDelete"
+                type="danger"
+                link
+                class="motion-pressable"
+                @click="emit('row-delete', scope.row)"
+              >
+                删除
+              </el-button>
+            </div>
           </slot>
         </template>
       </el-table-column>
 
       <template #empty>
-        <el-empty :description="emptyText" :image-size="90" />
+        <el-empty class="crud-table__empty" :description="emptyText" :image-size="90" />
       </template>
     </el-table>
 
@@ -90,7 +95,6 @@
         @current-change="handlePageChange"
         @size-change="handleSizeChange"
       />
-      <el-button text :icon="Refresh" @click="emit('refresh')">刷新</el-button>
     </div>
   </div>
 </template>
@@ -102,8 +106,8 @@
  *   列内容可用具名插槽覆盖：`<template #col-xxx="{ row, value }">`
  */
 import { computed, type PropType } from "vue";
-import { Refresh } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
+import { useViewport } from "./useViewport";
 import type { CrudColumn, TagType } from "./types";
 
 defineOptions({
@@ -178,6 +182,20 @@ const props = defineProps({
   actionWidth: {
     type: [Number, String],
     default: 160,
+  },
+  /**
+   * 内置操作列的固定方式。
+   *
+   *   'auto'（默认）—— 宽屏固定在右侧，窄屏（≤1024）自动取消固定。
+   *     ★ 为什么要自动：右侧固定列是**浮在表格上层**的，
+   *       窄屏下它会占掉半个视口，把中间的数据列压成一条缝。
+   *       写死 fixed="right" 的老代码在手机上必然是坏的。
+   *   true / 'right' —— 始终固定在右侧；
+   *   false           —— 永不固定（表格整体横向滚动）。
+   */
+  actionFixed: {
+    type: [Boolean, String] as PropType<boolean | "auto" | "right" | "left">,
+    default: "auto",
   },
   /** 是否显示分页 */
   showPagination: {
@@ -259,6 +277,39 @@ const columnAttrs = (column: CrudColumn) => {
   return { prop, label, ...rest };
 };
 
+/**
+ * ★ 插槽名解析
+ *
+ *   规则：默认插槽名是 `col-${prop}`；
+ *        `column.slot` 可以写**全名**（'col-xxx'）也可以只写**后缀**（'xxx'）——
+ *        两种写法都归一到 `col-xxx`。
+ *
+ *   ★ 为什么要兼容后缀：
+ *     之前只认全名，页面里写 `slot: "avatarUrl"`（想写后缀）时
+ *     插槽名会变成 'avatarUrl'，和模板里的 `#col-avatarUrl` 对不上 ——
+ *     插槽**静默不命中**，列看起来有、内容却是空的（操作列尤其致命：
+ *     按钮点不到，还以为是自己没点对）。
+ *     现在两种写法都能命中，这类 bug 不会再悄悄发生。
+ */
+const slotName = (column: CrudColumn) => {
+  const raw = column?.slot;
+  if (!raw) return `col-${column?.prop}`;
+  return raw.startsWith("col-") ? raw : `col-${raw}`;
+};
+
+/**
+ * ★ 操作列的固定方式（见 actionFixed prop）
+ */
+const { isCompact } = useViewport();
+
+const actionColumnFixed = computed<boolean | string>(() => {
+  const value = props.actionFixed;
+  if (value === "auto") return isCompact.value ? false : "right";
+  if (value === true) return "right";
+  if (value === false) return false;
+  return value;
+});
+
 /** 普通单元格文本 */
 const cellText = (column: CrudColumn, row: Record<string, any>) => {
   const value = row[column.prop];
@@ -310,6 +361,69 @@ const handleSelectionChange = (rows: any) => emit("selection-change", rows);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /*
+   * ★ 分页区必须能换行：
+   *   分页器（total + sizes + prev + pager + next + jumper）本身就有 288px，
+   *   窄屏下和「刷新」按钮挤在一行会把按钮顶出容器。
+   *   允许换行后，超出的部分落到下一行，而不是溢出。
+   */
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 16px;
+  animation: motion-fade-in var(--motion-duration-base) var(--motion-ease-out) backwards;
+}
+
+/*
+ * ★ 操作列里的按钮间距统一由 gap 决定
+ *   el-button 默认给相邻按钮加 `margin-left: 12px`，
+ *   如果外层再用 flex gap 排布，间距会变成 8 + 12 = 20px（视觉上忽宽忽窄）。
+ *   这里把按钮组改成 flex + gap，并归零按钮自带的 margin。
+ */
+.crud-table__actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  :deep(.el-button + .el-button) {
+    margin-left: 0;
+  }
+}
+
+/*
+ * ★ 窄屏：分页器瘦身
+ *   「每页条数」下拉（128px）在 390px 视口下会把「下一页」顶出分页区。
+ *   窄屏直接隐藏它 —— 每页条数在窄屏上不是刚需（翻页/总数都还在）。
+ */
+@media screen and (max-width: 640px) {
+  .crud-table__footer {
+    justify-content: flex-start;
+
+    :deep(.el-pagination__sizes) {
+      display: none;
+    }
+  }
+}
+
+/*
+ * ★ 表格行逐项进入（错峰 20ms，最多累加到第 8 行）。
+ *   只有**新插入的行**会触发；已存在的行（翻页后 row-key 复用）不会重播，
+ *   所以不会出现「每次翻页整张表抖一遍」。
+ */
+.crud-table__table {
+  :deep(.el-table__body tbody tr.el-table__row) {
+    animation: motion-rise-in var(--motion-duration-base) var(--motion-ease-entrance) backwards;
+  }
+
+  @for $i from 1 through 8 {
+    :deep(.el-table__body tbody tr.el-table__row:nth-child(#{$i})) {
+      animation-delay: #{($i - 1) * 20}ms;
+    }
+  }
+}
+
+/* 空态淡入 —— 空数据本身就是一个状态变化，给一点存在感 */
+.crud-table__empty {
+  animation: motion-fade-in var(--motion-duration-slow) var(--motion-ease-out) backwards;
 }
 </style>

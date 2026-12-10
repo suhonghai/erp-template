@@ -1,0 +1,278 @@
+/**
+ * @description 液态玻璃（Liquid Glass）样式层
+ *
+ * ★ 借鉴自开源项目 web-craft-pro（MIT）的 `references/visual-tokens.md`：
+ *   - 半透明渐变填充（--glass-fill）+ 顶部高光棱 + 内阴影厚度感；
+ *   - backdrop-filter 模糊 + 饱和度提升（这是「玻璃」的核心，不是渐变）；
+ *   - 指针镜面光斑（.glass-specular）—— 本项目只在浮层上做弱化版。
+ *
+ * ★ 落点范围（重要，不要扩大）：
+ *   玻璃只做「壳」—— 顶栏 / 侧边栏 / 标签栏；**表格与表单保持实心**。
+ *   原因见 ../docs/motion.md 的「液态玻璃」一节：
+ *   数据密集区加玻璃会拉低对比度、影响长时间阅读，
+ *   而且大面积 backdrop-filter 在滚动时非常吃 GPU。
+ *
+ * ★ 降级策略（三层）：
+ *   1. 不支持 backdrop-filter 的浏览器 → @supports 回落到**实心**底色（绝不留透明）；
+ *   2. 系统开启「减弱透明度」（prefers-reduced-transparency）→ 同样回落实心；
+ *   3. 系统开启「减弱动态效果」（prefers-reduced-motion）→ 不影响玻璃本身
+ *      （玻璃是静态材质，不是动效），但它附带的 sheen 过渡会被全局闸门关掉。
+ */
+
+/* ============================================================
+ * 1. 令牌
+ * ========================================================== */
+
+:root {
+  /* ---- 材质参数 ---- */
+  --erp-glass-blur: 20px;
+  --erp-glass-saturate: 220%;
+
+  /* 浅色玻璃（标签栏 / 浮层） */
+  --erp-glass-light-bg: rgba(255, 255, 255, 0.62);
+  --erp-glass-light-bg-strong: rgba(255, 255, 255, 0.82);
+  --erp-glass-light-border: rgba(255, 255, 255, 0.66);
+  --erp-glass-light-edge: rgba(255, 255, 255, 0.9);
+  --erp-glass-light-ink: rgba(15, 23, 42, 0.82);
+
+  /* 深色玻璃（顶栏 / 侧边栏） */
+  --erp-glass-dark-bg: rgba(28, 32, 39, 0.74);
+  --erp-glass-dark-bg-fallback: #21252b;
+  --erp-glass-dark-border: rgba(255, 255, 255, 0.14);
+  --erp-glass-dark-edge: rgba(255, 255, 255, 0.22);
+  --erp-glass-dark-ink: hsla(0, 0%, 100%, 0.95);
+
+  /* 主色染色的环境光（跟随主题色走 —— 换主题色玻璃也跟着变） */
+  --erp-glass-tint-soft: rgba(64, 158, 255, 0.16);
+  --erp-glass-tint-soft: color-mix(in srgb, var(--el-color-primary) 13%, transparent);
+  --erp-glass-tint-strong: rgba(64, 158, 255, 0.3);
+  --erp-glass-tint-strong: color-mix(in srgb, var(--el-color-primary) 30%, transparent);
+
+  --erp-glass-shadow: 0 8px 24px rgba(15, 32, 48, 0.14), 0 1px 2px rgba(15, 32, 48, 0.08);
+
+  /* ---- 极淡主题壁纸（macOS 壁纸效果）----
+     ★ 玻璃要「看得出来」，背后必须有**颜色变化**：
+       纯色背景 + backdrop-filter = 模糊一块纯色 = 看不出是玻璃。
+     ★ alpha 必须极低（4%~8%）：这是要盯一整天的后台，不能抢数据的注意力。
+     ★ 主色跟随主题（--el-color-primary），另外两团用固定的冷/暖辅色，
+       免得整页变成一片单色蓝。 */
+  --erp-wall-primary: rgba(64, 158, 255, 0.08);
+  --erp-wall-primary: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+  --erp-wall-cool: rgba(64, 201, 255, 0.05);
+  --erp-wall-warm: rgba(255, 173, 92, 0.05);
+  --erp-wall-deep: rgba(64, 158, 255, 0.04);
+  --erp-wall-deep: color-mix(in srgb, var(--el-color-primary) 4%, transparent);
+}
+
+/* ============================================================
+ * 2. 玻璃材质
+ * ========================================================== */
+
+/*
+ * ★ .erp-glass —— 通用玻璃面板。
+ *   结构：
+ *     面板本体   半透明底 + 模糊 + 饱和度提升 + 1px 高光描边 + 内阴影厚度感
+ *     ::before   环境光层（主色染色的径向渐变 + 斜向镜面光泽），z-index:-1 压在内容下面
+ *
+ *   ⚠️ isolation: isolate —— 让 ::before 的 z-index:-1 只在本面板内生效，
+ *      不会掉到页面背景层去（否则环境光会盖住整页内容）。
+ */
+.erp-glass {
+  position: relative;
+  isolation: isolate;
+  /* 本项目全局是 content-box —— 不锁成 border-box 的话，
+   * 1px 描边会把顶栏/侧边栏/标签栏的尺寸各撑大 2px，造成整页位移。 */
+  box-sizing: border-box;
+  border: 1px solid var(--erp-glass-light-border);
+  background-color: var(--erp-glass-light-bg);
+  box-shadow:
+    var(--erp-glass-shadow),
+    inset 0 1px 0 var(--erp-glass-light-edge),
+    inset 0 -1px 0 rgba(15, 32, 48, 0.06);
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    backdrop-filter: blur(var(--erp-glass-blur)) saturate(var(--erp-glass-saturate));
+    -webkit-backdrop-filter: blur(var(--erp-glass-blur)) saturate(var(--erp-glass-saturate));
+  }
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image:
+      radial-gradient(88% 118% at 0% 0%, var(--erp-glass-tint-soft), transparent 46%),
+      linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.38) 0%,
+        rgba(255, 255, 255, 0.08) 42%,
+        transparent 72%
+      );
+  }
+}
+
+/* 深色玻璃（顶栏 / 侧边栏 —— 白字压在上面） */
+.erp-glass--dark {
+  border-color: var(--erp-glass-dark-border);
+  background-color: var(--erp-glass-dark-bg-fallback);
+  box-shadow:
+    0 8px 28px rgba(9, 14, 22, 0.28),
+    inset 0 1px 0 var(--erp-glass-dark-edge),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.24);
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--erp-glass-dark-bg);
+  }
+
+  &::before {
+    background-image:
+      radial-gradient(105% 140% at 100% 0%, var(--erp-glass-tint-strong), transparent 52%),
+      linear-gradient(
+        160deg,
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(255, 255, 255, 0.05) 38%,
+        transparent 66%
+      );
+  }
+}
+
+/* 玻璃上的文字统一用这个颜色（保证浅色/深色两套玻璃下对比度都可读） */
+.erp-glass--dark {
+  color: var(--erp-glass-dark-ink);
+}
+
+/*
+ * ★ 不支持 backdrop-filter 的浏览器（老 Safari / 部分安卓 WebView）：
+ *   上面已经用「实心底色」兜底了，这里再兜一层：
+ *   即使浏览器解析了半透明底色但不支持模糊，也要保证**可读**（不能是透明）。
+ */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .erp-glass {
+    background-color: var(--erp-glass-light-bg-strong);
+  }
+}
+
+/* 系统开启「减弱透明度」→ 同样回落实心，保证可读性与性能 */
+@media (prefers-reduced-transparency: reduce) {
+  .erp-glass,
+  .erp-glass--dark {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .erp-glass {
+    background-color: var(--erp-glass-light-bg-strong);
+  }
+
+  .erp-glass--dark {
+    background-color: var(--erp-glass-dark-bg-fallback);
+  }
+}
+
+/*
+ * ★ 玻璃边缘的一道「折射高光」—— 只贴在面板的受光边（顶部/左侧）。
+ *   这是让玻璃看起来「有厚度」的关键一笔，代价只有一层 box-shadow。
+ */
+.erp-glass-edge {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.5);
+  }
+}
+
+/*
+ * ★ 品牌 Logo 的实心底色（#21252b）会盖住玻璃 ——
+ *   让它跟着玻璃走，Logo 区域也就成为玻璃的一部分。
+ *   ★ 用 `body` 前缀提高优先级：ErpLogo 的 scoped 样式是
+ *     `.logo-container[data-v-xxx]`（0,2,0），这里是（0,2,1），能压过它，
+ *     同时又不用 !important。
+ */
+body .erp-glass .logo-container-horizontal,
+body .erp-glass .logo-container-vertical {
+  background: transparent;
+}
+
+/* 玻璃里的滚动条也要半透明，否则会有一条突兀的白条 */
+.erp-glass {
+  .el-scrollbar__bar {
+    opacity: 0.4;
+  }
+}
+
+/* ============================================================
+ * 3. 极淡主题壁纸（玻璃的「被折射物」）
+ * ========================================================== */
+
+/*
+ * ★ 这是液态玻璃「一眼看得出来」的关键。
+ *   backdrop-filter 只能折射**有变化**的东西：
+ *   纯色背景 + 模糊 = 还是纯色 = 玻璃退化成一个普通深色栏。
+ *   所以必须在玻璃背后放一层**有色彩变化**的极淡壁纸。
+ *
+ * ★ alpha 必须极低（4%~8%）：这是要盯一整天的后台，不能抢数据的注意力。
+ * ★ 主色跟随主题（--el-color-primary），另外两团用固定的冷/暖辅色，
+ *   免得整页变成一片单色蓝。
+ * ★ background-attachment: fixed 把壁纸锚在视口上，
+ *   内容滚动时玻璃背后的颜色分布保持稳定（macOS 壁纸就是这样）。
+ */
+.erp-wallpaper {
+  background-repeat: no-repeat;
+  background-image:
+    radial-gradient(52% 44% at 14% 10%, var(--erp-wall-primary), transparent 70%),
+    radial-gradient(46% 40% at 86% 16%, var(--erp-wall-cool), transparent 68%),
+    radial-gradient(50% 46% at 78% 88%, var(--erp-wall-warm), transparent 70%),
+    radial-gradient(42% 38% at 22% 86%, var(--erp-wall-deep), transparent 66%),
+    radial-gradient(30% 26% at 52% 52%, var(--erp-wall-cool), transparent 70%);
+}
+
+/*
+ * ★ 落点（全部在全局样式里覆盖 scoped 的实心底色）：
+ *
+ *   body                 —— 整页底色 + 壁纸（侧边栏背后那一竖条就靠它）
+ *   .erp-main            —— 纵向布局的内容列：改成透明，直接透出壁纸
+ *   .app-main-container  —— 内容白面板：保留**不透明**白底，只叠一层更淡的壁纸
+ *                            （不透明 = 数据可读性零风险；但玻璃背后就有颜色了）
+ *   .tag-view-show       —— 横向布局的标签栏外层白底：改成透明，别挡住玻璃
+ *
+ * ★ 选择器都带 `body` 前缀（多一个元素 = 特异性高 1），
+ *   用来压过 layouts/index.vue 里的 scoped 规则 —— 那边是 (0,3,0)/(0,4,0)。
+ */
+body {
+  background-color: #f6f8f9;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-image:
+    radial-gradient(52% 44% at 14% 10%, var(--erp-wall-primary), transparent 70%),
+    radial-gradient(46% 40% at 86% 16%, var(--erp-wall-cool), transparent 68%),
+    radial-gradient(50% 46% at 78% 88%, var(--erp-wall-warm), transparent 70%),
+    radial-gradient(42% 38% at 22% 86%, var(--erp-wall-deep), transparent 66%),
+    radial-gradient(30% 26% at 52% 52%, var(--erp-wall-cool), transparent 70%);
+}
+
+/* 纵向布局：内容列透明 → 透出 body 的壁纸 */
+body .erp-layout-wrapper .layout-container-vertical .erp-main {
+  background: transparent;
+}
+
+/* 内容白面板：不透明白底 + 一层更淡的壁纸（玻璃背后就有颜色可折射） */
+body .erp-layout-wrapper .layout-container-vertical .erp-main .app-main-container,
+body .erp-layout-wrapper .layout-container-horizontal .main-padding .app-main-container {
+  background-color: #fff;
+  background-repeat: no-repeat;
+  background-image:
+    radial-gradient(58% 50% at 12% 8%, var(--erp-wall-primary), transparent 72%),
+    radial-gradient(50% 44% at 88% 14%, var(--erp-wall-cool), transparent 70%),
+    radial-gradient(52% 48% at 80% 90%, var(--erp-wall-warm), transparent 72%);
+}
+
+/* 横向布局：标签栏外层那圈白底别挡着玻璃 */
+body .erp-layout-wrapper .layout-container-horizontal .tag-view-show {
+  background: transparent;
+}

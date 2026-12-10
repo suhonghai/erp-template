@@ -1,5 +1,5 @@
 <template>
-  <div class="top-container">
+  <div class="top-container erp-glass erp-glass--dark">
     <div class="erp-main">
       <el-row :gutter="15">
         <el-col :lg="6" :md="6" :sm="6" :xl="6" :xs="6">
@@ -8,7 +8,7 @@
         <el-col :lg="12" :md="12" :sm="12" :xl="12" :xs="12">
           <el-menu
             active-text-color=" hsla(0, 0%, 100%, 0.95)"
-            background-color="#21252b"
+            background-color="transparent"
             :collapse="collapse"
             :collapse-transition="false"
             :default-active="activeMenu"
@@ -109,7 +109,10 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-items: flex-end;
   height: $base-top-bar-height;
-  background: $base-menu-background;
+  /* ★ 顶栏改成液态玻璃：**不要在这里写 background** ——
+   *   本地 scoped 规则的优先级高于全局 .erp-glass--dark，
+   *   任何 background 声明（包括 transparent 简写）都会把玻璃底色顶掉，
+   *   面板就变成完全透明 → 文字压在浅色背景上，看不清。 */
   width: 100%;
 
   .is-pulsing {
@@ -129,7 +132,7 @@ onBeforeUnmount(() => {
   }
 
   .erp-main {
-    background: $base-menu-background;
+    /* 同上：不能写 background，否则会盖住父级玻璃 */
     width: 100%;
     padding: 0 15px;
 

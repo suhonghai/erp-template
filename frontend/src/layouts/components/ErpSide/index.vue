@@ -1,9 +1,12 @@
 <template>
-  <el-scrollbar :class="{ 'is-collapse': collapse }" class="side-container">
+  <el-scrollbar
+    :class="{ 'is-collapse': collapse }"
+    class="side-container erp-glass erp-glass--dark"
+  >
     <erp-logo />
     <el-menu
       active-text-color=" hsla(0, 0%, 100%, 0.95)"
-      background-color="#21252b"
+      background-color="transparent"
       :collapse="collapse"
       :collapse-transition="false"
       :default-active="activeMenu"
@@ -76,7 +79,8 @@ const activeMenu = computed(() => {
   width: $base-left-menu-width;
   height: 100vh;
   overflow: hidden;
-  background: $base-menu-background;
+  /* ★ 侧边栏改成液态玻璃：**不要在这里写 background** ——
+   *   scoped 规则优先级高于全局 .erp-glass--dark，写了就把玻璃底色顶没了。 */
   box-shadow: 2px 0 6px rgba(0, 21, 41, 0.35);
   transition: width $base-transition-time;
 
