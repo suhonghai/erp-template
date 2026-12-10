@@ -117,7 +117,6 @@ erp-template/
     ├── extend.md               二次开发指南（怎么加一个业务模块）
     ├── deploy.md               裸机部署指南（含 HTTPS）
     ├── quality-gate.md         质量门禁怎么用
-    └── rich-text.md            富文本组件用法
 ```
 
 ---
@@ -161,7 +160,7 @@ cd frontend && pnpm install && pnpm dev
 | `FileUpload` | 文件上传 | `action`(必填) / `value`+`modelValue` / `limit` / `fileSize` / `accept` / `listType` / `tip` |
 | `ExcelExportButton` | 前端导出 | `columns` / `data` / `filename` / `format`(xlsx\|csv) / `sheetName` / `disabled` |
 | `ExcelImportButton` | 导入 + 字段映射弹窗 + 模板下载 | `columns`(`{prop,label,required,type,example}`) / `accept` / `loading` |
-| `RichTextEditor` | 富文本（wangEditor v5），v-model 是 HTML | `modelValue`+`value` / `placeholder` / `height` / `disabled` / `readonly` / `toolbar`；用法见 [docs/rich-text.md](docs/rich-text.md) |
+| `RichTextEditor` | 富文本（wangEditor v5），v-model 是 HTML | `modelValue`+`value` / `placeholder` / `height` / `disabled` / `readonly` / `toolbar` |
 
 `types.ts` 里是这些组件共享的类型（`CrudColumn` / `SearchField` / `CrudColumnOption` / `TagType`）—— **组件声明的类型和页面传的数据是同一份契约**，改这里两边同时生效。
 

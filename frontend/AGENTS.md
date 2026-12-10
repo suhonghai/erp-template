@@ -62,7 +62,6 @@ app.use(router);
 - 存用户信息用 `useUserStore()`（`src/stores/user.ts`）
 - 存用户信息时注意：`oauthProvider` 字段要一起存 —— 个人中心的「登录方式」靠它显示，
   漏了会永远显示 local
-- `src/stores/MIGRATION.md` 是 Vuex→Pinia 的迁移对照表，**历史文档**，不是使用指南
 
 ---
 

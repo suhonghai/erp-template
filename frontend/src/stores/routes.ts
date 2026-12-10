@@ -2,7 +2,7 @@
  * @description Pinia 版「路由拦截状态管理」（all 模式与 intelligence 模式）
  *
  * ★ 对应原 Vuex module：`src/store/modules/routes.js`
- * ★ 第一阶段产物：只建 store，不动调用方（切换方案见 `src/stores/MIGRATION.md`）。
+ * ★ Vuex → Pinia 迁移已完成，这里是切换后的 store（不再有 Vuex 副本）。
  */
 
 import { defineStore } from 'pinia'

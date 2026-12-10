@@ -28,6 +28,14 @@
 /**
  * ★ ERP 富文本编辑器组件（基于 wangEditor v5）
  *
+ *   ★ 三个必须知道的点：
+ *     1. **服务端要做 XSS 二次过滤** —— 组件提交的是任意 HTML，前端不做清洗。
+ *        服务端存储前应过滤 `<script>`、事件属性（on*）、`javascript:` 协议等。
+ *     2. **图片上传要自己接** —— wangEditor 默认走它自己的上传逻辑，
+ *        要改成后端附件接口，覆盖 `editorConfig.MENU_CONF['uploadImage']`。
+ *     3. **不支持 .xls**（BIFF8 二进制格式）—— 底层是 exceljs，读不了；
+ *        遇到 .xls 会明确报错，提示另存为 .xlsx 或 .csv。
+ *
  *   用法：
  *     <RichTextEditor v-model="form.content" placeholder="请输入内容" />
  *     <RichTextEditor v-model="form.content" :toolbar="['bold', 'italic', 'uploadImage']" />

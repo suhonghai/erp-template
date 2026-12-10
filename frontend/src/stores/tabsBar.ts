@@ -2,7 +2,7 @@
  * @description Pinia 版「tabsBar 多标签页逻辑」
  *
  * ★ 对应原 Vuex module：`src/store/modules/tabsBar.js`
- * ★ 第一阶段产物：只建 store，不动调用方（切换方案见 `src/stores/MIGRATION.md`）。
+ * ★ Vuex → Pinia 迁移已完成，这里是切换后的 store（不再有 Vuex 副本）。
  *
  * ★ 关于 localStorage 持久化：原 Vuex module **没有**任何 localStorage 读写，
  *   多标签页状态是纯内存态（刷新即丢失），Pinia 版保持同样的行为，不额外加持久化。

@@ -410,15 +410,8 @@ bash scripts/contract-check.sh            # 漂移检查 + 跑契约测试
 ★ **pre-push hook 会拦**：仓库装了 `.githooks/pre-push`（`git config core.hooksPath=.githooks`），
 推送前自动跑 `bash scripts/quality-gate.sh --fast`，**不过就推不上去**。
 
-★ 质量门禁：`bash scripts/quality-gate.sh`（全量）／`--fast`（跳过慢的覆盖率、变异测试）／
-`--backend` ／ `--frontend`。
-
-★ 覆盖率阈值：JaCoCo `line.minimum = 0.77`，写在 `backend/erp-app/pom.xml`，
-**只许升不许降**。新增代码记得配套写单测（测试放 `backend/erp-app/src/test/`）。
-
-★ 门禁**不覆盖人工验收**：`bash scripts/verify.sh`（编译 + 测试 + 迁移 + 关键表 + 接口冒烟 + 前端构建）
-和**浏览器逐页实测**得自己来。改完接口后至少确认：新页面能打开、菜单能进、
-按钮权限按 `permissionCode` 生效、翻页/查询结果正确。
+★ 门禁的完整说明（每道查什么、阈值、怎么配 CI）见 **[quality-gate.md](quality-gate.md)**，
+这里不重复。新增代码记得配套写单测（测试放 `backend/erp-app/src/test/`）。
 
 ---
 

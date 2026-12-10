@@ -1,8 +1,7 @@
 /**
  * @description Pinia store 汇总出口
  *
- * ★ 第一阶段产物：只建 store，不动任何调用方。
- *   第二步（切换调用方）的施工图见 `src/stores/MIGRATION.md`。
+ * ★ Vuex → Pinia 迁移已完成，这里是切换后的 store（不再有 Vuex 副本）。
  *
  * ★ 依赖前提：**pinia 尚未加入 package.json**，需要先执行：
  *     pnpm add pinia

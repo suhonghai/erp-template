@@ -2,8 +2,7 @@
  * @description Pinia 版「登录 / 用户信息 / 登出 / 清除登录态」状态
  *
  * ★ 对应原 Vuex module：`src/store/modules/user.js`
- * ★ 本文件是第一阶段产物：**只建 store，不动任何调用方**。
- *   调用方切换见 `src/stores/MIGRATION.md`。
+ * ★ Vuex → Pinia 迁移已完成，这里是切换后的 store（不再有 Vuex 副本）。
  *
  * ★ ERP 模板改造点（与原 Vuex 一致）：
  *   后端是 Spring Session 鉴权，登录响应**不返回 token**，而是下发 SESSION cookie。
