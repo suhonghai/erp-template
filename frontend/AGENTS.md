@@ -180,8 +180,10 @@ props 契约见 `../README.md` 的组件表，用法示例看 `src/views/system/
 | 弹窗宽度 | `min(560px, 92vw)`；窄屏优先用 `el-drawer` |
 | 工具条 | 容器加 `flex-wrap: wrap` |
 
-★ **别照抄 `views/system/{user,role,menu}` 的宽度写法** —— 那三个页面是 PC 优先写的，
-在手机（390px）下实测会崩：数据列被压成一条缝，操作按钮要横滚 500+px 才够得着。
+★ **`views/system/{user,role,menu}` 这三个页面现在已是三端适配的，可以照抄它们的写法**：
+列定义按视口分档（`useViewport` 的 `isMobile` / `isCompact`）、窄屏操作列收进「更多」下拉、
+弹窗宽度写 `min(560px, 92vw)`、工具条 `flex-wrap: wrap`。
+★ 别再写「固定 px 宽 + `fixed="right"`」的老写法 —— 那是 390px 下表格崩掉的根因。
 
 ★ 写完在 390px 视口自检：**数据列看得见、按钮点得到、弹窗不溢出、查询表单没挤成一团**。
 
