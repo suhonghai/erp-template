@@ -8,8 +8,8 @@ const root = path.resolve(__dirname);
 const srcDir = path.join(root, "src");
 const stylesDir = path.join(srcDir, "styles");
 
-const appTitle = (setting as any).title || "vue-admin-better";
-const appAuthor = "vue-admin-better";
+const appTitle = (setting as any).title || "ERP 管理后台";
+const appAuthor = "ERP Template";
 const devPort = Number((setting as any).devPort) || 9527;
 const outputDir = (setting as any).outputDir || "dist";
 const assetsDir = (setting as any).assetsDir || "static";
@@ -45,6 +45,11 @@ export default defineConfig(({ command, mode: viteMode }) => {
     resolve: {
       alias: [
         { find: "@", replacement: srcDir },
+        // ★ "layouts" 指向前端根目录的 layouts/（布局定制机制）
+        //   原来靠 package.json 的 "layouts": "file:layouts" 本地依赖，
+        //   但那会让 pnpm 把它**复制**进 node_modules —— 源码改了不生效，
+        //   构建读到的是旧副本。改成别名，源码即唯一事实来源。
+        { find: "layouts", replacement: path.resolve(root, "layouts") },
         // 兼容原项目里 webpack 风格的 url("~@/assets/...") 写法
         { find: "~@", replacement: srcDir },
         { find: "vue$", replacement: "vue/dist/vue.esm-bundler.js" },

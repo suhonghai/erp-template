@@ -47,9 +47,6 @@ importers:
       jsencrypt:
         specifier: ^3.5.4
         version: 3.5.4
-      layouts:
-        specifier: file:layouts
-        version: file:layouts
       lodash:
         specifier: ^4.18.1
         version: 4.18.1
@@ -1741,9 +1738,6 @@ packages:
 
   jszip@3.10.2:
     resolution: {integrity: sha512-3l+rb15IOWtUhU0H5MFqES/T6Kh7abYwjosBey/vD6hDt8zoEffkSC5Ws5SGtgVw3gBx2NEbhTeSW1+kWkpyTQ==}
-
-  layouts@file:layouts:
-    resolution: {directory: layouts, type: directory}
 
   lazystream@1.0.1:
     resolution: {integrity: sha512-b94GiNHQNy6JNTrt5w6zNyffMrNkXZb3KTkCZJb2V1xaEGCk093vkZ2jk3tpaeP33/OiXC+WvK9AxUebnf5nbw==}
@@ -4314,8 +4308,6 @@ snapshots:
       pako: 1.0.11
       readable-stream: 2.3.8
       setimmediate: 1.0.5
-
-  layouts@file:layouts: {}
 
   lazystream@1.0.1:
     dependencies:

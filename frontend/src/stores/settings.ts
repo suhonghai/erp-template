@@ -12,12 +12,12 @@ const { tabsBar, logo, layout, header, themeBar } = defaultSettings
 
 /**
  * ★ localStorage 持久化（原 Vuex 行为，逐字保留）：
- *   原 module 在**模块加载时**读一次 `vue-admin-better-theme`，
+ *   原 module 在**模块加载时**读一次 `erp-theme`，
  *   用它覆盖默认的 tabsBar / layout / header；
- *   写入 localStorage 的动作在 `VabTheme` 组件里，不在本 store，
+ *   写入 localStorage 的动作在 `ErpTheme` 组件里，不在本 store，
  *   所以这里**只读不写**，与原 Vuex 完全一致。
  */
-const theme = JSON.parse(localStorage.getItem('vue-admin-better-theme') || 'null') || ''
+const theme = JSON.parse(localStorage.getItem('erp-theme') || 'null') || ''
 
 export interface SettingsState {
   /** 是否显示多标签页 */

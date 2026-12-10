@@ -27,7 +27,7 @@ export interface MenuItem {
   path?: string;
   /** 组件路径（相对 src/views），如 system/user/index */
   component?: string;
-  /** 图标名（remixicon 名，需在 utils/vab.ts 的 faToElIcon 映射表里） */
+  /** 图标名（remixicon 名，需在 utils/erp.ts 的 faToElIcon 映射表里） */
   icon?: string;
   /** 权限标识，如 system:user:list */
   permissionCode?: string;

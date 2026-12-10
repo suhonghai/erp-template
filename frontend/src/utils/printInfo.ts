@@ -1,9 +1,8 @@
 /**
- * @description 只在控制台打印layouts/index.js中的内容
+ * @description 在控制台打印项目信息
  */
-import { donationConsole } from 'layouts'
+import { printProjectInfo } from "layouts";
 
-export function printLayoutsInfo() {
-  // 只在控制台打印
-  donationConsole()
+export function printProjectInfoToConsole() {
+  printProjectInfo();
 }

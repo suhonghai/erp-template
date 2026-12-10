@@ -36,7 +36,6 @@ const isSilentApi = (url: any) =>
   typeof url === "string" && url.indexOf("/v1/auth/logout") !== -1;
 
 /**
- * @author https://github.com/zxwk1998/vue-admin-better （不想保留author可删除）
  * @description 处理code异常
  * @param code 业务状态码
  * @param msg 提示信息
@@ -174,7 +173,7 @@ instance.interceptors.response.use(
     } else {
       handleCode(code, msg, config && config.url);
       return Promise.reject(
-        `vue-admin-better请求异常拦截:${JSON.stringify({
+        `请求异常拦截:${JSON.stringify({
           url: config.url,
           code,
           msg,

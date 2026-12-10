@@ -29,7 +29,8 @@
     /* 路径别名，与 vite.config.ts 里的 @ -> src 保持一致 */
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "layouts": ["./layouts"]
     },
 
     "types": ["vite/client", "element-plus/global"]

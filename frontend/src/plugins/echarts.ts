@@ -1,4 +1,4 @@
 import 'echarts'
-import VabChart from 'vue-echarts'
+import ErpChart from 'vue-echarts'
 
-export default VabChart
+export default ErpChart

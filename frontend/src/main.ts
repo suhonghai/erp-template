@@ -3,7 +3,7 @@ import { createPinia } from "pinia";
 import App from "./App.vue";
 import router from "./router";
 import plugins from "./plugins";
-import { printLayoutsInfo } from "@/utils/printInfo";
+import { printProjectInfoToConsole } from "@/utils/printInfo";
 // 导入布局组件注册函数
 import { registerLayoutComponents } from "@/layouts/export";
 // 导入 v-permissions 指令（按钮级权限）
@@ -17,7 +17,6 @@ import { restorePrimaryColor } from "@/utils/theme";
 // ★ ERP 模板改造点：删掉了 mock 引入 —— mock 目录已整体移除（前端连真后端）。
 
 /**
- * @author https://github.com/zxwk1998/vue-admin-better （不想保留author可删除）
  * @description ★ ERP 模板改造：上游是「生产环境默认都使用 mock」——
  *   本模板反过来 —— 生产环境连真后端，mock 默认关闭。
  *   确实要 mock 时设 VUE_APP_MOCK_ENABLE=true。
@@ -63,8 +62,8 @@ window.$baseTitle = title;
 // ★ ERP 模板改造点：删掉了上游「生产环境启用 mock」的逻辑 ——
 //   那会让所有接口请求被 mock 拦截，表现为登录报「登录接口异常」
 //   （真后端根本没被调用）。本模板前端连真后端，不需要 mock。
-// 打印layouts/index.js中的信息到控制台
-printLayoutsInfo();
+// 在控制台打印项目信息
+printProjectInfoToConsole();
 
 // 挂载应用
 // ★ ERP 模板改造点：挂载点 id 已同步改成 index.html 里的 "erp-app"

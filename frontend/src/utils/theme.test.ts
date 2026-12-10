@@ -102,7 +102,7 @@ describe("theme 预设与持久化", () => {
   });
 
   it("★ 损坏的 JSON 不抛异常，返回 null", () => {
-    window.localStorage.setItem("vue-admin-better-theme", "{不是 JSON");
+    window.localStorage.setItem("erp-theme", "{不是 JSON");
     expect(loadThemePreference()).toBeNull();
   });
 

@@ -1,5 +1,5 @@
 <template>
-  <div :class="classObj" class="vue-admin-better-wrapper">
+  <div :class="classObj" class="erp-layout-wrapper">
     <div
       v-if="'horizontal' === layout"
       :class="{
@@ -9,19 +9,19 @@
       class="layout-container-horizontal"
     >
       <div :class="header === 'fixed' ? 'fixed-header' : ''">
-        <vab-top />
+        <erp-top />
         <div
           v-if="tabsBar === 'true' || tabsBar === true"
           :class="{ 'tag-view-show': tabsBar }"
         >
           <el-scrollbar>
-            <vab-tabs />
+            <erp-tabs />
           </el-scrollbar>
         </div>
       </div>
-      <div class="vab-main main-padding">
-        <vab-ad />
-        <vab-app-main />
+      <div class="erp-main main-padding">
+        <erp-ad />
+        <erp-app-main />
       </div>
     </div>
     <div
@@ -37,14 +37,14 @@
         class="mask"
         @click="handleFoldSideBar"
       />
-      <vab-side />
-      <div :class="collapse ? 'is-collapse-main' : ''" class="vab-main">
+      <erp-side />
+      <div :class="collapse ? 'is-collapse-main' : ''" class="erp-main">
         <div :class="header === 'fixed' ? 'fixed-header' : ''">
-          <vab-nav />
-          <vab-tabs v-if="tabsBar === 'true' || tabsBar === true" />
+          <erp-nav />
+          <erp-tabs v-if="tabsBar === 'true' || tabsBar === true" />
         </div>
-        <vab-ad />
-        <vab-app-main />
+        <erp-ad />
+        <erp-app-main />
       </div>
     </div>
     <el-backtop />
@@ -189,7 +189,7 @@ nextTick(() => {
   overflow: hidden;
 }
 
-.vue-admin-better-wrapper {
+.erp-layout-wrapper {
   position: relative;
   width: 100%;
   height: 100%;
@@ -206,7 +206,7 @@ nextTick(() => {
     }
 
     :deep() {
-      .vab-main {
+      .erp-main {
         width: 88%;
         margin: auto;
       }
@@ -261,7 +261,7 @@ nextTick(() => {
       padding-top: $base-nav-bar-height;
     }
 
-    .vab-main {
+    .erp-main {
       position: relative;
       min-height: 100%;
       margin-left: $base-left-menu-width;
@@ -321,13 +321,13 @@ nextTick(() => {
           width: 0;
         }
 
-        .vab-main {
+        .erp-main {
           width: 100%;
           margin-left: 0;
         }
       }
 
-      .vab-main {
+      .erp-main {
         .fixed-header {
           left: 0 !important;
           width: 100% !important;

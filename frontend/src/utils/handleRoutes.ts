@@ -1,5 +1,4 @@
 /**
- * @author https://github.com/zxwk1998/vue-admin-better （不想保留author可删除）
  * @description all模式渲染后端返回路由
  *
  * ★ ERP 模板改造点（Vite）：
@@ -93,7 +92,6 @@ export function convertRouter(asyncRoutes: RouteItem[]): RouteItem[] {
 }
 
 /**
- * @author https://github.com/zxwk1998/vue-admin-better （不想保留author可删除）
  * @description 判断当前路由是否包含权限
  * @param permissions 权限标识集合
  * @param route 路由条目
@@ -113,7 +111,6 @@ function hasPermission(permissions: string[], route: RouteItem): boolean {
 }
 
 /**
- * @author https://github.com/zxwk1998/vue-admin-better （不想保留author可删除）
  * @description intelligence模式根据permissions数组拦截路由
  * @param routes 路由数组
  * @param permissions 权限标识集合

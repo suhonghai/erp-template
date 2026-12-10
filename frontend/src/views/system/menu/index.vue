@@ -156,7 +156,7 @@
         <el-form-item label="图标" prop="icon">
           <el-input v-model="form.icon" placeholder="如 cog" />
           <div class="form-tip">
-            图标名需在 utils/vab.ts 的 faToElIcon 映射表内，否则显示默认图标
+            图标名需在 utils/erp.ts 的 faToElIcon 映射表内，否则显示默认图标
           </div>
         </el-form-item>
         <el-form-item label="权限标识" prop="permissionCode">

@@ -1,9 +1,8 @@
 {
-  "name": "vue3-admin-better",
+  "name": "erp-frontend",
   "version": "3.0.1",
-  "author": "zxwk1998",
+  "author": "ERP Template",
   "participants": [],
-  "homepage": "https://vuejs-core.cn",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -13,15 +12,10 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "typecheck": "vue-tsc --noEmit && vue-tsc -p tsconfig.vitest.json --noEmit",
-    "print-info": "node -e \"import('./layouts').then(m => m.donationConsole())\"",
+    "print-info": "node -e \"import('./layouts').then(m => m.printProjectInfo())\"",
     "clear": "rimraf node_modules&&npm install  --registry=--registry=https://registry.npmmirror.com",
     "update": "ncu -u --reject chalk,sass --registry=https://registry.npmmirror.com&&pnpm i --no-frozen-lockfile",
-    "module:update": "ncu -u --reject chalk,sass --registry=https://registry.npmmirror.com&&pnpm i --no-frozen-lockfile",
-    "push": "start ./push.sh"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/zxwk1998/vue-admin-better.git"
+    "module:update": "ncu -u --reject chalk,sass --registry=https://registry.npmmirror.com&&pnpm i --no-frozen-lockfile"
   },
   "gitHooks": {
     "pre-commit": "lint-staged"
@@ -44,7 +38,6 @@
     "element-plus": "^2.14.9",
     "exceljs": "4.4.0",
     "jsencrypt": "^3.5.4",
-    "layouts": "file:layouts",
     "lodash": "^4.18.1",
     "lodash-es": "^4.18.1",
     "mitt": "^3.0.1",

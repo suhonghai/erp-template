@@ -2,7 +2,7 @@
  * @description 默认网络配置
  *
  * ★ ERP 模板改造点：
- *   上游项目默认走 `/vab-mock-server`（本地 mock 数据）。
+ *   上游项目默认走 `/erp-mock-server`（本地 mock 数据）。
  *   本模板**不使用 mock** —— 前后端连真后端，开发期由 Vite dev server
  *   把 `/api` 代理到后端（见 vite.config.ts 的 server.proxy）。
  *   生产环境由 nginx 把 `/api` 反代到后端（见 deploy/nginx.conf.template）。

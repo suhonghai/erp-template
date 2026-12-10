@@ -17,7 +17,7 @@ import {
 import { login as loginApi, getUserInfo as getUserInfoApi } from "@/api/user";
 
 /** 与 src/config/setting.config.ts 的 tokenTableName 保持一致 */
-const TOKEN_KEY = "vue-admin-better-2024";
+const TOKEN_KEY = "erp-token-2024";
 
 describe("stores/user.derivePermissions —— 角色 → 权限标识", () => {
   it("超级管理员映射成 admin", () => {

@@ -1,5 +1,4 @@
 /**
- * @author https://github.com/zxwk1998/vue-admin-better （不想保留author可删除）
  * @description 路由守卫，目前两种模式：all模式与intelligence模式
  *
  * ★ Pinia 迁移改造点：
@@ -15,7 +14,7 @@ import router from "@/router";
 import { useUserStore } from "@/stores/user";
 import { useRoutesStore } from "@/stores/routes";
 import { getUserMenu } from "@/api/menu";
-import VabProgress from "nprogress";
+import ErpProgress from "nprogress";
 import "nprogress/nprogress.css";
 import getPageTitle from "@/utils/pageTitle";
 import {
@@ -27,7 +26,7 @@ import {
 } from "@/config";
 import { ElMessage } from "element-plus";
 
-VabProgress.configure({
+ErpProgress.configure({
   easing: "ease",
   speed: 500,
   trickleSpeed: 200,
@@ -52,7 +51,7 @@ async function fetchUserMenuTree(): Promise<any[] | null> {
 }
 
 router.beforeEach(async (to, from, next) => {
-  if (progressBar) VabProgress.start();
+  if (progressBar) ErpProgress.start();
 
   const userStore = useUserStore();
   const routesStore = useRoutesStore();
@@ -66,7 +65,7 @@ router.beforeEach(async (to, from, next) => {
   if (hasToken) {
     if (to.path === "/login") {
       next({ path: "/" });
-      if (progressBar) VabProgress.done();
+      if (progressBar) ErpProgress.done();
     } else {
       const hasPermissions =
         userStore.permissions && userStore.permissions.length > 0;
@@ -123,7 +122,7 @@ router.beforeEach(async (to, from, next) => {
           ElMessage.error(error.message || "发生错误，请重新登录");
           userStore.resetAccessToken();
           next(`/login?redirect=${to.path}`);
-          if (progressBar) VabProgress.done();
+          if (progressBar) ErpProgress.done();
         }
       }
     }
@@ -169,7 +168,7 @@ router.beforeEach(async (to, from, next) => {
       }
     }
 
-    if (progressBar) VabProgress.done();
+    if (progressBar) ErpProgress.done();
   }
   document.title = getPageTitle(
     typeof to.meta.title === "string" ? to.meta.title : undefined
@@ -177,5 +176,5 @@ router.beforeEach(async (to, from, next) => {
 });
 
 router.afterEach(() => {
-  if (progressBar) VabProgress.done();
+  if (progressBar) ErpProgress.done();
 });

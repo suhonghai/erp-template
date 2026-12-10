@@ -1,7 +1,7 @@
 /**
  * 主题色工具
  *
- * ★ 背景：上游模板的「主题风格」只切换 body 上的 class（vue-admin-better-theme-xxx），
+ * ★ 背景：上游模板的「主题风格」只切换 body 上的 class（erp-theme-xxx），
  *   但仓库里并没有对应的 CSS，实际点了一点变化都没有。
  *   这里改成真正生效的做法：直接改 Element Plus 的 CSS 变量
  *   （--el-color-primary 及其 light-3…light-9 / dark-2 派生色）。
@@ -23,7 +23,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   { name: 'glory', label: '荣耀典藏', primary: '#c9a227' },
 ]
 
-const STORAGE_KEY = 'vue-admin-better-theme'
+const STORAGE_KEY = 'erp-theme'
 
 /** #rrggbb → [r, g, b] */
 function hexToRgb(hex: string): [number, number, number] {
