@@ -120,12 +120,12 @@ class UserManagementControllerTest {
     }
 
     @Test
-    void listUsers_withSkillAdminRole_returns403() throws Exception {
+    void listUsers_withRegularUserRole_returns403() throws Exception {
         PlatformPrincipal principal = new PlatformPrincipal(
-                "user-77", "skilladmin", "skilladmin@example.com", "", "github", Set.of("SKILL_ADMIN")
+                "user-77", "regularuser", "regularuser@example.com", "", "github", Set.of("USER")
         );
         var auth = new UsernamePasswordAuthenticationToken(
-                principal, null, List.of(new SimpleGrantedAuthority("ROLE_SKILL_ADMIN"))
+                principal, null, List.of(new SimpleGrantedAuthority("ROLE_USER"))
         );
 
         mockMvc.perform(get("/api/v1/admin/users").with(authentication(auth)))

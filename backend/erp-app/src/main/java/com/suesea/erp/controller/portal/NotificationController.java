@@ -113,14 +113,10 @@ public class NotificationController extends BaseApiController {
         if ("REVIEW_SUBMITTED".equals(eventType) && entityId != null) {
             return new NotificationTarget("REVIEW", entityId, "/dashboard/reviews/" + entityId);
         }
-        if ("PROMOTION_SUBMITTED".equals(eventType)) {
-            return new NotificationTarget("PROMOTION", entityId, "/dashboard/promotions");
-        }
-        if ("REPORT_SUBMITTED".equals(eventType)) {
-            return new NotificationTarget("REPORT", entityId, "/dashboard/reports");
-        }
-        if (namespace != null && slug != null && ("SKILL".equals(entityType) || notification.getCategory() == NotificationCategory.PUBLISH)) {
-            return new NotificationTarget("SKILL", entityId, "/space/" + namespace + "/" + slug);
+        // ★ 命名空间（多租户）跳转型通知：命名空间是本项目的真实概念，
+        //   带 namespace/slug 的通知统一跳到命名空间空间页。
+        if (namespace != null && slug != null) {
+            return new NotificationTarget("NAMESPACE", entityId, "/space/" + namespace + "/" + slug);
         }
         return new NotificationTarget(entityType, entityId, "/dashboard/notifications");
     }

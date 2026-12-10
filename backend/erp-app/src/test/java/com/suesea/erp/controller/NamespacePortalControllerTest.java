@@ -278,14 +278,14 @@ class NamespacePortalControllerTest {
     }
 
     @Test
-    void createNamespace_allowsSkillAdmin() throws Exception {
+    void createNamespace_allowsSuperAdmin() throws Exception {
         Namespace namespace = namespace(2L, "team-admin", NamespaceStatus.ACTIVE, NamespaceType.TEAM);
         given(namespaceService.createNamespace("team-admin", "Team Admin", null, "admin-1"))
                 .willReturn(namespace);
 
         mockMvc.perform(post("/api/v1/namespaces")
                         .with(csrf())
-                        .with(auth("admin-1", Set.of("SKILL_ADMIN")))
+                        .with(auth("admin-1", Set.of("SUPER_ADMIN")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"slug":"team-admin","displayName":"Team Admin"}

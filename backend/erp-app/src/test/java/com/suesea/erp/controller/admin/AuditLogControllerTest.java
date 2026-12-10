@@ -122,10 +122,10 @@ class AuditLogControllerTest {
                 0,
                 20,
                 "user-1",
-                "CREATE_SKILL",
+                "CREATE_ITEM",
                 "req-2",
                 "127.0.0.1",
-                "SKILL",
+                "ITEM",
                 "99",
                 Instant.parse("2026-03-13T00:00:00Z"),
                 Instant.parse("2026-03-14T00:00:00Z")))
@@ -133,10 +133,10 @@ class AuditLogControllerTest {
 
         mockMvc.perform(get("/api/v1/admin/audit-logs")
                 .param("userId", "user-1")
-                .param("action", "CREATE_SKILL")
+                .param("action", "CREATE_ITEM")
                 .param("requestId", "req-2")
                 .param("ipAddress", "127.0.0.1")
-                .param("resourceType", "SKILL")
+                .param("resourceType", "ITEM")
                 .param("resourceId", "99")
                 .param("startTime", "2026-03-13T00:00:00Z")
                 .param("endTime", "2026-03-14T00:00:00Z")

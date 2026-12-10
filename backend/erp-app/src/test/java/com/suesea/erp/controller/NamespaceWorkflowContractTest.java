@@ -100,7 +100,7 @@ class NamespaceWorkflowContractTest {
 
         mockMvc.perform(post("/api/web/namespaces")
                         .with(csrf())
-                        .with(auth("owner-1", Set.of("SKILL_ADMIN")))
+                        .with(auth("owner-1", Set.of("SUPER_ADMIN")))
                         .requestAttr("userId", "owner-1")
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
                         .content("{\"slug\":\"team-flow\",\"displayName\":\"Team Flow\",\"description\":\"workflow\"}"))

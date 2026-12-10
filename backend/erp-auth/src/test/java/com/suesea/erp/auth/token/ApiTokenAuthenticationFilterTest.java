@@ -48,7 +48,7 @@ class ApiTokenAuthenticationFilterTest {
 
     @Test
     void shouldPopulateRoleAndScopeAuthoritiesForActiveUser() throws Exception {
-        ApiToken token = new ApiToken("user-1", "cli", "sk_test", "hash", "[\"skill:publish\",\"token:manage\"]");
+        ApiToken token = new ApiToken("user-1", "cli", "sk_test", "hash", "[\"write\",\"token:manage\"]");
         UserAccount user = new UserAccount("user-1", "Alice", "alice@example.com", "");
         UserRoleBinding binding = mock(UserRoleBinding.class);
         Role role = mock(Role.class);
@@ -57,7 +57,7 @@ class ApiTokenAuthenticationFilterTest {
         when(userAccountRepository.findById("user-1")).thenReturn(Optional.of(user));
         when(roleBindingRepository.findByUserId("user-1")).thenReturn(List.of(binding));
         when(binding.getRole()).thenReturn(role);
-        when(role.getCode()).thenReturn("SKILL_ADMIN");
+        when(role.getCode()).thenReturn("SUPER_ADMIN");
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRequestURI("/api/v1/whoami");
@@ -68,9 +68,9 @@ class ApiTokenAuthenticationFilterTest {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         assertNotNull(authentication);
         assertTrue(authentication.getAuthorities().stream()
-            .anyMatch(authority -> authority.getAuthority().equals("ROLE_SKILL_ADMIN")));
+            .anyMatch(authority -> authority.getAuthority().equals("ROLE_SUPER_ADMIN")));
         assertTrue(authentication.getAuthorities().stream()
-            .anyMatch(authority -> authority.getAuthority().equals("SCOPE_skill:publish")));
+            .anyMatch(authority -> authority.getAuthority().equals("SCOPE_write")));
         assertTrue(authentication.getAuthorities().stream()
             .anyMatch(authority -> authority.getAuthority().equals("SCOPE_token:manage")));
         verify(apiTokenService).touchLastUsed(token);
@@ -78,7 +78,7 @@ class ApiTokenAuthenticationFilterTest {
 
     @Test
     void shouldRejectDisabledUsers() throws Exception {
-        ApiToken token = new ApiToken("user-2", "cli", "sk_test", "hash", "[\"skill:publish\"]");
+        ApiToken token = new ApiToken("user-2", "cli", "sk_test", "hash", "[\"write\"]");
         UserAccount user = new UserAccount("user-2", "Bob", "bob@example.com", "");
         user.setStatus(UserStatus.DISABLED);
 
@@ -97,7 +97,7 @@ class ApiTokenAuthenticationFilterTest {
 
     @Test
     void shouldAuthenticateBearerTokensForApiWebRequests() throws Exception {
-        ApiToken token = new ApiToken("user-3", "cli", "sk_test", "hash", "[\"skill:publish\"]");
+        ApiToken token = new ApiToken("user-3", "cli", "sk_test", "hash", "[\"write\"]");
         UserAccount user = new UserAccount("user-3", "Carol", "carol@example.com", "");
 
         when(apiTokenService.validateToken("raw-token")).thenReturn(Optional.of(token));

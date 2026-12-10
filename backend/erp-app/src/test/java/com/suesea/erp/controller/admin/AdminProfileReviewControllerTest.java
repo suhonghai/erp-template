@@ -73,11 +73,6 @@ class AdminProfileReviewControllerTest {
         return new UsernamePasswordAuthenticationToken(principal, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
     }
 
-    private static UsernamePasswordAuthenticationToken skillAdminAuth() {
-        var principal = new PlatformPrincipal("skill-1", "SkillAdmin", "skill@example.com", "", "github", Set.of("SKILL_ADMIN"));
-        return new UsernamePasswordAuthenticationToken(principal, null, List.of(new SimpleGrantedAuthority("ROLE_SKILL_ADMIN")));
-    }
-
     private static UsernamePasswordAuthenticationToken auditorAuth() {
         var principal = new PlatformPrincipal("auditor-1", "Auditor", "auditor@example.com", "", "github", Set.of("AUDITOR"));
         return new UsernamePasswordAuthenticationToken(principal, null, List.of(new SimpleGrantedAuthority("ROLE_AUDITOR")));
@@ -261,16 +256,6 @@ class AdminProfileReviewControllerTest {
     void listReviews_unauthenticated_returns401() throws Exception {
         mockMvc.perform(get("/api/v1/admin/profile-reviews"))
                 .andExpect(status().isUnauthorized());
-    }
-
-    // ===== Security: SKILL_ADMIN returns 403 =====
-
-    @Test
-    void listReviews_asSkillAdmin_returns403() throws Exception {
-        mockMvc.perform(get("/api/v1/admin/profile-reviews")
-                        .with(authentication(skillAdminAuth()))
-                        .with(csrf()))
-                .andExpect(status().isForbidden());
     }
 
     // ===== Security: AUDITOR returns 403 =====

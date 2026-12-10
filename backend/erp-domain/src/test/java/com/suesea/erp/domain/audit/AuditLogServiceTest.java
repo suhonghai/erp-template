@@ -36,8 +36,8 @@ class AuditLogServiceTest {
 
         AuditLog result = auditLogService.record(
                 "user-1",
-                "SKILL_PUBLISH",
-                "SKILL",
+                "ITEM_PUBLISH",
+                "ITEM",
                 7L,
                 "req-1",
                 "127.0.0.1",
@@ -46,7 +46,7 @@ class AuditLogServiceTest {
         );
 
         assertThat(result.getCreatedAt()).isEqualTo(Instant.now(clock));
-        assertThat(result.getAction()).isEqualTo("SKILL_PUBLISH");
+        assertThat(result.getAction()).isEqualTo("ITEM_PUBLISH");
         assertThat(result.getTargetId()).isEqualTo(7L);
     }
 }

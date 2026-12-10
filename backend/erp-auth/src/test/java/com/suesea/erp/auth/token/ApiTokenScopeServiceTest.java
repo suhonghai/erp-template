@@ -78,7 +78,7 @@ class ApiTokenScopeServiceTest {
         ApiTokenScopeService.AuthorizationDecision decision = scopeService.authorize(
             "GET",
             "/api/v1/tokens",
-            Set.of("skill:publish")
+            Set.of("write")
         );
 
         assertFalse(decision.allowed());
@@ -89,12 +89,12 @@ class ApiTokenScopeServiceTest {
     void authorizeShouldDenyUnsupportedAuthenticatedEndpoints() {
         ApiTokenScopeService.AuthorizationDecision decision = scopeService.authorize(
             "GET",
-            "/api/v1/me/skills",
-            Set.of("skill:read", "skill:publish")
+            "/api/v1/me/orders",
+            Set.of("read", "write")
         );
 
         assertFalse(decision.allowed());
-        assertEquals("API token cannot access endpoint: /api/v1/me/skills", decision.message());
+        assertEquals("API token cannot access endpoint: /api/v1/me/orders", decision.message());
     }
 
     @Test

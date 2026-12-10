@@ -93,11 +93,11 @@ class RouteSecurityPolicyRegistryTest {
     @Test
     void apiTokenPolicySupportsNativeCliRoutes() {
         assertTrue(registry.authorizeApiToken("GET", "/api/cli/v1/auth/whoami", Set.of()).allowed());
-        // ★ skill 模块已删除，CLI 侧的 skills 端点也随之不存在 ——
+        // ★ 业务模块已删除，CLI 侧对应的端点也随之不存在 ——
         //   API Token 不应该还能访问这些路径（unsupported → 不放行）。
-        assertFalse(registry.authorizeApiToken("GET", "/api/cli/v1/skills/search", Set.of()).allowed());
-        assertFalse(registry.authorizeApiToken("POST", "/api/cli/v1/skills/global/publish", Set.of("skill:publish")).allowed());
-        assertFalse(registry.authorizeApiToken("DELETE", "/api/cli/v1/skills/global/demo", Set.of("skill:delete")).allowed());
+        assertFalse(registry.authorizeApiToken("GET", "/api/cli/v1/items/search", Set.of()).allowed());
+        assertFalse(registry.authorizeApiToken("POST", "/api/cli/v1/items/global/publish", Set.of("write")).allowed());
+        assertFalse(registry.authorizeApiToken("DELETE", "/api/cli/v1/items/global/demo", Set.of("unknown:scope")).allowed());
     }
 
     @Test

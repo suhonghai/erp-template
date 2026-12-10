@@ -71,13 +71,13 @@ class NotificationControllerTest {
     }
 
     @Test
-    void list_shouldExposeSkillRouteForResolvedWorkflowNotifications() {
+    void list_shouldExposeNamespaceRouteForNotificationsCarryingNamespace() {
         Notification notification = notification(
                 12L,
                 NotificationCategory.REVIEW,
                 "REVIEW_APPROVED",
-                "{\"namespace\":\"demo\",\"slug\":\"skill-a\"}",
-                "SKILL",
+                "{\"namespace\":\"demo\",\"slug\":\"item-a\"}",
+                "ITEM",
                 101L
         );
         when(notificationService.list(org.mockito.ArgumentMatchers.eq("user-1"), org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.any(Pageable.class)))
@@ -86,9 +86,9 @@ class NotificationControllerTest {
         PageResponse<NotificationResponse> page = controller.list("user-1", null, 0, 20).data();
 
         assertThat(page.items()).singleElement().satisfies(item -> {
-            assertThat(item.targetType()).isEqualTo("SKILL");
+            assertThat(item.targetType()).isEqualTo("NAMESPACE");
             assertThat(item.targetId()).isEqualTo(101L);
-            assertThat(item.targetRoute()).isEqualTo("/space/demo/skill-a");
+            assertThat(item.targetRoute()).isEqualTo("/space/demo/item-a");
         });
     }
 
@@ -100,46 +100,46 @@ class NotificationControllerTest {
     }
 
     @Test
-    void list_shouldExposePromotionInboxRouteForPromotionSubmittedNotifications() {
+    void list_shouldFallBackToNotificationInboxForUnknownEventTypes() {
         Notification notification = notification(
                 13L,
-                NotificationCategory.PROMOTION,
-                "PROMOTION_SUBMITTED",
-                "{\"namespace\":\"demo\",\"slug\":\"skill-a\"}",
+                NotificationCategory.INFO,
+                "UNKNOWN_EVENT",
+                "{}",
                 "PROMOTION",
                 33L
         );
-        when(notificationService.list(org.mockito.ArgumentMatchers.eq("user-1"), org.mockito.ArgumentMatchers.eq(NotificationCategory.PROMOTION), org.mockito.ArgumentMatchers.any(Pageable.class)))
+        when(notificationService.list(org.mockito.ArgumentMatchers.eq("user-1"), org.mockito.ArgumentMatchers.eq(NotificationCategory.INFO), org.mockito.ArgumentMatchers.any(Pageable.class)))
                 .thenReturn(new PageImpl<>(java.util.List.of(notification)));
 
-        PageResponse<NotificationResponse> page = controller.list("user-1", "PROMOTION", 0, 20).data();
+        PageResponse<NotificationResponse> page = controller.list("user-1", "INFO", 0, 20).data();
 
         assertThat(page.items()).singleElement().satisfies(item -> {
             assertThat(item.targetType()).isEqualTo("PROMOTION");
             assertThat(item.targetId()).isEqualTo(33L);
-            assertThat(item.targetRoute()).isEqualTo("/dashboard/promotions");
+            assertThat(item.targetRoute()).isEqualTo("/dashboard/notifications");
         });
     }
 
     @Test
-    void list_shouldExposeReportInboxRouteForReportSubmittedNotifications() {
+    void list_shouldFallBackToNotificationInboxForUnclassifiedNotifications() {
         Notification notification = notification(
                 14L,
-                NotificationCategory.REPORT,
-                "REPORT_SUBMITTED",
-                "{\"namespace\":\"demo\",\"slug\":\"skill-a\"}",
+                NotificationCategory.WARNING,
+                "ANOTHER_UNKNOWN_EVENT",
+                "{}",
                 "REPORT",
                 44L
         );
-        when(notificationService.list(org.mockito.ArgumentMatchers.eq("user-1"), org.mockito.ArgumentMatchers.eq(NotificationCategory.REPORT), org.mockito.ArgumentMatchers.any(Pageable.class)))
+        when(notificationService.list(org.mockito.ArgumentMatchers.eq("user-1"), org.mockito.ArgumentMatchers.eq(NotificationCategory.WARNING), org.mockito.ArgumentMatchers.any(Pageable.class)))
                 .thenReturn(new PageImpl<>(java.util.List.of(notification)));
 
-        PageResponse<NotificationResponse> page = controller.list("user-1", "REPORT", 0, 20).data();
+        PageResponse<NotificationResponse> page = controller.list("user-1", "WARNING", 0, 20).data();
 
         assertThat(page.items()).singleElement().satisfies(item -> {
             assertThat(item.targetType()).isEqualTo("REPORT");
             assertThat(item.targetId()).isEqualTo(44L);
-            assertThat(item.targetRoute()).isEqualTo("/dashboard/reports");
+            assertThat(item.targetRoute()).isEqualTo("/dashboard/notifications");
         });
     }
 

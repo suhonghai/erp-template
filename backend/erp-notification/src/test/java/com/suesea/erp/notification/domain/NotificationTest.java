@@ -32,11 +32,11 @@ class NotificationTest {
 
     @Test
     void constructor_shouldSetAllFields() {
-        Notification notification = new Notification("user-1", NotificationCategory.PUBLISH,
+        Notification notification = new Notification("user-1", NotificationCategory.INFO,
                 "skill.published", "Skill Published", "{\"skillName\":\"test\"}", "skill", 42L, CREATED_AT);
 
         assertEquals("user-1", notification.getRecipientId());
-        assertEquals(NotificationCategory.PUBLISH, notification.getCategory());
+        assertEquals(NotificationCategory.INFO, notification.getCategory());
         assertEquals("skill.published", notification.getEventType());
         assertEquals("Skill Published", notification.getTitle());
         assertEquals("{\"skillName\":\"test\"}", notification.getBodyJson());

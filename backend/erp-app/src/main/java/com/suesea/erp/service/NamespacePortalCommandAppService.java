@@ -223,7 +223,6 @@ public class NamespacePortalCommandAppService {
     }
 
     private boolean canCreateNamespace(PlatformPrincipal principal) {
-        return principal.platformRoles().contains("SKILL_ADMIN")
-                || principal.platformRoles().contains("SUPER_ADMIN");
+        return principal.platformRoles().contains("SUPER_ADMIN");
     }
 }

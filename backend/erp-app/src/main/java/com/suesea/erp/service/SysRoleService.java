@@ -43,7 +43,7 @@ public class SysRoleService {
 
     /** Role codes that ship with the platform and therefore cannot be deleted. */
     private static final Set<String> PROTECTED_ROLE_CODES = Set.of(
-            "SUPER_ADMIN", "USER_ADMIN", "AUDITOR", "SKILL_ADMIN", "USER");
+            "SUPER_ADMIN", "USER_ADMIN", "AUDITOR", "USER");
 
     private final RoleRepository roleRepository;
     private final PermissionRepository permissionRepository;

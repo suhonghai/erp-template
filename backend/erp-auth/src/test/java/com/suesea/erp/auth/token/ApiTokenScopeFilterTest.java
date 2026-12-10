@@ -155,12 +155,12 @@ class ApiTokenScopeFilterTest {
             null,
             List.of(
                 new SimpleGrantedAuthority("ROLE_USER"),
-                new SimpleGrantedAuthority("SCOPE_skill:read")
+                new SimpleGrantedAuthority("SCOPE_read")
             )
         );
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/cli/v1/skills/global/publish/validate");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/cli/v1/items/global/publish/validate");
         MockHttpServletResponse response = new MockHttpServletResponse();
         FilterChain chain = mock(FilterChain.class);
 
