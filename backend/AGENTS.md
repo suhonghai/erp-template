@@ -24,8 +24,8 @@
 | 前端测试 | Vitest 5 + @vue/test-utils + jsdom |
 | 部署 | Docker Compose + **宿主机 Nginx** + **容器化 certbot**（webroot 模式，证书落宿主机） |
 
-★ `frontend/` 在**仓库根目录**（`../frontend`），跟后端**同一个仓库**一起提交 —— 它不是 submodule 了
-（最早是从上游前端模板用 `git subtree` 合进来的）。改前端和改后端可以在同一次提交里完成。
+★ `frontend/` 在**仓库根目录**（`../frontend`），跟后端**同一个仓库**一起提交 —— 它不是 submodule。
+改前端和改后端可以在同一次提交里完成。
 
 ---
 
@@ -179,7 +179,7 @@ DB 里金额列用 `NUMERIC(18,2)`、税率用 `NUMERIC(8,4)`。
 `/x{/**}` 会被切成 `["x{", "**}"]`，对 `/x`、`/x/1` **全都不匹配**（静默失效，不报错）。
 已实测验证：`/x/**` 命中 `/x` 和 `/x/1`，`/x{/**}` 两个都不命中。
 
-★ 该注册表里还残留着上游遗留、当前仓库**没有对应 Controller** 的路径规则（历史包袱）。
+★ 该注册表里还残留着历史遗留、当前仓库**没有对应 Controller** 的路径规则（包袱）。
 删功能时记得同步清理；新增规则前先确认路径确实存在。
 
 ### 8. 前端是 **Pinia**，不是 Vuex
@@ -293,16 +293,16 @@ cd backend && ./mvnw -pl erp-app -am -Ppitest test
 10. **`erp-search` 只是骨架**：`SearchQueryService` / `SearchRebuildService` **没有实现类**，
     也没有任何 Controller 提供搜索端点（注册表里的 `/api/v1/search` 是历史残留）。
     需要搜索能力要自己实现端口 + 建端点。
-11. **迁移历史已 squash 成两个文件**：`V1__baseline.sql`（当前 schema 的完整快照）
+11. **迁移只有两个文件**：`V1__baseline.sql`（当前 schema 的完整快照）
     + `V2__seed_data.sql`（菜单 / 权限 / 角色 / 内置账号 / 命名空间）。
-    早期那 80 个增量迁移里大半是「建了上游业务表 → 后面又删掉」，对新 clone 的用户
-    毫无意义（只剩一屏上游命名的文件），所以收敛成了基线。
-    ★ **代价**：已部署的库**不能**直接升级到这套迁移（history 里的 checksum 对不上，
-    Flyway 会拒绝启动）—— 已有部署请继续用旧版本迁移；新部署从基线开始。
+    后续新增业务表从 **V3** 开始写增量迁移。
+    ★ **已有部署不能直接升级到这套迁移** —— 它的 flyway_schema_history 里记着
+    更早那套版本链的 checksum，与本基线对不上，Flyway 会拒绝启动。
+    已有部署请继续用旧版本的迁移；新部署从基线开始。
     ★ 种子**故意不插入管理员账号** —— 它由 `BootstrapAdminInitializer` 用部署配置里的
     密码创建并自动绑 SUPER_ADMIN；种子里预插会让新部署登不进去（守卫测试盯着这条）。
 12. **`listener/` 包目前只有占位** `package-info.java`，需要事件监听时再往里加。
-13. **前端不是「纯 TS」**：`src/` 里还剩两个上游遗留的 `.js` 文件 ——
+13. **前端不是「纯 TS」**：`src/` 里还剩两个历史遗留的 `.js` 文件 ——
     `src/router/index.js`（静态路由表）和 `src/config/setting.config.js`（通用配置）。
     `tsconfig.json` 开了 `allowJs: true` / `checkJs: false`，所以它们能编译但不报类型错。
     新代码一律写 `.ts`；改这两个文件时注意它们是 ESM 具名导出（不是 CommonJS）。

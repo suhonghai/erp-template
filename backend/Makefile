@@ -1,13 +1,13 @@
 # ★ ERP 模板 —— 开发命令入口
 #
-# ★★ 目录约定（★ 与上游项目不同，改之前先看清楚）★★
+# ★★ 目录约定（★ 与本仓库结构不同，改之前先看清楚）★★
 #
 #     backend/            后端多模块 Maven 工程（本文件所在目录）
 #     frontend/           前端 Vue3 工程，在  ../frontend
 #     deploy/             Docker Compose / Nginx / 部署脚本，在  ../deploy
 #     scripts/            质量门禁与运维脚本，在  ../scripts
 #
-# ★ 上游遗留的 server/ web/ cli/ scanner/ 目录在本项目**已不存在**，
+# ★ 早期版本的 server/ web/ cli/ scanner/ 目录在本项目**已不存在**，
 #   依赖它们的目标（build-cli、publish-cli、test-e2e-*、generate-api、
 #   staging-*、parallel-*、docs-*）已一并删除 —— 留着只会让 make 报错。
 #

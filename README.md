@@ -59,7 +59,7 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
 - ❌ **业务模块**（订单 / 客户 / 商品 / 库存 / 应收应付 / 报表…）—— 一个都不内置
 - ❌ **代码生成器** —— 不用表单定义生成 CRUD 骨架
 - ❌ **单据引擎 / 审批流引擎 / 主数据引擎** —— 那些是业务形态，不该由脚手架替你决定
-- ❌ 上游示例页面（`views/examples/`）—— 已删除
+- ❌ 示例页面（`views/examples/`）—— 已删除
 
 > **为什么删**：模板的价值是「稳定的框架 + 可信的质量保障」，不是「一堆半成品的业务」。
 > 业务怎么做，按 [docs/extend.md](docs/extend.md) 的约定自己开发。
@@ -259,5 +259,5 @@ bash scripts/contract-check.sh         # 校验一致性
 | `deploy/LICENSE.frontend` | MIT |
 | `deploy/LICENSE.backend` | Apache-2.0 |
 
-★ 两个许可都允许商用闭源分发，但都要求**保留上游版权声明**——
+★ 两个许可都允许商用闭源分发，但都要求**保留原项目的版权声明**——
   这部分以 LICENSE 文件为准，不要删改这两个文件。
