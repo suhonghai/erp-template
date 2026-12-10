@@ -302,7 +302,10 @@ const columns = computed<CrudColumn[]>(() => {
       {
         prop: "platformRoles",
         label: "角色",
-        minWidth: 100,
+        // ★ 平板档至少要放得下 "SUPER_ADMIN"（约 105px + 单元格内边距），
+        //   否则角色编码被硬切一半（用户反馈「角色没显示全」）。
+        minWidth: 150,
+        showOverflowTooltip: true,
         formatter: (row: any) => (row.platformRoles || []).join("、"),
       },
       {

@@ -74,6 +74,37 @@ a {
   transition: $base-transition;
 }
 
+/**
+ * ★ 浮层（popper）不吃上面这条全局 `* { transition }`
+ *
+ * element-plus 的 tooltip popper 是「inset: 0 0 + inline transform」定位的：
+ * 元素本体停在视口左下角，靠 `transform: translate(x, y)` 移到目标位置。
+ * 一旦给它加过渡，气泡就会从**视口左下角「飞」到光标处**（用户反馈的飞入 bug）。
+ *
+ * 这里只保留 opacity 淡入淡出，transform 改成瞬时到位。
+ */
+.el-popper {
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-standard) !important;
+}
+
+/**
+ * ★ 折叠态侧边栏 hover 弹出的子菜单：文字改回深色
+ *
+ * 侧边栏是深色玻璃，菜单项颜色（--el-menu-text-color 等）是白的；
+ * 折叠态 hover 弹出的子菜单面板挂在 `el-popper.is-light` 上 —— **白底**。
+ * 菜单颜色是 element-plus 从父菜单继承的（写在 ul 的 inline style 里），
+ * 于是变成「白底白字」：面板整个看不见内容，用户只看到一个空白色块
+ * 盖在欢迎横幅左侧（用户反馈的白色块 bug）。
+ *
+ * 这里的 custom property 必须加 !important —— inline style 优先级更高。
+ */
+.el-menu--popup {
+  --el-menu-text-color: #2c3e50 !important;
+  --el-menu-hover-text-color: var(--el-color-primary) !important;
+  --el-menu-hover-bg-color: rgba(64, 158, 255, 0.08) !important;
+  --el-menu-active-color: var(--el-color-primary) !important;
+}
+
 svg {
   transition: none;
 
