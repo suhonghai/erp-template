@@ -164,15 +164,6 @@ const handleReset = () => {
   &__actions {
     margin-left: 8px;
   }
-
-  /* 窄屏下把按钮组与「查询条件」在视觉上分开 */
-  @media screen and (max-width: 768px) {
-    &__actions {
-      margin-left: 0;
-      padding-top: 2px;
-      border-top: 1px solid var(--el-border-color-lighter);
-    }
-  }
 }
 
 /*
@@ -233,6 +224,12 @@ const handleReset = () => {
 
     &__actions {
       margin-left: 0;
+      // ★ 按钮组与「查询条件」拉开距离。
+      //   之前用 border-top 分隔，但 .el-form-item 是行内块 ——
+      //   线只画了按钮组那么宽，右侧拖出一截孤零零的线，反而更难看。
+      //   ★ 相邻 margin 会折叠（取较大值），所以这里必须 > 上一项的 14px，
+      //   否则折叠后还是 14px，跟普通项间距一样、层次没拉开。
+      margin-top: 20px;
     }
   }
 }

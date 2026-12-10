@@ -1,3 +1,22 @@
+<!--
+  ★ CrudTable —— 业务列表的通用表格
+
+  【两个容易踩、且从代码上看不出来的坑】
+
+  ① 用**树形表格**（treeProps 有值）时，自定义插槽里的内容容器
+     **必须用 inline-flex，不能用 flex**。
+     el-table 树形行的展开箭头是 cell 里的 inline-block 元素（.el-table__expand-icon），
+     一旦插槽内容是块级 flex，箭头会被挤到上一行、菜单名落到下一行 ——
+     看起来像「树形结构错位 / 样式没生效」，其实是自己把箭头顶下去的。
+     ✅ 正确：.xxx-cell { display: inline-flex; align-items: center; vertical-align: middle; }
+
+  ② 列宽要**装得下单元格里的内容**，否则 el-table 会显示省略号、或把内容压成一小点。
+     一个默认尺寸的 el-tag 约 56px，加上单元格左右 padding（约 24px），
+     标签列至少给 **80px**；只放文字的列给 60~80px 足够。
+     ⚠️ 窄屏档（≤1024）如果把所有列宽压到「刚好等于容器宽」来避免横向滚动，
+     就会出现「列被压扁 + 内容省略」—— 宁可让表格**横向滚动几十像素**，
+     也不要让内容变形（用户要的是「看得到」，不是「塞得下」）。
+-->
 <template>
   <div class="crud-table">
     <el-table

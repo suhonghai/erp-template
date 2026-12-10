@@ -40,7 +40,7 @@
         stripe
         style="width: 100%"
       >
-        <el-table-column prop="menuName" label="菜单名称" min-width="120">
+        <el-table-column prop="menuName" label="菜单名称" min-width="140">
           <template #default="{ row }">
             <div class="menu-cell">
               <span class="menu-cell__name">{{ row.menuName || "-" }}</span>
@@ -59,7 +59,7 @@
         <el-table-column
           v-if="!isMobile"
           label="类型"
-          width="66"
+          width="84"
           align="center"
         >
           <template #default="{ row }">
@@ -98,7 +98,7 @@
         <el-table-column
           v-if="!isMobile"
           label="排序"
-          width="55"
+          width="64"
           align="center"
         >
           <template #default="{ row }">{{ row.orderNum ?? 0 }}</template>
@@ -106,7 +106,7 @@
         <el-table-column
           v-if="!isMobile"
           label="状态"
-          width="62"
+          width="84"
           align="center"
         >
           <template #default="{ row }">
@@ -592,10 +592,18 @@ onMounted(fetchTree);
 
 /* 菜单名称单元格（手机端把「类型」标签并进来） */
 .menu-cell {
-  display: flex;
+  /*
+   * ★ 必须 inline-flex，不能是 flex ——
+   *   el-table 树形行的展开箭头是 cell 里的 inline-block 元素（.el-table__expand-icon），
+   *   一旦本单元格内容是**块级** flex，箭头就被挤到上一行、
+   *   菜单名落到下一行（看起来像树形结构错位）。
+   *   inline-flex 才能和箭头保持同一行。
+   */
+  display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  vertical-align: middle;
 
   &__name {
     overflow: hidden;

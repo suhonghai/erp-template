@@ -26,14 +26,28 @@ export interface CrudColumn {
   prop: string;
   /** 表头文案（必填 —— 导出列（ExcelColumn）也要求它） */
   label: string;
+  /**
+   * 列宽。
+   * ★ 要装得下内容：一个默认尺寸的 el-tag 约 56px + 单元格左右 padding（约 24px）
+   *   → 标签列至少 80px；纯文字列 60~80px 足够。
+   *   宽度不够时 el-table 会显示省略号、或把内容压成一小点。
+   */
   width?: number | string;
+  /**
+   * 最小列宽（可伸缩列用）。
+   * ⚠️ 树形表格的第一列还要给**展开箭头的缩进**留出空间（每级约 20px）。
+   */
   minWidth?: number | string;
   align?: "left" | "center" | "right";
   fixed?: boolean | string;
   sortable?: boolean | string;
   /** 内置渲染方式：status（状态标签）/ index（序号），其余走纯文本 */
   render?: "status" | "index" | string;
-  /** 自定义插槽名，默认 `col-${prop}` */
+  /**
+   * 自定义插槽名，默认 `col-${prop}`。
+   * ⚠️ 树形表格（treeProps 有值）时，插槽里的内容容器要用 **inline-flex** ——
+   *   块级 flex 会把 el-table 的展开箭头挤到上一行，树形看起来就错位了。
+   */
   slot?: string;
   /** 状态列的候选项 */
   options?: CrudColumnOption[];
