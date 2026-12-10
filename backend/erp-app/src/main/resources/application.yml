@@ -161,6 +161,10 @@ erp:
       enabled: ${BOOTSTRAP_ADMIN_ENABLED:false}
       user-id: ${BOOTSTRAP_ADMIN_USER_ID:docker-admin}
       username: ${BOOTSTRAP_ADMIN_USERNAME:admin}
+      # ★ 这个默认值只在**管理员账号不存在时**才用得上 ——
+      #   bootstrap 账号是「首次启动创建，之后不再覆盖」，
+      #   所以改了这里的密码，对已有的库是**不生效**的。
+      #   生产部署请用 deploy/.env 的 ERP_BOOTSTRAP_ADMIN_PASSWORD（那里是强密码）。
       password: ${BOOTSTRAP_ADMIN_PASSWORD:ChangeMe!2026}
       display-name: ${BOOTSTRAP_ADMIN_DISPLAY_NAME:Admin}
       email: ${BOOTSTRAP_ADMIN_EMAIL:admin@erp.local}
