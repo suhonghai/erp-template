@@ -120,10 +120,6 @@ cd frontend && pnpm install && pnpm dev
 | 后端 dev | **8090** | `backend/erp-app/.../application.yml` 的 `server.port` |
 | 前端 → 后端代理 | 9527 → 8090 | `frontend/vite.config.ts` 的 `proxy`（可用 `ERP_API_BASE_URL` 覆盖） |
 
-★ **8080 和 5173 是平台项目占用的端口，本项目一律不碰** ——
-  后端 dev 端口也不要用 Spring 默认的 8080，要改 `application.yml` 的 `server.port`
-  （容器编排 `deploy/docker-compose.release.yml` 与 K8s 编排里的端口也要跟着改）。
-
 ★ **local profile 的默认数据库密码是 `erp_dev`**，与 `deploy/docker-compose.dev.yml`
   里的 postgres 密码**配套**。别把 release 模式的 `deploy/.env` 和 local profile 混用
   （两者的密码不同）。

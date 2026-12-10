@@ -1,6 +1,7 @@
 server:
-  # ★ 8090 而不是 Spring 默认的 8080 —— 8080 是平台项目占用的端口。
-  #   容器编排里的映射也跟着改（deploy/docker-compose.release.yml）。
+  # ★ 用 8090 而不是 Spring 默认的 8080 —— 8080 常被别的服务占用，
+  #   本项目统一避开它。改这个值时，容器编排里的映射要跟着改
+  #   （deploy/docker-compose.release.yml 与 deploy/k8s/）。
   port: 8090
   shutdown: graceful
   forward-headers-strategy: framework

@@ -111,7 +111,7 @@ export default defineConfig(({ command, mode: viteMode }) => {
       // ★ ERP 模板改造点：开发期把 /api 代理到真实后端，
       //   生产期由 nginx 反代，两边请求路径完全一致（都是 /api 同源）。
       //   后端地址可用环境变量 ERP_API_BASE_URL 覆盖，默认 http://localhost:8090
-      //   （与后端 application.yml 的 server.port 一致；★ 8080 是平台占用端口，不能用）。
+      //   （与后端 application.yml 的 server.port 一致；★ 8080 常被别的服务占用，本项目统一避开）。
       proxy: {
         "/api": {
           target: process.env.ERP_API_BASE_URL || "http://localhost:8090",
