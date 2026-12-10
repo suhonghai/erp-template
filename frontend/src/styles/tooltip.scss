@@ -1,0 +1,131 @@
+/**
+ * @description 浮层提示（tooltip）重设计 —— 液态玻璃浅色卡片
+ *
+ * ★ 为什么不用 element-plus 默认的黑色气泡：
+ *   黑色实心块贴在浅色后台里像一块补丁，和页面（白色卡片 / 主色蓝 / 玻璃顶栏）不搭。
+ *
+ * ★ 视觉语言（借鉴 web-craft-pro 的液态玻璃体系，落到「后台小浮层」这一个尺度）：
+ *   半透明白底 + backdrop 模糊 + 1px 高光描边 + 顶部高光棱 + 主色环境光 + 柔和投影。
+ *
+ * ★ 动效语言：「镜头合焦」—— 透明度 0→1 叠 失焦 blur(4px)→0（对应 web-craft-pro 的
+ *   Lens Focus 合焦揭幕，压缩到 200ms 的小尺度）。
+ *   ★ 绝不用 transform 做动效：element-plus 的 popper 是靠 inline transform 定位的，
+ *     一旦给 transform 加过渡，气泡就会从视口左下角「飞」/「滑」到目标位置
+ *     （之前踩过的坑）。所以这里的动效只碰 opacity / filter。
+ *
+ * ★ 降级策略：
+ *   1. 不支持 backdrop-filter 的浏览器 → @supports 回落到**实心**白底（绝不留透明）；
+ *   2. 系统开启「减弱透明度」（prefers-reduced-transparency）→ 同样回落实心；
+ *   3. 系统开启「减弱动态效果」（prefers-reduced-motion）→ 全局闸门（motion.scss）
+ *      把动画时长压到 1ms，本文件无需单独处理。
+ */
+
+/* ============================================================
+ * 1. 令牌
+ * ============================================================ */
+
+:root {
+  --erp-tip-bg: rgba(255, 255, 255, 0.86);
+  --erp-tip-bg-solid: #ffffff;
+  --erp-tip-border: rgba(255, 255, 255, 0.92);
+  --erp-tip-ink: rgba(15, 23, 42, 0.88);
+  --erp-tip-radius: 10px;
+  --erp-tip-blur: 4px;
+  --erp-tip-shadow:
+    0 10px 30px rgba(15, 32, 48, 0.16),
+    0 2px 6px rgba(15, 32, 48, 0.08);
+}
+
+/* ============================================================
+ * 2. 视觉：黑色气泡 → 浅色玻璃卡
+ * ============================================================ */
+
+/*
+ * ★ 只认 is-dark —— element-plus 里只有 tooltip 用 is-dark，
+ *   下拉菜单（el-dropdown）/下拉选择（el-select）都是 is-light，不受影响。
+ */
+.el-popper.is-dark.el-tooltip {
+  padding: 8px 12px;
+  max-width: 320px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--erp-tip-ink);
+  background: var(--erp-tip-bg);
+  border: 1px solid var(--erp-tip-border);
+  border-radius: var(--erp-tip-radius);
+  box-shadow:
+    var(--erp-tip-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    backdrop-filter: blur(14px) saturate(180%);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+  }
+
+  /* 主色环境光（跟随主题色） */
+  background-image: radial-gradient(
+    120% 140% at 0% 0%,
+    color-mix(in srgb, var(--el-color-primary) 10%, transparent),
+    transparent 58%
+  );
+}
+
+/* 箭头跟着卡片走：白底 + 淡边（四个边都留白边，藏在卡片里的两条看不见） */
+.el-popper.is-dark.el-tooltip > .el-popper__arrow::before {
+  background: var(--erp-tip-bg);
+  border-color: var(--erp-tip-border) !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* 不支持 backdrop-filter / 系统要求减少透明度 → 回落实心底色 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .el-popper.is-dark.el-tooltip {
+    background-color: var(--erp-tip-bg-solid);
+    background-image: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .el-popper.is-dark.el-tooltip {
+    background-color: var(--erp-tip-bg-solid);
+    background-image: none;
+  }
+}
+
+/* ============================================================
+ * 3. 动效：镜头合焦（只碰 opacity / filter，不碰 transform）
+ * ============================================================ */
+
+/*
+ * ★ 关键约束（改之前先读）：
+ *   element-plus 的 popper 用 inline `transform: translate(x, y)` 定位。
+ *   只要给 transform 加了过渡，浮层就会从视角边缘「飞/滑」到目标位置。
+ *   所以这里把浮层的过渡属性限定成 opacity / filter —— 位置变化一律瞬时。
+ */
+.el-popper {
+  transition-property: opacity, filter !important;
+  transition-duration: var(--motion-duration-base) !important;
+  transition-timing-function: var(--motion-ease-entrance) !important;
+}
+
+/*
+ * 进入：失焦 → 合焦。
+ * 表格溢出提示用的过渡名是 `none`（element-plus 的 table-column 传的），
+ * 所以 Vue 加的是 none-enter-from / none-enter-active 这两个类；
+ * 其它 tooltip 可能用 el-zoom-in-top / el-fade-in-linear，一并覆盖。
+ */
+.el-popper.is-dark.el-tooltip.none-enter-from,
+.el-popper.is-dark.el-tooltip.el-zoom-in-top-enter-from,
+.el-popper.is-dark.el-tooltip.el-fade-in-linear-enter-from {
+  opacity: 0;
+  filter: blur(var(--erp-tip-blur));
+}
+
+/* 离开：轻微失焦淡出（比进入快，收尾要利落） */
+.el-popper.is-dark.el-tooltip.none-leave-to,
+.el-popper.is-dark.el-tooltip.el-zoom-in-top-leave-to,
+.el-popper.is-dark.el-tooltip.el-fade-in-linear-leave-to {
+  opacity: 0;
+  filter: blur(2px);
+}

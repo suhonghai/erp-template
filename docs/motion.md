@@ -86,6 +86,7 @@
 | **错误提示** | `ElMessage` / `el-alert` 自带动画；**不要 shake、不要闪红** | 错误是需要被读的文字，抖动会妨碍阅读 |
 | **成功提示** | `ElMessage` + 可选 `.motion-flash-success` 一次性光圈 | 只在「无文字反馈」的纯图标场景才加光圈 |
 | **下拉/弹层** | Element Plus 自带 transition | 同「弹窗展开」 |
+| **表格溢出提示（tooltip）** | 本项目重设计的浅色玻璃卡 + 「镜头合焦」淡入（§4.7） | 默认黑色气泡在浅色后台里太突兀；动效只碰 opacity/filter，**不碰 transform**（popper 靠 inline transform 定位，动了就会飞） |
 | **表单校验失败** | Element Plus 的错误文案淡入；**不要整个表单抖动** | 抖动会让用户丢失焦点 |
 | **空态** | `.motion-rise-in-lg`（8px + 淡入） | 空态是状态变化，给一点存在感 |
 
@@ -218,6 +219,25 @@ web-craft-pro 本身也没用；`feDisplacementMap` 需要 SVG 滤镜 + `feImage
   玻璃的层叠上下文与包含块会干扰 sticky 定位。
 - **定位**：数据要「稳」，界面可以有性格 —— 玻璃给壳，数据给内容。
 
+### 4.7 浮层提示（tooltip）：唯一的「小玻璃」
+
+表格溢出提示（`show-overflow-tooltip`）这类**小浮层**是玻璃可以落地的地方 ——
+它面积小、短暂、不承载数据密集内容。
+
+- **视觉**：Element Plus 默认的黑色实心气泡在浅色后台里像一块补丁。
+  改成浅色玻璃卡（`frontend/src/styles/tooltip.scss`）：
+  半透明白底 + `backdrop-filter: blur(14px)` + 1px 高光描边 + 顶部高光棱
+  + 主色环境光 + 柔和投影，10px 圆角。
+- **动效**：「镜头合焦」—— 透明度 0→1 叠 `blur(4px)→0`，200ms
+  （对应 web-craft-pro 的 Lens Focus，压缩到小浮层尺度）。
+- **降级**：不支持 `backdrop-filter` / `prefers-reduced-transparency` → 回落实心白底。
+
+> ★ **动效绝对不能碰 transform**：Element Plus 的 popper 是靠 **inline
+> `transform: translate(x, y)`** 定位的（元素本体停在视口角落，靠 transform 移到目标位置）。
+> 一旦给 transform 加过渡，气泡就会从视口左下角「飞」/「滑」到目标位置 ——
+> 这是本项目踩过两次的坑（飞入、从左到右滑一下）。
+> 所以浮层的过渡属性被限定成 `opacity, filter`，**位置变化一律瞬时**。
+
 ---
 
 ## 5. 反例：后台系统里的噪音
@@ -311,5 +331,6 @@ web-craft-pro 本身也没用；`feDisplacementMap` 需要 SVG 滤镜 + `feImage
 | `frontend/src/composables/useMotion.ts` | `useReducedMotion()` / `staggerDelay()` |
 | `frontend/src/styles/erp.scss` | 引入 `motion.scss` / `glass.scss` 的地方 |
 | `frontend/src/styles/glass.scss` | ★ 液态玻璃材质层（令牌 + `.erp-glass` / `.erp-glass--dark` + 降级） |
+| `frontend/src/styles/tooltip.scss` | ★ 浮层提示的视觉与动效（浅色玻璃卡 + 合焦淡入 + 「不碰 transform」约束） |
 | `frontend/src/layouts/components/Erp{Top,Side,Tabs}/` | 玻璃的落点（顶栏 / 侧边栏 / 标签栏） |
 | `frontend/src/components/erp/*.vue` | 公用组件里已落地的动效 |

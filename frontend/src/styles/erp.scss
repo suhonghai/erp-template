@@ -9,6 +9,7 @@
 @import "./loading.scss";
 @import "./motion.scss"; // 动效令牌与工具类（详见 ../docs/motion.md）
 @import "./glass.scss"; // 液态玻璃材质层（详见 ../docs/motion.md）
+@import "./tooltip.scss"; // 浮层提示（tooltip）的视觉与动效（详见 ../docs/motion.md）
 @import "./nav-icons.scss"; // 导入导航图标样式
 
 $base: ".erp";
@@ -74,55 +75,10 @@ a {
   transition: $base-transition;
 }
 
-/**
- * ★ 浮层（popper）不吃上面这条全局 `* { transition }`
- *
- * element-plus 的 tooltip popper 是「inset: 0 0 + inline transform」定位的：
- * 元素本体停在视口左下角，靠 `transform: translate(x, y)` 移到目标位置。
- * 一旦给它加过渡，气泡就会从**视口左下角「飞」到光标处**（用户反馈的飞入 bug）。
- *
- * 这里只保留 opacity 淡入淡出，transform 改成瞬时到位。
+/*
+ * ★ 浮层（popper / tooltip）的视觉与动效全部收敛在 tooltip.scss ——
+ *   改浮层前先读那个文件的开头说明（定位 transform 与动效的冲突）。
  */
-.el-popper {
-  transition: opacity var(--motion-duration-fast) var(--motion-ease-standard) !important;
-}
-
-/**
- * ★ 折叠态侧边栏 hover 弹出的子菜单：文字改回深色
- *
- * 侧边栏是深色玻璃，菜单项颜色（--el-menu-text-color 等）是白的；
- * 折叠态 hover 弹出的子菜单面板挂在 `el-popper.is-light` 上 —— **白底**。
- * 菜单颜色是 element-plus 从父菜单继承的（写在 ul 的 inline style 里），
- * 于是变成「白底白字」：面板整个看不见内容，用户只看到一个空白色块
- * 盖在欢迎横幅左侧（用户反馈的白色块 bug）。
- *
- * 这里的 custom property 必须加 !important —— inline style 优先级更高。
- */
-.el-menu--popup {
-  --el-menu-text-color: #2c3e50 !important;
-  --el-menu-hover-text-color: var(--el-color-primary) !important;
-  --el-menu-hover-bg-color: rgba(64, 158, 255, 0.08) !important;
-  --el-menu-active-color: var(--el-color-primary) !important;
-}
-
-/**
- * ★ 折叠态侧边栏弹出的子菜单面板：去掉「缩成 0.45 倍」的收尾动效
- *
- * element-plus 2.14 的 `el-zoom-in-left`（折叠态菜单弹层用的就是这个）里，
- * `leave-active` / `enter-from` 都带着 `transform: scale(.45)`：
- * 面板会一边缩到 45% 一边淡出 —— 用户看到的就是「点击菜单项后冒出一个缩小版面板」。
- *
- * 这个弹层用的是 gpuAcceleration: false（定位走 left/top，不用 transform），
- * 所以这里把 transform 归零不会影响位置，只留下 opacity 淡入淡出。
- *
- * :has() 用来把规则限定在「菜单弹层」上 —— 表格的溢出提示等浮层也要保留自己的动效。
- */
-.el-popper:has(.el-menu--popup-container) {
-  &.el-zoom-in-left-enter-from,
-  &.el-zoom-in-left-leave-active {
-    transform: none !important;
-  }
-}
 
 svg {
   transition: none;
