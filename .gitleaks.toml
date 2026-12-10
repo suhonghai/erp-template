@@ -2,7 +2,7 @@
 #
 # 主体沿用 gitleaks 官方默认规则集，只额外加了两类白名单：
 #   1. 提交级白名单 —— 上游模板仓库初始 import 那次提交里带了一把 demo 私钥
-#      （frontend/src/utils/encrypt.js，上游 vue-admin-better 的示例代码）。
+#      （frontend/src/utils/encrypt.js，上游模板的示例代码）。
 #      只放行这一个 commit，不是放行整个文件 —— 以后同名文件里再出现真密钥照样会被抓。
 #   2. 路径级白名单 —— 纯示例/模板文件（*.example、*.template）里的占位符
 #      （change-me、ChangeMe!2026 之类）不算真凭据。

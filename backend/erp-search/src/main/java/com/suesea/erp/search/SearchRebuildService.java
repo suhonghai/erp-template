@@ -6,5 +6,5 @@ package com.suesea.erp.search;
 public interface SearchRebuildService {
     void rebuildAll();
     void rebuildByNamespace(Long namespaceId);
-    void rebuildBySkill(Long skillId);
+    void rebuildByItem(Long itemId);
 }

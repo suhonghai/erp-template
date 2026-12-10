@@ -27,26 +27,6 @@ public class ErpMetrics {
         ).increment();
     }
 
-    public void incrementSkillPublish(String namespace, String status) {
-        meterRegistry.counter(
-            "erp.skill.publish",
-            "namespace", namespace,
-            "status", status
-        ).increment();
-    }
-
-    public void recordDownloadDelivery(String mode, boolean fallbackBundle) {
-        meterRegistry.counter(
-            "erp.skill.download.delivery",
-            "mode", mode,
-            "fallback_bundle", Boolean.toString(fallbackBundle)
-        ).increment();
-    }
-
-    public void incrementBundleMissingFallback() {
-        meterRegistry.counter("erp.skill.download.bundle_missing_fallback").increment();
-    }
-
     public void incrementRateLimitExceeded(String category) {
         meterRegistry.counter(
             "erp.ratelimit.exceeded",

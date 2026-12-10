@@ -5,7 +5,7 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * Storage abstraction for binary skill assets and bundles regardless of the backing provider.
+ * Storage abstraction for binary files and bundles regardless of the backing provider.
  */
 public interface ObjectStorageService {
     void putObject(String key, InputStream data, long size, String contentType);

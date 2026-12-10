@@ -38,7 +38,6 @@ class PrometheusEndpointTest {
     void metricsRegistry_stillRecordsCustomMetrics_whenPrometheusEndpointIsDisabled() {
         erpMetrics.incrementUserRegister();
         erpMetrics.recordLocalLogin(true);
-        erpMetrics.incrementSkillPublish("global", "PENDING_REVIEW");
 
         assertThat(environment.getProperty("management.endpoints.web.exposure.include"))
             .doesNotContain("prometheus")
@@ -47,11 +46,6 @@ class PrometheusEndpointTest {
         assertThat(meterRegistry.get("erp.auth.login")
             .tag("method", "local")
             .tag("result", "success")
-            .counter()
-            .count()).isEqualTo(1.0d);
-        assertThat(meterRegistry.get("erp.skill.publish")
-            .tag("namespace", "global")
-            .tag("status", "PENDING_REVIEW")
             .counter()
             .count()).isEqualTo(1.0d);
     }

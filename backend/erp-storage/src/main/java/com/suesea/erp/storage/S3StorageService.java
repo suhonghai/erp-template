@@ -30,7 +30,7 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * S3-compatible object storage implementation used for persisted skill packages and generated
+ * S3-compatible object storage implementation used for persisted attachments and generated
  * download URLs.
  */
 @Service

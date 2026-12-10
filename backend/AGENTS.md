@@ -25,7 +25,7 @@
 | 部署 | Docker Compose + **宿主机 Nginx** + **容器化 certbot**（webroot 模式，证书落宿主机） |
 
 ★ `frontend/` 在**仓库根目录**（`../frontend`），跟后端**同一个仓库**一起提交 —— 它不是 submodule 了
-（最早是从上游 vue3-admin-better 用 `git subtree` 合进来的）。改前端和改后端可以在同一次提交里完成。
+（最早是从上游前端模板用 `git subtree` 合进来的）。改前端和改后端可以在同一次提交里完成。
 
 ---
 
@@ -57,7 +57,7 @@ backend/
 │           ├── application.yml     主配置（端口/PG/Redis/会话/存储/搜索/限流）
 │           ├── application-local.yml
 │           ├── messages.properties / messages_zh.properties   国际化文案
-│           └── db/migration/       ★ Flyway 迁移（V1…V79，见硬约束 1）
+│           └── db/migration/       ★ Flyway 迁移（V1…V80，见硬约束 1）
 ├── erp-domain/             领域层：实体 + 状态枚举 + **仓储端口接口** + 领域服务
 ├── erp-auth/               认证授权：local / oauth / device / session / rbac / policy / token
 ├── erp-infra/              基础设施：jpa（端口实现）+ http（WebClient 封装）
@@ -126,10 +126,23 @@ erp-storage ───→ （无内部依赖，只依赖 AWS SDK / snakeyaml）
 > 仓库里已有前车之鉴：V77 被手贱改过一次注释，直接把服务搞挂了，只能再写 V78 补救。
 
 ### 2. 迁移版本号必须**连续**，不能跳号
-当前是 **V1…V79**，共 79 个文件。
+★ **内容一个字都不能改** —— 改任何字节（含注释）→ checksum mismatch → **服务起不来**。
+
+★ **文件名（description）可以改，但改完必须对已有部署跑一次 `flyway repair`**：
+Flyway 校验时不只看 checksum，**还比对 description**
+（且会把文件名里的 `_` 显示成空格：`menu_dev_tools` ↔ `menu dev tools`）。
+不改 repair 就直接启动 → `Migration description mismatch for migration version N` → 起不来。
+```bash
+cd backend && ./mvnw -pl erp-app flyway:repair \
+  -Dflyway.url=jdbc:postgresql://localhost:5432/erp -Dflyway.user=erp -Dflyway.password=***
+  -Dflyway.locations=filesystem:erp-app/src/main/resources/db/migration
+```
+★ 改完还要 **`mvn clean`** —— `target/classes` 里留着旧文件副本会让 Flyway 报
+`Found more than one migration with version N`。
+当前是 **V1…V80**，共 80 个文件。
 `FlywayMigrationGuardrailTest` 会检查：版本唯一、版本连续、文件名符合 `V<数字>__<描述>.sql`
 （**不允许** `R__` 重复迁移、不允许小写 `v`）。
-新增迁移 → 用 **V80**，同时要保证 V80 之前没有空洞。
+新增迁移 → 用 **V81**，同时要保证 V81 之前没有空洞。
 
 ### 3. domain 端口接口的 `save` 返回类型**不能写 `void`**
 底层是 `JpaRepository`，签名是 `<S extends T> S save(S entity)`。

@@ -1,6 +1,6 @@
 services:
   # ★ 这里原本有个 skill-scanner 服务（build: ./scanner）——
-  #   技能包安全扫描是上游 skillhub 的能力，本项目已删除 skill 模块，
+  #   技能包安全扫描是上游项目的能力，本项目已删除相关模块，
   #   ./scanner 目录不存在，docker compose up 会直接报 build 失败，故移除。
 
   postgres:

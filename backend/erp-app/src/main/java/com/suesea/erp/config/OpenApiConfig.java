@@ -19,7 +19,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("Erp API")
-                        .description("Skills Registry Platform")
+                        .description("ERP 管理后台 API")
                         .version("0.1.0-beta.7"))
                 .servers(List.of(
                         new Server().url("http://localhost:8080").description("Local development")

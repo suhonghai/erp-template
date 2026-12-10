@@ -34,7 +34,7 @@ import java.util.stream.Collectors;
  * Application service backing the ERP role and permission management console.
  *
  * <p>Roles and permissions are persisted in the platform RBAC tables that ship
- * with the upstream schema; this service only exposes them through the admin
+ * with the built-in schema; this service only exposes them through the admin
  * API and enforces the ERP-specific rules (built-in roles are protected, role
  * names are unique, deleting a role clears its permission bindings).
  */

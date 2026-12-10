@@ -94,9 +94,6 @@ class FlywayMigrationGuardrailTest {
     void systemAccountMigration_mustPromoteLegacyBuiltinPublisherSafely() throws IOException {
         String migration = Files.readString(migrationPath("V43__user_account_system_account.sql"));
 
-        // ★ 这里的字面量必须与 V43 迁移文件保持**原样**（'Erp Built-in Publisher'）。
-        //   迁移文件一旦执行就不可改（Flyway 校验 checksum，改一个字启动即崩），
-        //   所以断言里也不能跟着改名 —— 断言的是「迁移文件里的原文」，不是「代码里的命名」。
         // ★ 这里的字面量必须与 V43 迁移文件保持**原样**（'SkillHub Built-in Publisher'）。
         //   迁移文件一旦执行就不可改（Flyway 校验 checksum，改一个字启动即崩），
         //   所以断言里也不能跟着改名 —— 断言的是「迁移文件里的原文」，不是「代码里的命名」。
