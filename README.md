@@ -12,25 +12,28 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
 # 打开 http://localhost → 用 .env 里的管理员账号登录 → 看到欢迎页
 ```
 
-### 默认账号
+### 登录账号密码
 
-| 场景 | 账号 | 密码 |
-|---|---|---|
-| **容器 / 生产** | `admin` | `deploy/.env` 里的 `ERP_BOOTSTRAP_ADMIN_PASSWORD`（模板里是占位符，**必须改**） |
-| **本地开发** | `admin` | 同上 —— 数据库是同一个，密码就是你部署时设的那个 |
+**账号永远是 `admin`**（要改就改 `deploy/.env` 的 `ERP_BOOTSTRAP_ADMIN_USERNAME`），
+**密码分三种情况**：
 
-★ **管理员账号只在首次启动时创建，密码改配置也不会覆盖已有的账号。**
-  所以「本地开发的密码」= 「你当初部署时在 `deploy/.env` 里设的密码」。
-  `application.yml` 里的兜底默认值 `ChangeMe!2026` **只在账号不存在时**才用得上
-  （比如全新的空数据库 + 用 local profile 首次启动）。
+| 你的情况 | 密码 |
+|---|---|
+| **按上面的快速开始用 docker compose 部署**（新用户） | **你自己在 `deploy/.env` 里设的那个** —— 模板里是 `replace-me-admin-password` 占位符，`validate-release-config.sh` 会**拒绝**它，所以 `cp` 之后**必须改** |
+| **本地开发 `make dev`**（新用户） | `ChangeMe!2026`（代码里的兜底默认值，数据库全新时用它） |
+| **数据库已经存在**（老用户） | 当初设的那个 —— 见下面 |
 
-- 忘了密码怎么办：清掉管理员记录重新 bootstrap，或用数据库改
-  （密码是 BCrypt 存哈希，不能直接写明文）。
-- 生产部署时 `deploy/validate-release-config.sh` 会**拒绝**占位符密码，
-  所以 `cp deploy/.env.release.example deploy/.env` 之后第一件事就是改密码。
+★ **为什么同一个项目密码会不一样**：管理员账号是**首次启动时创建、之后不再覆盖**的。
+  所以密码取决于「这个数据库是谁、什么时候建的」，配置里改密码对已有的库**不生效**。
+
+- 忘了密码：清掉 `local_credential` 里管理员的记录重新 bootstrap，或直接改库
+  （密码是 BCrypt 哈希，不能写明文）。
 - 登录后**立刻改密码**（右上角头像 → 个人中心 → 修改密码）。
-- 另有两个内置测试账号 `local-user` / `local-admin`，它们**没有密码、不能登录**，
+  ★ 密码策略：最少 8 位 + 至少 3 种字符类型（大小写/数字/特殊符），
+  所以 `123456` 这种会被改密接口拒绝。
+- 另有两个内置测试账号 `local-user` / `local-admin`，**没有密码、不能登录**，
   只是给本地开发占 user_id 用来绑角色和权限。
+- 也可以在登录页点「立即注册」自己注册一个普通账号。
 
 > ★ **用 HTTP 调试时，`deploy/.env` 里的 `SESSION_COOKIE_SECURE` 必须保持 `false`**。
 > 设成 `true` 的话，浏览器收到带 `Secure` 的会话 cookie 后在 HTTP 下**不会回传**，
