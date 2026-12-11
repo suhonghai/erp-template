@@ -233,11 +233,15 @@ const logout = async () => {
 }
 
 .custom-dropdown {
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(10px);
-  background: rgba(255, 255, 255, 0.95);
+  /* ★ 浮层统一成极光玻璃材质 —— 和页面上的卡片同一套：
+   *   之前的实心白 + 品牌色实心头部，在玻璃底子上像贴了两块不同风格的板。 */
+  border-radius: 16px;
+  box-shadow: var(--erp-glass-card-shadow),
+    inset 0 1px 0 var(--erp-glass-card-edge);
+  border: 1px solid var(--erp-glass-card-border);
+  backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  background: var(--erp-glass-card-bg);
   padding: 0;
   min-width: 220px;
 
@@ -245,14 +249,14 @@ const logout = async () => {
     display: flex;
     align-items: center;
     padding: 10px 12px;
-    /* 渐变更克制：主色 → light-3，不再抢整个弹窗的视觉重心 */
-    background: linear-gradient(135deg, var(--el-color-primary) 0%, var(--el-color-primary-light-3) 100%);
-    border-radius: 12px 12px 0 0;
-    color: white;
+    /* 头部也走玻璃：比卡片底再透一点，让后面的极光渐变透上来 */
+    background: rgba(255, 255, 255, 0.42);
+    border-radius: 16px 16px 0 0;
+    color: #232a3d;
     /* 头尾一体：不画硬分隔线，用一条极淡的内阴影过渡到菜单区 */
-    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 -1px 0 rgba(38, 51, 84, 0.08);
 
-    /* ★ dropdown-header 是蓝色渐变底，头像用半透明白底 + 白字 */
+    /* ★ 头像圆圈保留品牌色，作为整块玻璃里唯一的高饱和点缀 */
     .header-avatar {
       display: flex;
       align-items: center;
@@ -263,9 +267,9 @@ const logout = async () => {
       flex: 0 0 36px;
       border-radius: 50%;
       overflow: hidden;
-      border: 2px solid rgba(255, 255, 255, 0.35);
+      border: 2px solid rgba(255, 255, 255, 0.72);
       margin-right: 10px;
-      background-color: rgba(255, 255, 255, 0.25);
+      background-color: var(--el-color-primary);
       color: #fff;
       font-weight: 600;
       font-size: 15px;
@@ -288,6 +292,7 @@ const logout = async () => {
         font-weight: 600;
         line-height: 1.25;
         margin-bottom: 1px;
+        color: #232a3d;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -296,7 +301,7 @@ const logout = async () => {
       .header-email {
         font-size: 12px;
         line-height: 1.3;
-        opacity: 0.85;
+        color: #5a6379;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -351,7 +356,10 @@ const logout = async () => {
   }
 
   .el-divider {
-    margin: 8px 0;
+    /* divider 上下留 8px 时，中间那段空白会露出弹窗底色，
+     * 看起来像凭空多了一个空的输入框。压成一条紧凑的分隔线。 */
+    margin: 2px 12px !important;
+    border-top-color: rgba(38, 51, 84, 0.08) !important;
   }
 }
 

@@ -314,41 +314,55 @@ onBeforeUnmount(() => {
  *     必须带 !important（CSS 自定义属性支持 !important）。
  * ============================================================
  */
+/* 外层容器只做「透明通道」：清掉它的 padding/背景/边框/阴影，
+ * 否则容器露出的那一圈背景会在浮层下方形成一块灰板（白卡套灰板）。 */
 :global(.el-menu--popup-container) {
   height: auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
   background: transparent !important;
+  box-shadow: none !important;
 }
 
+/* 玻璃材质压在真正承载内容的 ul 上：贴合内容，不会多出一圈 */
 :global(.el-menu--popup) {
   --el-menu-text-color: #232a3d !important;
   --el-menu-hover-text-color: #141a29 !important;
   --el-menu-active-color: #ffffff !important;
-  --el-menu-bg-color: rgba(255, 255, 255, 0.95) !important;
-  --el-menu-hover-bg-color: rgba(66, 99, 235, 0.1) !important;
+  --el-menu-bg-color: transparent !important;
+  --el-menu-hover-bg-color: rgba(var(--el-color-primary-rgb), 0.1) !important;
 
-  min-width: 190px !important;
-  padding: 6px 0 !important;
-  border: 1px solid rgba(255, 255, 255, 0.8) !important;
-  border-radius: 14px !important;
-  background-color: rgba(255, 255, 255, 0.95) !important;
-  box-shadow: 0 16px 40px rgba(9, 14, 22, 0.24) !important;
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  min-width: 184px !important;
+  padding: 8px !important;
+  border: 1px solid var(--erp-glass-card-border) !important;
+  border-radius: 16px !important;
+  background-color: var(--erp-glass-card-bg) !important;
+  box-shadow: var(--erp-glass-card-shadow),
+    inset 0 1px 0 var(--erp-glass-card-edge) !important;
+  backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
 }
 
 :global(.el-menu--popup .el-menu-item),
 :global(.el-menu--popup .el-sub-menu__title) {
   height: 38px !important;
   line-height: 38px !important;
-  margin: 2px 8px !important;
+  margin: 2px 0 !important;
+  padding: 0 12px !important;
   border-radius: 10px !important;
   color: #232a3d !important;
   font-weight: 500;
+
+  /* 图标跟随文字色，别留一圈灰 */
+  .el-icon {
+    color: inherit !important;
+  }
 }
 
 :global(.el-menu--popup .el-menu-item:hover),
 :global(.el-menu--popup .el-sub-menu__title:hover) {
-  background-color: rgba(66, 99, 235, 0.1) !important;
+  background-color: rgba(var(--el-color-primary-rgb), 0.1) !important;
   color: #141a29 !important;
 }
 
@@ -356,5 +370,6 @@ onBeforeUnmount(() => {
   background-color: var(--erp-side-active-bg) !important;
   color: #ffffff !important;
   font-weight: 600;
+  box-shadow: 0 6px 16px var(--erp-side-active-glow) !important;
 }
 </style>
