@@ -104,9 +104,13 @@ const activeMenu = computed(() => {
         }
       }
 
-      /* 折叠态：胶囊留边距会挤掉图标，改成窄胶囊 */
+      /* 折叠态：胶囊留边距会挤掉图标，改成窄胶囊
+       *
+       * ★ :not(.erp-collapse-trigger) —— 折叠态的子菜单标题现在是自己画的
+       *   （ErpSubmenu.vue 里的 GlassPopover 触发器），
+       *   外观完全由它自己的 class 决定，这批规则不要去碰它。 */
       .el-menu-item,
-      .el-sub-menu__title {
+      .el-sub-menu__title:not(.erp-collapse-trigger) {
         margin: 2px 6px;
         border-radius: 14px;
       }
@@ -126,7 +130,7 @@ const activeMenu = computed(() => {
        *     于是 hover 底色变成一条窄条、图标挤在左上角。
        *     这里按 calc(100% - 12px) 撑满，和一级菜单项对齐。 */
       .el-menu-item,
-      .el-sub-menu__title {
+      .el-sub-menu__title:not(.erp-collapse-trigger) {
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
@@ -170,9 +174,11 @@ const activeMenu = computed(() => {
       background: transparent;
     }
 
-    /* ---- 一级菜单项 / 子菜单标题：胶囊形 ---- */
+    /* ---- 一级菜单项 / 子菜单标题：胶囊形 ----
+     * ★ :not(.erp-collapse-trigger) —— 折叠态的子菜单标题是自绘的（ErpSubmenu.vue），
+     *   它的外观由自己的 class 定义，这批规则不要去覆盖它。 */
     .el-menu-item,
-    .el-sub-menu__title {
+    .el-sub-menu__title:not(.erp-collapse-trigger) {
       height: 46px;
       line-height: 46px;
       margin: 2px 12px;
@@ -189,7 +195,7 @@ const activeMenu = computed(() => {
 
     /* ---- hover：极浅的玻璃高光，不刺眼 ---- */
     .el-menu-item:hover,
-    .el-sub-menu__title:hover {
+    .el-sub-menu__title:not(.erp-collapse-trigger):hover {
       background-color: var(--erp-side-hover-bg) !important;
       color: var(--erp-side-ink-strong) !important;
 
