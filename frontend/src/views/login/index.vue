@@ -1,7 +1,8 @@
 <template>
   <!-- ★ 虹彩丝绸背景铺满整个登录页；表单浮在其上。WebGL2 不可用时回退到底色 -->
   <div ref="silkHost" class="login-container">
-    <div class="login-box">
+    <!-- ★ 一张流体画布铺满整卡，左右两栏共用（比两个 WebGL 实例省一半开销） -->
+    <div ref="fluidHost" class="login-box">
       <div class="login-form-container">
         <div class="logo-container">
           <h2 class="welcome-text">欢迎回来</h2>
@@ -89,6 +90,7 @@
 
           <el-button
             :loading="loading"
+            :disabled="loading"
             type="primary"
             class="login-button"
             @click.prevent="handleLogin"
@@ -105,8 +107,8 @@
         </el-form>
       </div>
 
-      <!-- 右侧：液态流体背景（划一笔换色、鼠标搅动），叠在全屏丝绸之上 -->
-      <div ref="fluidHost" class="login-image">
+      <!-- 右侧：文案浮在整卡流体之上 -->
+      <div class="login-image">
         <div class="overlay">
           <h2 class="slogan">统一 · 高效 · 安全</h2>
           <p class="description">企业资源管理系统</p>
@@ -136,6 +138,20 @@ import { isPassword } from "@/utils/validate";
 import { ElMessage } from "element-plus";
 import { Hide, View, User, Lock, Key } from "@element-plus/icons-vue";
 import { getCaptcha } from "@/api/user";
+
+/**
+ * ★ 把 error 收敛成纯字符串摘要。
+ * axios 的 error 对象上挂着 request(XMLHttpRequest)/response 等互相引用的字段，
+ * 直接 console.error(error) 时，Vue Devtools 的 hook 会递归遍历整个对象图，
+ * 触发 "Maximum call stack size exceeded @ installHook.js"。这里只取可读字段。
+ */
+const safeErrorText = (error) => {
+  if (typeof error === "string") return error;
+  const data = error?.response?.data;
+  if (data?.msg) return String(data.msg);
+  if (error?.message) return String(error.message);
+  return "未知错误";
+};
 
 // 创建路由实例
 const router = useRouter();
@@ -230,14 +246,21 @@ const showPwd = () => {
 
 // 处理登录
 const handleLogin = () => {
+  // ★ 同步防重锁：必须在 validate 之前置位。
+  //   validate 是异步的，若等到回调里才置 loading，快速连点两次会在回调执行前
+  //   双双通过校验 → 两次请求用同一个验证码 → 一成功一「验证码过期」。
+  //   loading 同时驱动按钮的 :loading/:disabled 和回车键触发，一处锁全挡住。
+  if (state.loading) return;
+  state.loading = true;
+
   loginForm.value?.validate(async (valid) => {
     if (valid) {
       if (!isPassword(state.form.password)) {
         ElMessage.error("密码至少 8 位，且需包含 3 种字符类型");
+        state.loading = false;
         return;
       }
 
-      state.loading = true;
       try {
         // 调用 Pinia 的 login action
         // ★ 带上验证码（captchaId + captcha）；后端对缺省验证码是放行的，
@@ -263,11 +286,17 @@ const handleLogin = () => {
         // 不再手动处理后续逻辑，让导航守卫处理
       } catch (error) {
         // 失败提示由 request 拦截器统一弹出（用后端返回的 msg，更友好），这里只做收尾
-        console.error("登录失败:", error);
+        // ★ 只打字符串摘要，不把 axios error 对象直接交给 console：
+        //   error.request/response 里含 XHR 循环引用，装了 Vue Devtools 时
+        //   其 hook 会递归序列化该对象，触发 "Maximum call stack size exceeded"。
+        console.error("登录失败:", safeErrorText(error));
         state.loading = false;
         // ★ 验证码是一次性的，登录失败后必须换一张
         refreshCaptcha();
       }
+    } else {
+      // ★ 表单校验没过：把同步锁放开，否则按钮永久禁用
+      state.loading = false;
     }
   });
 };
@@ -277,8 +306,8 @@ const handleLogin = () => {
 const silkHost = ref(null);
 let disposeSilk = null;
 
-// 右侧液态流体：与丝绸共存（丝绸铺满整页做底层氛围，流体负责可交互的划色）
-// 每个 mount 都返回清理函数，卸载时必须调用，否则 WebGL 上下文和监听器会泄漏。
+// 液态流体：一张画布铺满整卡，左右两栏共用同一份动效（丝绸仍是全屏最底层）。
+// mount 返回清理函数，卸载时必须调用，否则 WebGL 上下文和监听器会泄漏。
 const fluidHost = ref(null);
 let disposeFluid = null;
 
@@ -331,18 +360,28 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   overflow: hidden;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
   display: flex;
-  /* ★ 整体透明：左侧表单自己带白底，右侧让丝绸透出来 */
+  /* ★ 整体透明：左右两栏都让整卡流体/全屏丝绸透出来 */
   background-color: transparent;
+
+  /* ★ 注入的流体 canvas 铺满整卡，压在两栏内容之下（内容是 z-index:1） */
+  > canvas {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
 }
 
 .login-form-container {
+  position: relative;
+  z-index: 1; /* 浮在整卡流体画布之上 */
   width: 50%;
   padding: 50px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  /* 左侧表单保留白底，和右侧丝绸形成分栏 */
-  background-color: #fff;
+  /* ★ 与右侧一样透出流体：半透明冷色玻璃，不再是不透明白底 */
+  background-color: rgba(4, 20, 15, 0.28);
+  backdrop-filter: blur(4px);
 }
 
 .logo-container {
@@ -351,14 +390,14 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 
   .welcome-text {
     font-size: 28px;
-    color: #333;
+    color: #fff;
     margin-bottom: 10px;
     font-weight: 600;
   }
 
   .system-title {
     font-size: 18px;
-    color: #666;
+    color: rgba(255, 255, 255, 0.78);
     font-weight: 400;
   }
 }
@@ -375,11 +414,21 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 
     :deep(.el-input__wrapper) {
       padding-left: 15px;
-      box-shadow: 0 0 0 1px #dcdfe6 inset;
+      /* ★ 输入改玻璃底 + 白字，与左侧玻璃风格一致 */
+      background-color: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28) inset;
+
+      .el-input__inner {
+        color: #fff;
+
+        &::placeholder {
+          color: rgba(255, 255, 255, 0.5);
+        }
+      }
     }
 
     :deep(.el-input__prefix) {
-      color: #909399;
+      color: rgba(255, 255, 255, 0.7);
       font-size: 18px;
     }
   }
@@ -389,7 +438,7 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
     right: 15px;
     top: 14px;
     font-size: 16px;
-    color: #889aa4;
+    color: rgba(255, 255, 255, 0.75);
     cursor: pointer;
     user-select: none;
   }
@@ -399,9 +448,15 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   display: flex;
   justify-content: space-between;
   margin-bottom: 20px;
+  /* ★ 记住我文案改浅色 */
+  color: rgba(255, 255, 255, 0.82);
+
+  :deep(.el-checkbox__label) {
+    color: rgba(255, 255, 255, 0.82);
+  }
 
   .forgot-password {
-    color: var(--el-color-primary);
+    color: #7ee0c0;
     text-decoration: none;
     /* ★ 不许折行：flex 项的 min-content 只有最后一个字符（「?」），
        容器一窄整句话就被压成两行（探针报 wrap）。
@@ -435,10 +490,10 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   margin-top: 20px;
   text-align: center;
   font-size: 14px;
-  color: #606266;
+  color: rgba(255, 255, 255, 0.82);
 
   .create-account {
-    color: var(--el-color-primary);
+    color: #7ee0c0;
     text-decoration: none;
     margin-left: 5px;
 
@@ -451,9 +506,10 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 .login-image {
   width: 50%;
   position: relative;
+  z-index: 1; /* 文案浮在整卡流体画布之上 */
   overflow: hidden;
-  /* ★ 容器透明：液态流体 canvas 注入本容器，叠在全屏丝绸之上；
-     两层 WebGL 都不可用时，露出 .login-container 的墨绿降级底色 */
+  /* ★ 容器透明：流体画布已在整卡层级，这里只承载右侧文案；
+     两层 WebGL 都不可用时露出 .login-container 的墨绿降级底色 */
   background: transparent;
 
   .overlay {
@@ -665,14 +721,14 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   height: 40px;
   flex: 0 0 110px;
   border-radius: 4px;
-  border: 1px solid #dcdfe6;
-  background-color: #f5f7fa;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background-color: rgba(255, 255, 255, 0.12);
   cursor: pointer;
   object-fit: cover;
 
   &--placeholder {
     font-size: 13px;
-    color: #909399;
+    color: rgba(255, 255, 255, 0.7);
   }
 }
 

@@ -28,6 +28,19 @@ import { ElMessage } from 'element-plus'
 export const SESSION_TOKEN = 'session'
 
 /**
+ * 把 error 收敛成纯字符串摘要。
+ * axios error 上的 request(XHR)/response 互相引用，直接交给 console 时
+ * Vue Devtools 的 hook 会递归序列化而栈溢出（Maximum call stack size exceeded）。
+ */
+function safeErrorText(error: unknown): string {
+  if (typeof error === 'string') return error
+  const e = error as { response?: { data?: { msg?: unknown } }; message?: unknown }
+  if (e?.response?.data?.msg) return String(e.response.data.msg)
+  if (e?.message) return String(e.message)
+  return '未知错误'
+}
+
+/**
  * 后端角色 → 前端权限标识映射。
  * 前端路由用 meta.permissions 过滤，约定超级管理员为 admin。
  */
@@ -214,7 +227,7 @@ export const useUserStore = defineStore('user', {
         this.setAvatar(avatar)
         return permissions
       } catch (error) {
-        console.error('获取用户信息失败:', error)
+        console.error('获取用户信息失败:', safeErrorText(error))
         ElMessage.error('获取用户信息失败，请重新登录')
         return false
       }
@@ -239,7 +252,7 @@ export const useUserStore = defineStore('user', {
         await logoutApi()
       } catch (error) {
         // 后端登出是 302 跳回前端首页，这里即使报错也要把前端登录态清掉
-        console.warn('登出接口调用失败，仍在前端清理登录态:', error)
+        console.warn('登出接口调用失败，仍在前端清理登录态:', safeErrorText(error))
       }
     },
 

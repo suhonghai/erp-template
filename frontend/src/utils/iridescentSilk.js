@@ -1,6 +1,7 @@
 const SCENE = `#version 300 es
 precision highp float; in vec2 vUv; out vec4 o;
 uniform vec2 uRes; uniform float uTime; uniform vec2 uPtr; uniform float uPtrAmt;
+uniform vec3 uBase; uniform vec3 uFilmA; uniform vec3 uFilmB; uniform vec3 uFilmC;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
@@ -21,7 +22,7 @@ float H(vec2 p){
 // \u73E0\u5149\uFF1A\u73AB\u7470 \u2192 \u91D1 \u2192 \u6D45\u9752 \u2192 \u73AB\u7470
 vec3 film(float x){
   x = fract(x);
-  vec3 a = vec3(1.0, 0.62, 0.55), b = vec3(1.0, 0.86, 0.45), c = vec3(0.45, 1.0, 0.85);
+  vec3 a = uFilmA, b = uFilmB, c = uFilmC;
   return x < 0.33 ? mix(a, b, x/0.33) : (x < 0.66 ? mix(b, c, (x-0.33)/0.33) : mix(c, a, (x-0.66)/0.34));
 }
 void main(){
@@ -33,7 +34,7 @@ void main(){
   vec3 v = normalize(vec3(-uv*0.3, 1.0));
   vec3 T = normalize(vec3(0.6, 1.0, 0.0) - n * dot(n, vec3(0.6, 1.0, 0.0)));
   vec3 L1 = normalize(vec3(-0.5, 0.75, 0.45)), L2 = normalize(vec3(0.8, -0.3, 0.5));
-  vec3 base = vec3(0.05, 0.36, 0.29);
+  vec3 base = uBase;
   float occ = smoothstep(-1.0, 0.8, h);
   float dif = max(dot(n, L1), 0.0);
   vec3 col = base * (0.08 + 0.9 * dif * dif + 0.2 * max(dot(n, L2), 0.0)) * mix(0.3, 1.0, occ);
@@ -287,6 +288,49 @@ function animate(host, fit, frame, still) {
     reduce.removeEventListener("change", onMotion);
   };
 }
+
+/* ------------------------------------------------------------------
+ * ★ 主题联动：丝绸配色跟随 ERP 的 CSS 变量色场。
+ *   ERP 主题是浅色底 + 白字，不能直接套到深色丝绸上（文案会看不清），
+ *   所以从主题色派生：底色 = base 与 primary 混合后压暗，
+ *   虹彩三色 = rose / amber / teal 提亮，保持珠光的明度。
+ * ---------------------------------------------------------------- */
+function parseCssColor(text) {
+  const s = (text || "").trim();
+  if (s.startsWith("#")) {
+    const h = s.slice(1);
+    const v = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+    const n = parseInt(v, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  const m = s.match(/[\d.]+/g);
+  return m && m.length >= 3 ? [+m[0], +m[1], +m[2]] : [128, 128, 128];
+}
+function readThemeSilk() {
+  const cs = getComputedStyle(document.documentElement);
+  const get = (name, fallback) => parseCssColor(cs.getPropertyValue(name) || fallback);
+  const base = get("--erp-aurora-base", "#f1f3fa");
+  const primary = get("--el-color-primary", "#4263eb");
+  const rose = get("--erp-aurora-rose", "rgb(238,150,181)");
+  const amber = get("--erp-aurora-amber", "rgb(250,200,143)");
+  const teal = get("--erp-aurora-teal", "rgb(140,213,226)");
+  // ★ 底色：不用 base（各主题从淡紫白到米白差异极大，压暗后会从灰白跳到纯黑）。
+  //   改用固定深色锚点，再按 primary 的色相轻微染色：
+  //   靛蓝主题→深靛蓝、绿主题→深墨绿、金主题→深褐金，三套都稳定在暗部。
+  const ANCHOR = [10, 22, 20];            // 深色锚点（压到很暗，留空间给主题染色）
+  const shade = (a, b, w) => a.map((v, i) => v * (1 - w) + b[i] * w);
+  const dark = shade(ANCHOR, primary, 0.55).map((v) => Math.min(v, 96));
+  // 虹彩：主题色斑已带 alpha 混过底，提亮到珠光需要的明度
+  const lift = (c) => c.map((v) => Math.min(255, v * 0.72 + 70));
+  const vec = (c) => c.map((v) => v / 255);
+  return {
+    base: vec(dark),
+    a: vec(lift(rose)),
+    b: vec(lift(amber)),
+    c: vec(lift(teal)),
+  };
+}
+
 const ZOOM = 8.5;
 function mountIridescentSilk(host) {
   const canvas = document.createElement("canvas");
@@ -306,6 +350,24 @@ function mountIridescentSilk(host) {
   if (getComputedStyle(host).position === "static") host.style.position = "relative";
   host.append(canvas);
   const ptr = pointer(host, 2.5);
+  // ★ 主题色：每次主题切换（:root style 变化）时重新读取
+  let palette = readThemeSilk();
+  const applyFallback = () => {
+    const c = palette.base.map((v) => Math.round(v * 255));
+    host.style.backgroundColor = `rgb(${c[0]},${c[1]},${c[2]})`;
+  };
+  applyFallback();
+  // ★ 用低频轮询替代 MutationObserver：
+  //   监听 :root style 会在 Element Plus / Devtools 写样式时高频回调，
+  //   与 Devtools 的 hook 叠加可触发递归。轮询每 600ms 读一次，切换主题照样跟上。
+  const themeTimer = setInterval(() => {
+    const next = readThemeSilk();
+    const prev = palette;
+    const changed = ["base", "a", "b", "c"].some((k) =>
+      next[k].some((v, i) => Math.abs(v - prev[k][i]) > 0.001)
+    );
+    if (changed) { palette = next; applyFallback(); }
+  }, 600);
   let amt = 0, idle = 0;
   const fit = () => {
     const r = host.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 1.5);
@@ -327,6 +389,11 @@ function mountIridescentSilk(host) {
     scene.use();
     gl.uniform2f(scene.u.uRes, post.scene.w, post.scene.h);
     gl.uniform1f(scene.u.uTime, t);
+    // ★ 每帧上传主题派生色（主题切换后 palette 会更新）
+    gl.uniform3fv(scene.u.uBase, palette.base);
+    gl.uniform3fv(scene.u.uFilmA, palette.a);
+    gl.uniform3fv(scene.u.uFilmB, palette.b);
+    gl.uniform3fv(scene.u.uFilmC, palette.c);
     gl.uniform2f(scene.u.uPtr, (ptr.x - 0.5) * asp * ZOOM, (ptr.y - 0.5) * ZOOM);
     gl.uniform1f(scene.u.uPtrAmt, amt);
     draw();
@@ -334,6 +401,7 @@ function mountIridescentSilk(host) {
   }, 5);
   return () => {
     stop();
+    clearInterval(themeTimer);
     ptr.off();
     gl.getExtension("WEBGL_lose_context")?.loseContext();
     canvas.remove();

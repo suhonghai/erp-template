@@ -1,6 +1,8 @@
 <template>
-  <div class="register-container">
-    <div class="register-box">
+  <!-- ★ 虹彩丝绸背景铺满整个注册页（与登录页同一套动效）；表单浮在其上 -->
+  <div ref="silkHost" class="register-container">
+    <!-- ★ 一张流体画布铺满整卡，左右两栏共用（比两个 WebGL 实例省一半开销） -->
+    <div ref="fluidHost" class="register-box">
       <div class="register-form-container">
         <div class="logo-container">
           <h2 class="welcome-text">创建账号</h2>
@@ -73,6 +75,7 @@
         </el-form>
       </div>
 
+      <!-- 右侧：文案浮在整卡流体之上 -->
       <div class="register-image">
         <div class="overlay">
           <h2 class="slogan">开启您的管理之旅</h2>
@@ -84,12 +87,30 @@
 </template>
 
 <script setup>
-import { reactive, ref, toRefs } from "vue";
+import {
+  reactive,
+  ref,
+  toRefs,
+  onMounted,
+  onBeforeUnmount,
+} from "vue";
 import { isPassword } from "@/utils/validate";
 import { register } from "@/api/user";
 import { ElMessage } from "element-plus";
 import { User, Message, Lock } from "@element-plus/icons-vue";
 import { useRouter } from "vue-router";
+// ★ 与登录页共用同一套动效：全屏虹彩丝绸 + 右侧液态流体
+import { mountIridescentSilk } from "@/utils/iridescentSilk";
+import { mountLiquidFluid } from "@/utils/liquidFluid";
+
+/** 把 error 收敛成纯字符串，避免把循环引用对象交给 console/Devtools */
+const safeErrorText = (error) => {
+  if (typeof error === "string") return error;
+  const data = error?.response?.data;
+  if (data?.msg) return String(data.msg);
+  if (error?.message) return String(error.message);
+  return "注册失败";
+};
 
 // 聚焦指令
 const vFocus = {
@@ -169,11 +190,30 @@ const handleReister = () => {
           router.push("/login");
         }, 1500);
       } catch (error) {
-        ElMessage.error(error.message || "注册失败");
+        ElMessage.error(safeErrorText(error));
       }
     }
   });
 };
+
+// 虹彩丝绸背景：铺满整页，卸载时必须清理（否则 WebGL 上下文与监听器泄漏）
+const silkHost = ref(null);
+let disposeSilk = null;
+// 液态流体：一张画布铺满整卡，左右两栏共用同一份动效（丝绸仍是全屏最底层）
+const fluidHost = ref(null);
+let disposeFluid = null;
+
+onMounted(() => {
+  if (silkHost.value) disposeSilk = mountIridescentSilk(silkHost.value);
+  if (fluidHost.value) disposeFluid = mountLiquidFluid(fluidHost.value);
+});
+
+onBeforeUnmount(() => {
+  disposeSilk?.();
+  disposeSilk = null;
+  disposeFluid?.();
+  disposeFluid = null;
+});
 
 // 暴露响应式变量
 const { form, registerRules } = toRefs(state);
@@ -181,33 +221,50 @@ const { form, registerRules } = toRefs(state);
 
 <style lang="scss" scoped>
 .register-container {
+  position: relative;
   min-height: 100vh;
   width: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
   box-sizing: border-box;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  overflow: hidden;
+  /* ★ 墨绿底色：WebGL2 不可用时的降级，正常时由丝绸着色器铺满 */
+  background: #04140f;
 }
 
 .register-box {
+  /* ★ 盖在丝绸画布之上（画布由 mountIridescentSilk 注入，z-index 默认 0） */
+  position: relative;
+  z-index: 1;
   width: 80%;
   max-width: 1000px;
   /* ★ 用 min() 限高：矮屏下 700px 固定高度会把内容顶出视口 */
   height: min(700px, 92vh);
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
   display: flex;
-  background-color: #fff;
+  /* ★ 整体透明：左右两栏都让整卡流体/全屏丝绸透出来 */
+  background-color: transparent;
+
+  /* 注入的流体 canvas 铺满整卡、压在两栏内容之下 */
+  > canvas {
+    z-index: 0 !important;
+  }
 }
 
 .register-form-container {
+  position: relative;
+  z-index: 1; /* 浮在整卡流体画布之上 */
   width: 50%;
   padding: 50px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  /* ★ 与右侧一样透出流体：半透明冷色玻璃，不再是不透明白底 */
+  background-color: rgba(4, 20, 15, 0.28);
+  backdrop-filter: blur(4px);
 }
 
 .logo-container {
@@ -216,14 +273,14 @@ const { form, registerRules } = toRefs(state);
 
   .welcome-text {
     font-size: 28px;
-    color: #333;
+    color: #fff;
     margin-bottom: 10px;
     font-weight: 600;
   }
 
   .system-title {
     font-size: 18px;
-    color: #666;
+    color: rgba(255, 255, 255, 0.78);
     font-weight: 400;
   }
 }
@@ -240,11 +297,21 @@ const { form, registerRules } = toRefs(state);
 
     :deep(.el-input__wrapper) {
       padding-left: 15px;
-      box-shadow: 0 0 0 1px #dcdfe6 inset;
+      /* ★ 输入改玻璃底 + 白字：与左侧玻璃风格一致 */
+      background-color: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28) inset;
+
+      .el-input__inner {
+        color: #fff;
+
+        &::placeholder {
+          color: rgba(255, 255, 255, 0.5);
+        }
+      }
     }
 
     :deep(.el-input__prefix) {
-      color: #909399;
+      color: rgba(255, 255, 255, 0.7);
       font-size: 18px;
     }
   }
@@ -274,9 +341,15 @@ const { form, registerRules } = toRefs(state);
   align-items: center;
   margin-bottom: 20px;
   font-size: 14px;
+  /* ★ 协议文案改浅色，压在玻璃上可读 */
+  color: rgba(255, 255, 255, 0.82);
+
+  :deep(.el-checkbox__label) {
+    color: rgba(255, 255, 255, 0.82);
+  }
 
   .terms-link {
-    color: var(--el-color-primary);
+    color: #7ee0c0;
     text-decoration: none;
     margin-left: 5px;
 
@@ -309,10 +382,10 @@ const { form, registerRules } = toRefs(state);
   margin-top: 20px;
   text-align: center;
   font-size: 14px;
-  color: #606266;
+  color: rgba(255, 255, 255, 0.82);
 
   .back-to-login {
-    color: var(--el-color-primary);
+    color: #7ee0c0;
     text-decoration: none;
     margin-left: 5px;
 
@@ -325,9 +398,10 @@ const { form, registerRules } = toRefs(state);
 .register-image {
   width: 50%;
   position: relative;
-  background: url("~@/assets/login_images/background.jpg") center center
-    no-repeat;
-  background-size: cover;
+  z-index: 1; /* 文案浮在整卡流体画布之上 */
+  overflow: hidden;
+  /* ★ 容器透明：流体画布已在整卡层级，这里只承载右侧文案 */
+  background: transparent;
 
   .overlay {
     position: absolute;
@@ -335,7 +409,9 @@ const { form, registerRules } = toRefs(state);
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(0, 0, 0, 0.4);
+    z-index: 1;
+    /* 轻纱只压暗到文案够读，不遮住丝绸的褶皱 */
+    background: linear-gradient(180deg, rgba(4, 20, 15, 0.1), rgba(4, 20, 15, 0.32));
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -409,19 +485,25 @@ const { form, registerRules } = toRefs(state);
 
 @media screen and (max-width: 576px) {
   .register-container {
-    padding: 0;
+    padding: 16px;
     min-height: 100vh;
-    background: #fff;
-    align-items: flex-start;
+    /* ★ 与 PC / 平板、登录页保持一致：墨绿底（丝绸着色器降级色） */
+    background: #04140f;
+    align-items: center;
+    justify-content: center;
   }
 
   .register-box {
     width: 100%;
-    max-width: 100%;
+    /* ★ 与登录页手机端一致：居中卡片而不是铺满全屏。
+       原来这里 min-height:100vh + border-radius:0 让卡片被拉成一整屏，
+       表单内容只占上半截，下半截露出丝绸底，看起来像排版错乱。 */
+    max-width: 420px;
     height: auto;
-    min-height: 100vh;
-    border-radius: 0;
-    box-shadow: none;
+    min-height: 0;
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
   }
 
   // ★ 手机端隐藏插图：抢地方且挤得表单要滚动
@@ -432,6 +514,7 @@ const { form, registerRules } = toRefs(state);
   .register-form-container {
     padding: 32px 20px 24px;
     width: 100%;
+    min-width: 0; /* flex 子项默认 min-width:auto，会被内容撑破容器 */
     box-sizing: border-box;
   }
 
