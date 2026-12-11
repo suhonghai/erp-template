@@ -16,6 +16,7 @@
             text-color=" hsla(0, 0%, 100%, 0.95)"
             menu-trigger="hover"
             mode="horizontal"
+            popper-class="erp-sub-menu-popper"
           >
             <template v-for="route in routes">
               <erp-side-item
@@ -298,86 +299,10 @@ onBeforeUnmount(() => {
  * ============================================================
  * ★ B3：横向布局的子菜单浮层（el-menu--popup）
  *
- *   现象：浮层里是「灰白底 + 白字」（几乎看不见），下面还留一大块空白。
- *
- *   根因（实测）：
- *     · 浮层的 <ul class="el-menu el-menu--popup"> 上带着 **inline style**：
- *         --el-menu-text-color: hsla(0,0%,100%,0.95);  ← 白字
- *         --el-menu-bg-color: transparent;
- *       白字是从顶栏深色玻璃继承下来的，配上 Element 默认的浅色 popper
- *       就成了「白字压浅底」。
- *     · 浮层容器 .el-menu--popup-container 上还挂着 .el-menu--horizontal，
- *       于是它继承了一整套横向菜单的行高/高度 → 浮层过高、下方一片空白。
- *
- *   做法：给浮层单独一套「浅底 + 墨字 + 紧凑行高」。
- *   ★ 自定义属性是 inline style 写死的，普通规则压不住 ——
- *     必须带 !important（CSS 自定义属性支持 !important）。
+ *   这里只保留一个「作用域锚点」：el-menu 上的 popper-class="erp-sub-menu-popper"。
+ *   具体的玻璃材质规则搬到了 src/styles/glass-popover.scss（全局文件），
+ *   因为 scoped 的 :global() 在逗号分隔的多个选择器里嵌套子选择器时，
+ *   Vue 的 scoped 编译器会把子选择器错误地提升到外层 —— 之前就踩过这个坑。
  * ============================================================
  */
-/* 外层容器只做「透明通道」。
- * ★ 这个 div 上同时挂着 .el-menu--horizontal —— Element 给这个类配了
- *   background-color: var(--el-menu-bg-color) + border-bottom，
- *   只写 .el-menu--popup-container（0,1,0）压不住同特异性的那条，
- *   结果容器自己透出一块灰板垫在浮层下面（白卡套灰板）。
- *   所以这里用双类选择器（0,2,0）把它彻底按死。 */
-:global(.el-menu--horizontal.el-menu--popup-container) {
-  height: auto !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-/* 玻璃材质压在真正承载内容的 ul 上：贴合内容，不会多出一圈 */
-:global(.el-menu--popup) {
-  --el-menu-text-color: #232a3d !important;
-  --el-menu-hover-text-color: #141a29 !important;
-  --el-menu-active-color: #ffffff !important;
-  --el-menu-bg-color: transparent !important;
-  --el-menu-hover-bg-color: rgba(var(--el-color-primary-rgb), 0.1) !important;
-
-  min-width: 184px !important;
-  padding: 8px !important;
-  border: 1px solid var(--erp-glass-card-border) !important;
-  border-radius: 16px !important;
-  background-color: var(--erp-glass-card-bg) !important;
-  box-shadow: var(--erp-glass-card-shadow),
-    inset 0 1px 0 var(--erp-glass-card-edge) !important;
-  backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
-}
-
-:global(.el-menu--popup .el-menu-item),
-:global(.el-menu--popup .el-sub-menu__title) {
-  height: 38px !important;
-  line-height: 38px !important;
-  margin: 2px 0 !important;
-  padding: 0 12px !important;
-  border-radius: 10px !important;
-  color: #232a3d !important;
-  font-weight: 500;
-}
-
-/* 图标跟随文字色，别留一圈灰。
- * ★ 必须写成独立的 :global 规则 —— 放进上面那个逗号分隔的 :global() 块里嵌套，
- *   Vue 的 scoped 编译器会把子选择器错误地提升到外层，
- *   结果变成「菜单项自身 color: inherit」，把深墨色覆盖掉。 */
-:global(.el-menu--popup .el-menu-item .el-icon),
-:global(.el-menu--popup .el-sub-menu__title .el-icon) {
-  color: inherit !important;
-}
-
-:global(.el-menu--popup .el-menu-item:hover),
-:global(.el-menu--popup .el-sub-menu__title:hover) {
-  background-color: rgba(var(--el-color-primary-rgb), 0.1) !important;
-  color: #141a29 !important;
-}
-
-:global(.el-menu--popup .el-menu-item.is-active) {
-  background-color: var(--erp-side-active-bg) !important;
-  color: #ffffff !important;
-  font-weight: 600;
-  box-shadow: 0 6px 16px var(--erp-side-active-glow) !important;
-}
 </style>

@@ -1,0 +1,98 @@
+/*
+ * ============================================================
+ * ★ 公共玻璃浮层的「组件库浮层」适配层
+ *
+ *   背景：Element Plus 的 el-menu 横向子菜单浮层，自带三层结构：
+ *       div.el-popper            ← 白底 + 1px 边框（--el-popper-bg-color-light）
+ *         div.el-menu--popup-container  ← 还挂着 .el-menu--horizontal，继承一整套横向行高
+ *           ul.el-menu--popup    ← 真正承载菜单项的 ul
+ *   结果就是「白卡套灰板」的双层结构，且 ul 上还挂着 inline style 的白色文字变量。
+ *
+ *   这里不去改 EP 的源码，只给横向菜单的浮层挂一个专属的 popper-class
+ *   （见 src/layouts/components/ErpTop/index.vue 的 <el-menu popper-class="...">），
+ *   然后把这三层「压成一层玻璃」：
+ *       · 外层 .el-popper / 中层 container → 彻底透明（消灭灰板和双层结构）
+ *       · 内层 ul.el-menu--popup         → 承担玻璃材质（和页面卡片同一套变量）
+ *
+ *   ★ 这份文件的规则全部是全局的（不进 scoped），
+ *     所以必须用自定义类名收敛作用域，不能去污染别的 el-popper。
+ *
+ *   ★ 材质变量来自 src/styles/aurora.scss 的 :root，只读复用，不在这里定义。
+ * ============================================================
+ */
+
+/* ---- 第 1 层：.el-popper 外壳 —— 白底 / 边框 / 圆角 / 投影全部抹掉 ---- */
+.erp-sub-menu-popper.el-popper {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+/* ---- 第 2 层：popup-container —— 只是一条透明通道 ---- */
+.erp-sub-menu-popper .el-menu--popup-container,
+.erp-sub-menu-popper.el-menu--popup-container {
+  height: auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ---- 第 3 层：ul.el-menu--popup —— 玻璃材质真正落在这里 ---- */
+.erp-sub-menu-popper .el-menu--popup,
+.el-menu--popup {
+  /* inline style 写死的自定义属性，普通规则压不住 → 必须带 !important */
+  --el-menu-text-color: #232a3d !important;
+  --el-menu-hover-text-color: #141a29 !important;
+  --el-menu-active-color: #ffffff !important;
+  --el-menu-bg-color: transparent !important;
+  --el-menu-hover-bg-color: rgba(var(--el-color-primary-rgb), 0.1) !important;
+
+  min-width: 184px !important;
+  max-width: 280px !important;
+  padding: 6px !important;
+  border: 1px solid var(--erp-glass-card-border) !important;
+  border-radius: 16px !important;
+  background-color: var(--erp-glass-card-bg) !important;
+  box-shadow:
+    var(--erp-glass-card-shadow),
+    inset 0 1px 0 var(--erp-glass-card-edge) !important;
+  backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+}
+
+/* 菜单项：紧凑行高 + 圆角胶囊，hover / 选中态与侧边栏一致 */
+.el-menu--popup .el-menu-item,
+.el-menu--popup .el-sub-menu__title {
+  height: 38px !important;
+  line-height: 38px !important;
+  margin: 2px 0 !important;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+  color: #232a3d !important;
+  font-weight: 500;
+  background-color: transparent !important;
+}
+
+/* 图标跟随文字色，别留一圈灰 */
+.el-menu--popup .el-menu-item .el-icon,
+.el-menu--popup .el-sub-menu__title .el-icon {
+  color: inherit !important;
+}
+
+.el-menu--popup .el-menu-item:hover,
+.el-menu--popup .el-sub-menu__title:hover {
+  background-color: rgba(var(--el-color-primary-rgb), 0.1) !important;
+  color: #141a29 !important;
+}
+
+.el-menu--popup .el-menu-item.is-active {
+  background-color: var(--erp-side-active-bg) !important;
+  color: #ffffff !important;
+  font-weight: 600;
+  box-shadow: 0 6px 16px var(--erp-side-active-glow) !important;
+}

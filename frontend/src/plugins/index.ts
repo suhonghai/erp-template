@@ -12,6 +12,10 @@ import "@/styles/element-variables.scss";
 // ★ 柔光环境层（html 渐变底板 + 毛玻璃卡片）—— 必须在 element-plus 之后
 //   （Element 的 .el-card 等同优先级规则会盖掉这里的玻璃样式）
 import "@/styles/aurora.scss";
+// ★ 公共玻璃浮层适配层（EP 的 el-menu 横向子菜单浮层 → 玻璃材质）
+//   必须在 element-plus 之后：Element 自带的 .el-popper.is-light 有白底+边框，
+//   同优先级时要靠「后引入」才能压住。
+import "@/styles/glass-popover.scss";
 import * as ElementPlusIconsVue from "@element-plus/icons-vue";
 import { faToElIcon } from "@/utils/icons";
 import { defineComponent, h, type App, type PropType } from "vue";
