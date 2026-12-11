@@ -12,14 +12,18 @@ $base-color-default: var(--el-color-primary);
 //默认层级
 $base-z-index: 999;
 //横向布局纵向布局时菜单背景色
-$base-menu-background: #21252b;
-//菜单文字颜色
-$base-menu-color: hsla(0, 0%, 100%, 0.95);
+// ★ 侧边栏改成**浅色玻璃**后，这里不再是死黑 —— 改成半透明白，
+//   真正的材质由 styles/glass.scss 的 .erp-glass--side 负责。
+$base-menu-background: rgba(255, 255, 255, 0.62);
+//菜单文字颜色（深墨色，不是纯黑 —— 纯黑在玻璃上太硬）
+$base-menu-color: #232a3d;
 //菜单选中文字颜色
-$base-menu-color-active: hsla(0, 0%, 100%, 0.95);
+$base-menu-color-active: #ffffff;
 //菜单选中背景色
-$base-menu-background-active: $base-color-default;
-//标题颜色
+// ★ 跟随主题：选中态是「品牌色胶囊」，颜色由主题色场决定，
+//   且刻意比主色更深 —— 保证白字对比度 ≥ 4.5:1。
+$base-menu-background-active: var(--erp-side-active-bg);
+//标题颜色（横向布局的深色顶栏上用白字；纵向布局的浅色侧边栏另设深墨色）
 $base-title-color: #fff;
 //字体大小配置
 $base-font-size-small: 12px;

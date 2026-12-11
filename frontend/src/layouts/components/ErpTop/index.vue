@@ -293,4 +293,68 @@ onBeforeUnmount(() => {
     }
   }
 }
+
+/*
+ * ============================================================
+ * ★ B3：横向布局的子菜单浮层（el-menu--popup）
+ *
+ *   现象：浮层里是「灰白底 + 白字」（几乎看不见），下面还留一大块空白。
+ *
+ *   根因（实测）：
+ *     · 浮层的 <ul class="el-menu el-menu--popup"> 上带着 **inline style**：
+ *         --el-menu-text-color: hsla(0,0%,100%,0.95);  ← 白字
+ *         --el-menu-bg-color: transparent;
+ *       白字是从顶栏深色玻璃继承下来的，配上 Element 默认的浅色 popper
+ *       就成了「白字压浅底」。
+ *     · 浮层容器 .el-menu--popup-container 上还挂着 .el-menu--horizontal，
+ *       于是它继承了一整套横向菜单的行高/高度 → 浮层过高、下方一片空白。
+ *
+ *   做法：给浮层单独一套「浅底 + 墨字 + 紧凑行高」。
+ *   ★ 自定义属性是 inline style 写死的，普通规则压不住 ——
+ *     必须带 !important（CSS 自定义属性支持 !important）。
+ * ============================================================
+ */
+:global(.el-menu--popup-container) {
+  height: auto !important;
+  background: transparent !important;
+}
+
+:global(.el-menu--popup) {
+  --el-menu-text-color: #232a3d !important;
+  --el-menu-hover-text-color: #141a29 !important;
+  --el-menu-active-color: #ffffff !important;
+  --el-menu-bg-color: rgba(255, 255, 255, 0.95) !important;
+  --el-menu-hover-bg-color: rgba(66, 99, 235, 0.1) !important;
+
+  min-width: 190px !important;
+  padding: 6px 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.8) !important;
+  border-radius: 14px !important;
+  background-color: rgba(255, 255, 255, 0.95) !important;
+  box-shadow: 0 16px 40px rgba(9, 14, 22, 0.24) !important;
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+}
+
+:global(.el-menu--popup .el-menu-item),
+:global(.el-menu--popup .el-sub-menu__title) {
+  height: 38px !important;
+  line-height: 38px !important;
+  margin: 2px 8px !important;
+  border-radius: 10px !important;
+  color: #232a3d !important;
+  font-weight: 500;
+}
+
+:global(.el-menu--popup .el-menu-item:hover),
+:global(.el-menu--popup .el-sub-menu__title:hover) {
+  background-color: rgba(66, 99, 235, 0.1) !important;
+  color: #141a29 !important;
+}
+
+:global(.el-menu--popup .el-menu-item.is-active) {
+  background-color: var(--erp-side-active-bg) !important;
+  color: #ffffff !important;
+  font-weight: 600;
+}
 </style>

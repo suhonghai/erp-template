@@ -1,5 +1,6 @@
 <template>
-  <div class="login-container">
+  <!-- ★ 虹彩丝绸背景铺满整个登录页；表单浮在其上。WebGL2 不可用时回退到底色 -->
+  <div ref="silkHost" class="login-container">
     <div class="login-box">
       <div class="login-form-container">
         <div class="logo-container">
@@ -104,7 +105,8 @@
         </el-form>
       </div>
 
-      <div class="login-image">
+      <!-- 右侧：液态流体背景（划一笔换色、鼠标搅动），叠在全屏丝绸之上 -->
+      <div ref="fluidHost" class="login-image">
         <div class="overlay">
           <h2 class="slogan">统一 · 高效 · 安全</h2>
           <p class="description">企业资源管理系统</p>
@@ -115,7 +117,17 @@
 </template>
 
 <script setup>
-import { reactive, ref, toRefs, onMounted, computed, nextTick } from "vue";
+import {
+  reactive,
+  ref,
+  toRefs,
+  onMounted,
+  onBeforeUnmount,
+  computed,
+  nextTick,
+} from "vue";
+import { mountIridescentSilk } from "@/utils/iridescentSilk";
+import { mountLiquidFluid } from "@/utils/liquidFluid";
 import { useRouter } from "vue-router";
 // ★ ERP 模板改造点：Vuex → Pinia
 import { useUserStore } from "@/stores/user";
@@ -260,6 +272,16 @@ const handleLogin = () => {
   });
 };
 
+// 虹彩丝绸背景：mountIridescentSilk 返回清理函数，组件卸载时必须调用，
+// 否则 WebGL 上下文和 pointer/Resize/Intersection 监听器会泄漏。
+const silkHost = ref(null);
+let disposeSilk = null;
+
+// 右侧液态流体：与丝绸共存（丝绸铺满整页做底层氛围，流体负责可交互的划色）
+// 每个 mount 都返回清理函数，卸载时必须调用，否则 WebGL 上下文和监听器会泄漏。
+const fluidHost = ref(null);
+let disposeFluid = null;
+
 // 生命周期钩子
 onMounted(() => {
   if (router.currentRoute.value.query.redirect) {
@@ -267,6 +289,16 @@ onMounted(() => {
   }
   // 进入登录页就拉一张验证码
   refreshCaptcha();
+
+  if (silkHost.value) disposeSilk = mountIridescentSilk(silkHost.value);
+  if (fluidHost.value) disposeFluid = mountLiquidFluid(fluidHost.value);
+});
+
+onBeforeUnmount(() => {
+  disposeSilk?.();
+  disposeSilk = null;
+  disposeFluid?.();
+  disposeFluid = null;
 });
 
 // 暴露给模板的变量
@@ -275,25 +307,32 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 
 <style lang="scss" scoped>
 .login-container {
+  position: relative;
   min-height: 100vh;
   width: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
   box-sizing: border-box;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  overflow: hidden;
+  /* ★ 墨绿底色：WebGL2 不可用时的降级，正常时由丝绸着色器铺满 */
+  background: #04140f;
 }
 
 .login-box {
+  /* ★ 盖在丝绸画布之上（画布由 mountIridescentSilk 注入，z-index 默认 0） */
+  position: relative;
+  z-index: 1;
   width: 80%;
   max-width: 1000px;
   /* ★ 用 min() 限高：矮屏（如 1440×700）下 700px 固定高度会把内容顶出视口 */
   height: min(700px, 92vh);
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
   display: flex;
-  background-color: #fff;
+  /* ★ 整体透明：左侧表单自己带白底，右侧让丝绸透出来 */
+  background-color: transparent;
 }
 
 .login-form-container {
@@ -302,6 +341,8 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  /* 左侧表单保留白底，和右侧丝绸形成分栏 */
+  background-color: #fff;
 }
 
 .logo-container {
@@ -360,7 +401,7 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   margin-bottom: 20px;
 
   .forgot-password {
-    color: #409eff;
+    color: var(--el-color-primary);
     text-decoration: none;
     /* ★ 不许折行：flex 项的 min-content 只有最后一个字符（「?」），
        容器一窄整句话就被压成两行（探针报 wrap）。
@@ -381,12 +422,12 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   font-size: 16px;
   font-weight: 500;
   letter-spacing: 1px;
-  background: linear-gradient(90deg, #409eff 0%, #007aff 100%);
+  background: linear-gradient(90deg, var(--el-color-primary) 0%, var(--el-color-primary-light-2) 100%);
   border: none;
   margin-top: 10px;
 
   &:hover {
-    background: linear-gradient(90deg, #007aff 0%, #409eff 100%);
+    background: linear-gradient(90deg, var(--el-color-primary-light-2) 0%, var(--el-color-primary) 100%);
   }
 }
 
@@ -397,7 +438,7 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   color: #606266;
 
   .create-account {
-    color: #409eff;
+    color: var(--el-color-primary);
     text-decoration: none;
     margin-left: 5px;
 
@@ -410,9 +451,10 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 .login-image {
   width: 50%;
   position: relative;
-  background: url("~@/assets/login_images/background.jpg") center center
-    no-repeat;
-  background-size: cover;
+  overflow: hidden;
+  /* ★ 容器透明：液态流体 canvas 注入本容器，叠在全屏丝绸之上；
+     两层 WebGL 都不可用时，露出 .login-container 的墨绿降级底色 */
+  background: transparent;
 
   .overlay {
     position: absolute;
@@ -420,7 +462,9 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(0, 0, 0, 0.4);
+    z-index: 1;
+    /* 轻纱只压暗到文案够读，不遮住丝绸的褶皱 */
+    background: linear-gradient(180deg, rgba(4, 20, 15, 0.1), rgba(4, 20, 15, 0.32));
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -504,8 +548,8 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   .login-container {
     padding: 16px;
     min-height: 100vh;
-    // ★ 与 PC / 平板保持一致：容器是渐变底，card 才有对比、才看得出是一张卡片
-    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    // ★ 与 PC / 平板保持一致：墨绿底（丝绸着色器降级色），card 才有对比
+    background: #04140f;
     align-items: center;
     justify-content: center;
   }
@@ -521,19 +565,15 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
     overflow: hidden;
   }
 
-  // ★ 手机端也保留背景插图（顶部横幅），与平板一致 ——
-  //   原来在 ≤576 直接 display:none，手机端就变成一片纯白了。
+  // ★ 手机端隐藏右侧插图：全屏丝绸本身就是背景，不需要再来一条横幅
   .login-image {
-    display: block;
-    width: 100%;
-    height: 140px;
-    order: -1;
-    flex: 0 0 auto;
+    display: none;
   }
 
   .login-form-container {
     padding: 32px 20px 24px;
     width: 100%;
+    min-width: 0; /* flex 子项默认 min-width:auto，会被验证码图片撑破容器 */
     box-sizing: border-box;
   }
 

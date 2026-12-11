@@ -7,6 +7,11 @@ import ErpPermissions from "layouts/Permissions";
 import Erp from "@/utils/icons";
 import ElementPlus from "element-plus";
 import "element-plus/dist/index.css";
+// ★ 品牌主色覆盖层 —— 必须在 element-plus 之后（它要压过 Element 自带的 :root）
+import "@/styles/element-variables.scss";
+// ★ 柔光环境层（html 渐变底板 + 毛玻璃卡片）—— 必须在 element-plus 之后
+//   （Element 的 .el-card 等同优先级规则会盖掉这里的玻璃样式）
+import "@/styles/aurora.scss";
 import * as ElementPlusIconsVue from "@element-plus/icons-vue";
 import { faToElIcon } from "@/utils/icons";
 import { defineComponent, h, type App, type PropType } from "vue";

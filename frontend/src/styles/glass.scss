@@ -28,19 +28,44 @@
   --erp-glass-blur: 20px;
   --erp-glass-saturate: 220%;
 
-  /* 浅色玻璃（标签栏 / 浮层） */
-  --erp-glass-light-bg: rgba(255, 255, 255, 0.62);
+  /* 浅色玻璃（标签栏 / 浮层）
+     ★ A2：0.62 → 0.52 —— 顶栏/标签栏原来是一层「接近纯白」，
+       底板渐变到那儿就断了。压低白纱的浓度，渐变才能上下贯通。 */
+  --erp-glass-light-bg: rgba(255, 255, 255, 0.52);
   --erp-glass-light-bg-strong: rgba(255, 255, 255, 0.82);
   --erp-glass-light-border: rgba(255, 255, 255, 0.66);
   --erp-glass-light-edge: rgba(255, 255, 255, 0.9);
   --erp-glass-light-ink: rgba(15, 23, 42, 0.82);
 
-  /* 深色玻璃（顶栏 / 侧边栏） */
+  /* 深色玻璃（横向布局的顶栏） */
   --erp-glass-dark-bg: rgba(28, 32, 39, 0.74);
   --erp-glass-dark-bg-fallback: #21252b;
   --erp-glass-dark-border: rgba(255, 255, 255, 0.14);
   --erp-glass-dark-edge: rgba(255, 255, 255, 0.22);
   --erp-glass-dark-ink: hsla(0, 0%, 100%, 0.95);
+
+  /* ---- 浅色玻璃侧边栏（纵向布局的左侧导航）----
+     ★ 侧边栏改成浅色后，深墨色文字压在近白玻璃上对比度约 13:1，
+       远高于 4.5:1 的下限。
+     ★ A4：白纱从 0.68 压到 0.60 —— 侧边栏背后现在有实打实的色斑
+       （--erp-aurora-edge），玻璃要能把它折射出来，不能糊成灰白板。
+     ★ --erp-side-ink-soft 从 #5c6479 加深到 #4a5166：
+       底板加浓后，玻璃后面的颜色变深，次级文字（图标 / 子菜单项）
+       的对比度会掉下来，这条是把它拉回 4.5:1 以上。
+     ★ --erp-side-tint / --erp-side-active-bg 由主题切换时改写
+       （见 src/utils/theme.ts 的 applyThemeField）。 */
+  --erp-side-bg: rgba(255, 255, 255, 0.6);
+  --erp-side-bg-fallback: rgba(246, 248, 252, 0.96);
+  --erp-side-border: rgba(255, 255, 255, 0.86);
+  --erp-side-edge: rgba(255, 255, 255, 0.96);
+  --erp-side-ink: #232a3d;
+  --erp-side-ink-strong: #141a29;
+  --erp-side-ink-soft: #4a5166;
+  --erp-side-hover-bg: rgba(255, 255, 255, 0.62);
+  --erp-side-sub-bg: rgba(21, 30, 51, 0.045);
+  --erp-side-tint: rgba(66, 99, 235, 0.2);
+  --erp-side-active-bg: #3a56d8;
+  --erp-side-active-glow: color-mix(in srgb, var(--erp-side-active-bg) 42%, transparent);
 
   /* 主色染色的环境光（跟随主题色走 —— 换主题色玻璃也跟着变） */
   --erp-glass-tint-soft: rgba(64, 158, 255, 0.16);
@@ -144,6 +169,42 @@
 }
 
 /*
+ * ★ 浅色玻璃侧边栏（纵向布局的左侧导航）
+ *   结构与 .erp-glass 一致，只是材质反过来：
+ *     本体     半透明白底 + backdrop-filter 模糊/增饱和
+ *     描边     1px 半透明高光边（不是分割线，是玻璃的厚度）
+ *     ::before 主题染色的环境光层（--erp-side-tint 跟随主题色场）
+ *   ⚠️ 必须排在 .erp-glass--dark **之后** —— 两者特异性相同，后者胜出。
+ */
+.erp-glass--side {
+  border-color: var(--erp-side-border);
+  background-color: var(--erp-side-bg-fallback);
+  box-shadow:
+    0 14px 38px rgba(24, 34, 58, 0.14),
+    0 2px 6px rgba(24, 34, 58, 0.06),
+    inset 0 1px 0 var(--erp-side-edge),
+    inset -1px 0 0 rgba(24, 34, 58, 0.06);
+  color: var(--erp-side-ink);
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--erp-side-bg);
+    backdrop-filter: blur(24px) saturate(195%);
+    -webkit-backdrop-filter: blur(24px) saturate(195%);
+  }
+
+  &::before {
+    background-image:
+      radial-gradient(130% 70% at 0% 0%, var(--erp-side-tint), transparent 62%),
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.5) 0%,
+        rgba(255, 255, 255, 0.06) 38%,
+        transparent 62%
+      );
+  }
+}
+
+/*
  * ★ 不支持 backdrop-filter 的浏览器（老 Safari / 部分安卓 WebView）：
  *   上面已经用「实心底色」兜底了，这里再兜一层：
  *   即使浏览器解析了半透明底色但不支持模糊，也要保证**可读**（不能是透明）。
@@ -152,12 +213,17 @@
   .erp-glass {
     background-color: var(--erp-glass-light-bg-strong);
   }
+
+  .erp-glass--side {
+    background-color: var(--erp-side-bg-fallback);
+  }
 }
 
 /* 系统开启「减弱透明度」→ 同样回落实心，保证可读性与性能 */
 @media (prefers-reduced-transparency: reduce) {
   .erp-glass,
-  .erp-glass--dark {
+  .erp-glass--dark,
+  .erp-glass--side {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
@@ -168,6 +234,10 @@
 
   .erp-glass--dark {
     background-color: var(--erp-glass-dark-bg-fallback);
+  }
+
+  .erp-glass--side {
+    background-color: var(--erp-side-bg-fallback);
   }
 }
 

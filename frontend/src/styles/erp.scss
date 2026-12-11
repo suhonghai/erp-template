@@ -97,7 +97,9 @@ html {
     font-family: Avenir, Helvetica, Arial, sans-serif;
     font-size: $base-font-size-default;
     color: #2c3e50;
-    background: #f6f8f9;
+    /* ★ body 不再铺底色 —— 背景层由 html 承载（styles/aurora.scss），
+     *   body 保持透明，柔光渐变才能透上来被玻璃卡片折射。 */
+    background: transparent;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 
@@ -223,8 +225,10 @@ html {
       @include scrollbar;
     }
 
-    .el-submenu__title i {
-      color: $base-color-white;
+    /* 子菜单标题里的图标：浅色玻璃侧边栏上用次级墨色（原来写死白色） */
+    .el-submenu__title i,
+    .el-sub-menu__title i {
+      color: var(--erp-side-ink-soft);
     }
 
     .el-dialog,
@@ -374,7 +378,7 @@ html {
             width: 4px;
             height: 4px;
             margin-top: -2px;
-            background: #409eff;
+            background: $base-color-default;
             border-radius: 50%;
           }
         }
@@ -389,13 +393,13 @@ html {
 
       /* 主题变体 */
       &--primary {
-        background: linear-gradient(90deg, transparent, #409eff, transparent);
+        background: linear-gradient(90deg, transparent, $base-color-default, transparent);
 
         .el-divider__text {
-          color: #409eff;
+          color: $base-color-default;
 
           &::before {
-            background: #409eff;
+            background: $base-color-default;
           }
         }
       }
@@ -449,7 +453,7 @@ html {
       /* 粗线样式 */
       &--thick {
         height: 2px;
-        background: linear-gradient(90deg, transparent, #409eff, transparent);
+        background: linear-gradient(90deg, transparent, $base-color-default, transparent);
       }
     }
   }
@@ -469,16 +473,11 @@ html {
         box-sizing: border-box;
       }
       box-sizing: border-box;
-      margin: 7px;
-      border-radius: 5px !important;
-
-      &:hover {
-        border-radius: 5px !important;
-      }
-
-      &.is-active {
-        background: $base-color-default !important;
-      }
+      /* ★ 圆角 / 间距 / 选中态胶囊统一由
+       *   layouts/components/ErpSide/index.vue 的 scoped 样式负责
+       *   （浅色玻璃 + 品牌色胶囊）。
+       *   这里原来写死的 margin:7px / border-radius:5px / 选中底色
+       *   都是深色侧边栏时代的产物，留着会跟胶囊样式打架。 */
     }
   }
 }

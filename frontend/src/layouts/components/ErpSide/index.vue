@@ -1,17 +1,17 @@
 <template>
   <el-scrollbar
     :class="{ 'is-collapse': collapse }"
-    class="side-container erp-glass erp-glass--dark"
+    class="side-container erp-glass erp-glass--side"
   >
     <erp-logo />
     <el-menu
-      active-text-color=" hsla(0, 0%, 100%, 0.95)"
+      active-text-color="#ffffff"
       background-color="transparent"
       :collapse="collapse"
       :collapse-transition="false"
       :default-active="activeMenu"
       :default-openeds="defaultOpens"
-      text-color=" hsla(0, 0%, 100%, 0.95)"
+      text-color="#232a3d"
       mode="vertical"
     >
       <template v-for="route in routes">
@@ -58,17 +58,14 @@ const activeMenu = computed(() => {
 </script>
 
 <style lang="scss" scoped>
-@mixin active {
-  &:hover {
-    color: $base-color-white;
-    background-color: $base-menu-background-active !important;
-  }
-
-  &.is-active {
-    color: $base-color-white;
-    background-color: $base-menu-background-active !important;
-  }
-}
+/*
+ * ★ 侧边栏 = 浅色玻璃（NoteFlow 那种浅色调）
+ *   层级：
+ *     容器      .erp-glass--side（全局玻璃.scss 定义材质）
+ *     菜单项    深墨色文字；hover 是极浅的玻璃高光
+ *     选中态    品牌色胶囊（圆角 999px + 品牌色底 + 白字 + 一层同色发光）
+ *     子菜单    浅灰层次块（缩进 + 淡背景），父子一眼能分清
+ */
 
 .side-container {
   position: fixed;
@@ -79,9 +76,9 @@ const activeMenu = computed(() => {
   width: $base-left-menu-width;
   height: 100vh;
   overflow: hidden;
-  /* ★ 侧边栏改成液态玻璃：**不要在这里写 background** ——
-   *   scoped 规则优先级高于全局 .erp-glass--dark，写了就把玻璃底色顶没了。 */
-  box-shadow: 2px 0 6px rgba(0, 21, 41, 0.35);
+  /* ★ 侧边栏改成浅色玻璃：**不要在这里写 background** ——
+   *   scoped 规则优先级高于全局 .erp-glass--side，写了就把玻璃底色顶没了。 */
+  box-shadow: 0 14px 38px rgba(24, 34, 58, 0.14);
   transition: width $base-transition-time;
 
   &.is-collapse {
@@ -106,6 +103,13 @@ const activeMenu = computed(() => {
           text-align: center;
         }
       }
+
+      /* 折叠态：胶囊留边距会挤掉图标，改成窄胶囊 */
+      .el-menu-item,
+      .el-sub-menu__title {
+        margin: 2px 6px;
+        border-radius: 14px;
+      }
     }
   }
 
@@ -114,18 +118,135 @@ const activeMenu = computed(() => {
       overflow-x: hidden;
     }
 
+    /* ---- Element Plus 菜单的默认配色（--el-menu-*）整体换成浅色体系 ----
+     * ★ 不改这些变量的话，Element 内置的 hover（浅蓝底）与选中态
+     *   会残留在深色玻璃上 —— 这正是「改浅色后菜单还是深一块」的根因。 */
     .el-menu {
+      --el-menu-bg-color: transparent;
+      --el-menu-text-color: var(--erp-side-ink);
+      --el-menu-hover-text-color: var(--erp-side-ink-strong);
+      --el-menu-active-color: #ffffff;
+      --el-menu-hover-bg-color: var(--erp-side-hover-bg);
+      --el-menu-active-bg-color: transparent;
+      --el-menu-border-color: transparent;
+      padding: 8px 0 20px;
       border: 0;
+      background: transparent;
     }
 
+    /* ---- 一级菜单项 / 子菜单标题：胶囊形 ---- */
     .el-menu-item,
-    .el-submenu__title {
-      height: $base-menu-item-height;
-      line-height: $base-menu-item-height;
+    .el-sub-menu__title {
+      height: 46px;
+      line-height: 46px;
+      margin: 2px 12px;
+      border-radius: 999px;
+      color: var(--erp-side-ink);
+      transition: background-color 0.25s ease, color 0.25s ease,
+        box-shadow 0.25s ease;
+
+      .erp-fas-icon {
+        color: var(--erp-side-ink-soft);
+        transition: color 0.25s ease;
+      }
     }
 
-    .el-menu-item {
-      @include active;
+    /* ---- hover：极浅的玻璃高光，不刺眼 ---- */
+    .el-menu-item:hover,
+    .el-sub-menu__title:hover {
+      background-color: var(--erp-side-hover-bg) !important;
+      color: var(--erp-side-ink-strong) !important;
+
+      .erp-fas-icon {
+        color: var(--erp-side-ink-strong);
+      }
+    }
+
+    /* ---- 选中态：品牌色胶囊 ---- */
+    .el-menu-item.is-active {
+      background-color: var(--erp-side-active-bg) !important;
+      color: #ffffff !important;
+      font-weight: 600;
+      box-shadow: 0 6px 16px var(--erp-side-active-glow);
+
+      .erp-fas-icon {
+        color: #ffffff;
+      }
+    }
+
+    /*
+     * ★ B1（bug 修复）：选中项 hover 时文字变黑。
+     *   根因：Element Plus 内置的 `.el-menu-item:hover:focus`（特异性 0,3,0）
+     *   压过了 `.el-menu-item.is-active`（0,2,0）；而本文件 hover 那条规则
+     *   写的是深墨色 `!important`，选中态那条也是 `!important` ——
+     *   两条特异性相同（都是 .side-container[data-v] + 一个类 + 一个伪类/类），
+     *   于是「谁在源码里靠后谁赢」，而 hover 的深墨被选中项点过一次后的
+     *   focus 状态重新激活，文字就压在蓝胶囊上变成了黑色。
+     *
+     *   做法：在本文件 :deep() 块的**最后**补一组更高特异性的选择器，
+     *   让「选中 + hover / focus / focus-visible」组合下
+     *   依然是白字 + 胶囊底色 + 同色发光。
+     */
+
+    /* 展开中的父级（子菜单打开时）*/
+    .el-sub-menu.is-active > .el-sub-menu__title {
+      color: var(--erp-side-ink-strong);
+      font-weight: 600;
+    }
+
+    .el-sub-menu__icon-arrow {
+      color: var(--erp-side-ink-soft);
+    }
+
+    /* ---- 展开的子菜单：浅灰层次块（缩进 + 淡背景）---- */
+    .el-menu--inline {
+      margin: 6px 12px 10px;
+      padding: 6px 0;
+      border-radius: 16px;
+      background-color: var(--erp-side-sub-bg);
+      list-style: none;
+    }
+
+    .el-menu--inline .el-menu-item {
+      height: 40px;
+      line-height: 40px;
+      margin: 2px 8px;
+      border-radius: 12px;
+      color: var(--erp-side-ink-soft);
+    }
+
+    .el-menu--inline .el-menu-item:hover {
+      color: var(--erp-side-ink-strong) !important;
+    }
+
+    .el-menu--inline .el-menu-item.is-active {
+      border-radius: 12px;
+    }
+
+    /* 图标与文字的间距 */
+    .erp-fas-icon {
+      margin-right: 8px;
+    }
+
+    /*
+     * ★ B1 修复规则（放在最后，确保在同特异性下压过上面的 hover 深墨规则）。
+     *   选中项在 hover / focus / focus-visible 下必须保持
+     *   「白字 + 品牌色胶囊 + 同色发光」。
+     */
+    .el-menu-item.is-active:hover,
+    .el-menu-item.is-active:focus,
+    .el-menu-item.is-active:focus-visible,
+    .el-menu-item.is-active:hover:focus,
+    .el-menu-item.is-active:hover:focus-visible,
+    .el-menu--inline .el-menu-item.is-active:hover,
+    .el-menu--inline .el-menu-item.is-active:focus {
+      background-color: var(--erp-side-active-bg) !important;
+      color: #ffffff !important;
+      box-shadow: 0 6px 16px var(--erp-side-active-glow) !important;
+
+      .erp-fas-icon {
+        color: #ffffff !important;
+      }
     }
   }
 }

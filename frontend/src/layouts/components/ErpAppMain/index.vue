@@ -113,12 +113,24 @@ export default {
     min-height: $base-app-main-height;
   }
 
+  /*
+   * ★ A2：底部版权行。
+   *   原来是纯白底（app-main-container 的白底）+ 1px 虚线实边 ——
+   *   在渐变上就是「底部贴了一条白胶带」。
+   *   现在：容器透明 → 渐变直接到底；分隔线换成一道渐隐的高光；
+   *   文字颜色加深（rgba(0,0,0,.45) 在浅色渐变上只有 ~3:1，压到 4.5:1 附近）。
+   */
   .footer-copyright {
     min-height: 55px;
     line-height: 55px;
-    color: rgba(0, 0, 0, 0.45);
+    color: rgba(29, 36, 54, 0.62);
     text-align: center;
-    border-top: 1px dashed $base-border-color;
+    border-top: 1px solid rgba(38, 51, 84, 0.08);
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0),
+      rgba(255, 255, 255, 0.28)
+    );
   }
 }
 </style>

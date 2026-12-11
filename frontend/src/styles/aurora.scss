@@ -1,0 +1,374 @@
+/**
+ * @description 柔光环境层（Aurora / Ambient）
+ *
+ * ★ 这一层只管「材质与光线」，不管「版式」：
+ *   1. html 承载一层低饱和的四色弥散渐变（玫瑰 / 琥珀 / 青 / 薄荷），
+ *      body 保持透明 —— 否则 body 的底色会把渐变整块吃掉；
+ *   2. 内容面板（.app-main-container）透出这层渐变，
+ *      玻璃卡片才有东西可以「折射」，纯色背景下的 backdrop-filter 是不存在的；
+ *   3. 提供 .erp-glass-card —— 页面级毛玻璃卡片（首页用），
+ *      与 glass.scss 的 .erp-glass（顶栏 / 侧边栏用的深/浅玻璃）不冲突：
+ *      两套类名前缀不同（erp-glass vs erp-glass-card），互不覆盖。
+ *
+ * ⚠️ 导入顺序：必须在 element-plus/dist/index.css 之后，
+ *    否则 Element 的 .el-card 等同优先级规则会把这里的玻璃样式顶掉。
+ */
+
+/* ============================================================
+ * 1. 环境令牌
+ * ========================================================== */
+
+:root {
+  /* ---- 弥散渐变的四色（低饱和，专为「盯一整天」的后台调的）----
+     ★ 这些值是「默认值」；运行期由 src/utils/theme.ts 的 applyThemeField()
+       写进 documentElement 的 inline style —— 换主题时整层色场跟着换。 */
+  --erp-aurora-base: #f1f3fa;
+  --erp-aurora-rose: rgba(238, 150, 181, 0.62);
+  --erp-aurora-amber: rgba(250, 200, 143, 0.58);
+  --erp-aurora-teal: rgba(140, 213, 226, 0.6);
+  --erp-aurora-mint: rgba(165, 226, 190, 0.56);
+  /* 第二组更小更淡的色斑 —— 玻璃的 blur 需要「有结构」才能折射出层次，
+     纯大色块被模糊后还是纯色块，玻璃会退化成普通半透明面板。 */
+  --erp-aurora-rose-2: rgba(238, 150, 181, 0.34);
+  --erp-aurora-amber-2: rgba(250, 200, 143, 0.3);
+  --erp-aurora-teal-2: rgba(140, 213, 226, 0.32);
+  --erp-aurora-mint-2: rgba(165, 226, 190, 0.3);
+  /* 左侧边缘色斑 —— 侧边栏背后那一竖条。侧边栏现在是**浅色玻璃**，
+     背后没有颜色的话玻璃就退化成一块灰白板，玻璃感全无。 */
+  --erp-aurora-edge: rgba(150, 176, 255, 0.90);
+
+  /* ★ 整屏线性色场（wash）—— 铺满整个视口的一层「底色浸润」。
+     运行期由 theme.ts 的 applyThemeField() 按主题覆盖。 */
+  --erp-aurora-wash-1: rgba(238, 150, 181, 0.4);
+  --erp-aurora-wash-2: rgba(250, 200, 143, 0.36);
+  --erp-aurora-wash-3: rgba(168, 196, 255, 0.34);
+  --erp-aurora-wash-4: rgba(140, 214, 190, 0.38);
+
+  /* 卡片环境光（.erp-glass-card 的 ::before）—— 跟随主题色场 */
+  --erp-card-glow: rgba(var(--el-color-primary-rgb), 0.07);
+
+  /* ---- 玻璃卡片 ---- */
+  --erp-glass-card-bg: rgba(255, 255, 255, 0.58);
+  --erp-glass-card-bg-strong: rgba(255, 255, 255, 0.82);
+  --erp-glass-card-border: rgba(255, 255, 255, 0.78);
+  --erp-glass-card-edge: rgba(255, 255, 255, 0.92);
+  --erp-glass-card-radius: 20px;
+  --erp-glass-card-blur: 22px;
+  --erp-glass-card-shadow:
+    0 20px 44px rgba(38, 51, 84, 0.1),
+    0 6px 16px rgba(38, 51, 84, 0.06),
+    0 1px 2px rgba(38, 51, 84, 0.04);
+
+  /* ---- 玻璃上的墨色（正文对比度 ≥ 4.5:1）---- */
+  --erp-aurora-ink: #1d2436;
+  --erp-aurora-ink-soft: #5a6379;
+}
+
+/* ============================================================
+ * 2. 环境底板
+ * ========================================================== */
+
+/*
+ * ★ 背景层放在 html 上：
+ *   body / .erp-main / .app-main-container 都保持透明，
+ *   渐变才能从最底层一路透上来。
+ * ★ background-attachment: fixed —— 渐变锚在视口上，
+ *   内容滚动时玻璃背后的颜色分布保持稳定（macOS 壁纸的行为）。
+ */
+html {
+  background-color: var(--erp-aurora-base);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  /*
+   * ★ 四色色场：玫瑰 / 琥珀 / 青 / 薄荷。
+   *   每色两团（一大一淡）—— 大的定色调，淡的给 blur 提供结构。
+   * ★ 左侧 16% 是竖向布局的侧边栏：那里现在放**浅色玻璃**，
+   *   必须有颜色可折射（--erp-aurora-edge），否则玻璃会退化成一块灰白板。
+   *
+   * ★ A1：色斑半径整体放大一档 + 中间补 6 团结构斑 ——
+   *   之前四角有颜色、正中一大片白。现在「任何位置都有颜色在流动」。
+   * ★ 最底下一层是**整屏线性色场**（wash）：线性渐变天然铺满视口，
+   *   负责兜住「中间塌成基色」的问题；径向色斑负责层次感。
+   */
+  background-image:
+    /* —— 左侧边缘色斑：侧边栏玻璃的「被折射物」—— */
+    radial-gradient(34% 42% at 0% 16%, var(--erp-aurora-edge), transparent 76%),
+    radial-gradient(32% 40% at 1% 74%, var(--erp-aurora-edge), transparent 78%),
+    /* —— 四角主色斑 —— */
+    radial-gradient(50% 46% at 22% 0%, var(--erp-aurora-rose), transparent 74%),
+    radial-gradient(52% 48% at 86% 4%, var(--erp-aurora-amber), transparent 74%),
+    radial-gradient(58% 52% at 100% 72%, var(--erp-aurora-teal), transparent 76%),
+    radial-gradient(52% 48% at 18% 100%, var(--erp-aurora-mint), transparent 74%),
+    /* —— 中间结构斑：画面中心不能是一片白 —— */
+    radial-gradient(40% 42% at 56% 36%, var(--erp-aurora-rose-2), transparent 74%),
+    radial-gradient(42% 44% at 74% 56%, var(--erp-aurora-teal-2), transparent 74%),
+    radial-gradient(38% 38% at 42% 20%, var(--erp-aurora-amber-2), transparent 72%),
+    radial-gradient(38% 38% at 36% 68%, var(--erp-aurora-mint-2), transparent 72%),
+    radial-gradient(34% 34% at 10% 50%, var(--erp-aurora-mint-2), transparent 72%),
+    radial-gradient(34% 34% at 92% 34%, var(--erp-aurora-rose-2), transparent 72%),
+    radial-gradient(32% 30% at 60% 90%, var(--erp-aurora-teal-2), transparent 72%),
+    /* —— 整屏线性色场（最底层，铺满视口）—— */
+    linear-gradient(
+      122deg,
+      var(--erp-aurora-wash-1) 0%,
+      var(--erp-aurora-wash-2) 25%,
+      var(--erp-aurora-wash-3) 50%,
+      var(--erp-aurora-wash-4) 75%,
+      var(--erp-aurora-wash-1) 100%
+    );
+}
+
+/*
+ * ★ body 不吃背景。
+ *   ⚠️ 这里必须比 glass.scss / erp.scss 里的 body 底色规则更「晚」也「更重」：
+ *     - 晚：aurora.scss 在 erp.scss 之后引入；
+ *     - 重：带 html 前缀（元素选择器多一个）+ !important，
+ *       压掉 scoped 布局里写死的 #f6f8f9。
+ */
+html body {
+  background-color: transparent !important;
+  background-image: none !important;
+  background-attachment: scroll !important;
+}
+
+/* 纵向 / 横向布局的内容列：透出 html 的渐变 */
+body .erp-layout-wrapper .layout-container-vertical .erp-main,
+body .erp-layout-wrapper .layout-container-horizontal .erp-main {
+  background: transparent !important;
+}
+
+/* 内容白面板：改成透明，让底板露出来 */
+body .erp-layout-wrapper .layout-container-vertical .erp-main .app-main-container,
+body .erp-layout-wrapper .layout-container-horizontal .main-padding .app-main-container {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* ============================================================
+ * 3. 毛玻璃卡片（页面级）
+ * ========================================================== */
+
+/*
+ * ★ .erp-glass-card —— 内容卡片用的毛玻璃面板。
+ *   结构：
+ *     本体     半透明白底 + backdrop-filter 模糊/增饱和 + 1px 高光描边
+ *     ::before 环境光层（主色染色的径向渐变 + 斜向镜面光泽），z-index:-1
+ *     ::after  顶部一道折射高光（玻璃的「厚度」）
+ *
+ *   ⚠️ isolation: isolate —— 让 ::before 的 z-index:-1 只在本卡片内生效，
+ *      不会掉到页面背景层去。
+ */
+.erp-glass-card {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--erp-glass-card-border);
+  border-radius: var(--erp-glass-card-radius);
+  background-color: var(--erp-glass-card-bg);
+  box-shadow:
+    var(--erp-glass-card-shadow),
+    inset 0 1px 0 var(--erp-glass-card-edge),
+    inset 0 -1px 0 rgba(38, 51, 84, 0.04);
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  }
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image:
+      radial-gradient(86% 116% at 0% 0%, var(--erp-card-glow), transparent 48%),
+      linear-gradient(
+        138deg,
+        rgba(255, 255, 255, 0.5) 0%,
+        rgba(255, 255, 255, 0.06) 46%,
+        transparent 74%
+      );
+  }
+
+  /* 卡片头部：分隔线改成半透明的墨色，跟玻璃融在一起但仍能看清层次 */
+  .el-card__header {
+    border-bottom-color: rgba(38, 51, 84, 0.1);
+  }
+
+  /* 描述表格（系统信息）：底下垫一层薄白，保证表格文字对比度 */
+  .el-descriptions {
+    border-radius: 12px;
+    background-color: rgba(255, 255, 255, 0.5);
+  }
+
+  /*
+   * ★ A3：卡片里的「生硬实线」全部柔化。
+   *   Element 的 el-descriptions（border 模式）默认给每一格画 1px 实线边框，
+   *   在玻璃上像贴了一张表格贴纸 —— 这里换成极淡的墨色，
+   *   **行分隔线仍然保留**（那是读表需要的，不是装饰）。
+   */
+  .el-descriptions {
+    .el-descriptions__cell {
+      border-color: rgba(38, 51, 84, 0.09) !important;
+    }
+
+    .el-descriptions__label {
+      background-color: rgba(255, 255, 255, 0.58) !important;
+      color: var(--erp-aurora-ink);
+      font-weight: 600;
+    }
+
+    .el-descriptions__content {
+      background-color: rgba(255, 255, 255, 0.42) !important;
+      color: var(--erp-aurora-ink);
+    }
+  }
+
+  /* 卡片内的 el-divider：实线换成一道渐隐的高光 */
+  .el-divider--horizontal {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(38, 51, 84, 0.12),
+      transparent
+    );
+
+    .el-divider__text {
+      background-color: transparent;
+    }
+  }
+}
+
+/*
+ * ★ 主色按钮：极轻渐变（135°，从 light-2 过渡到主色）。
+ *   ⚠️ 必须排除 plain / text / link 三种形态 ——
+ *      它们靠 --el-button-bg-color 铺浅色底，叠上渐变会变成「浅底 + 彩色块」。
+ */
+.el-button--primary:not(.is-plain):not(.is-text):not(.is-link) {
+  background-image: linear-gradient(
+    135deg,
+    var(--el-color-primary-light-2) 0%,
+    var(--el-color-primary) 100%
+  );
+}
+
+.el-button--primary:not(.is-plain):not(.is-text):not(.is-link):hover {
+  background-image: linear-gradient(
+    135deg,
+    var(--el-color-primary-light-1) 0%,
+    var(--el-color-primary-light-3) 100%
+  );
+}
+
+/* 不支持 backdrop-filter 的浏览器 → 回落成实心白底（绝不留透明） */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .erp-glass-card {
+    background-color: var(--erp-glass-card-bg-strong);
+  }
+}
+
+/* 系统开启「减弱透明度」→ 同样回落实心 */
+@media (prefers-reduced-transparency: reduce) {
+  .erp-glass-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: var(--erp-glass-card-bg-strong);
+  }
+}
+
+/* ============================================================
+ * 4. 首页大标题区（Hero）
+ * ========================================================== */
+
+.erp-hero {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  overflow: hidden;
+  margin-bottom: 20px;
+  padding: 28px 32px;
+  border: 1px solid var(--erp-glass-card-border);
+  border-radius: var(--erp-glass-card-radius);
+  background-color: rgba(255, 255, 255, 0.62);
+  box-shadow:
+    var(--erp-glass-card-shadow),
+    inset 0 1px 0 var(--erp-glass-card-edge);
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  }
+
+  /* 两团低透明度的柔光斑（装饰，不抢内容） */
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    border-radius: 50%;
+    pointer-events: none;
+    filter: blur(6px);
+  }
+
+  &::before {
+    top: -80px;
+    right: -40px;
+    width: 300px;
+    height: 300px;
+    background: radial-gradient(circle, rgba(var(--el-color-primary-rgb), 0.16), transparent 68%);
+  }
+
+  &::after {
+    bottom: -120px;
+    left: 24%;
+    width: 280px;
+    height: 280px;
+    background: radial-gradient(circle, var(--erp-aurora-mint), transparent 68%);
+  }
+
+  &__eyebrow {
+    margin: 0 0 10px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--erp-aurora-ink-soft);
+    text-transform: uppercase;
+  }
+
+  /* ★ 大标题：clamp 让它在 1280~1920 之间都保持合适的层级 */
+  &__title {
+    margin: 0;
+    font-size: clamp(26px, 2.6vw, 40px);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--erp-aurora-ink);
+  }
+
+  &__sub {
+    max-width: 62ch;
+    margin: 10px 0 0;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--erp-aurora-ink-soft);
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  &__chip {
+    padding: 3px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.6);
+    font-size: 12px;
+    color: var(--erp-aurora-ink-soft);
+  }
+}

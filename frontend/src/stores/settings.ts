@@ -16,8 +16,24 @@ const { tabsBar, logo, layout, header, themeBar } = defaultSettings
  *   用它覆盖默认的 tabsBar / layout / header；
  *   写入 localStorage 的动作在 `ErpTheme` 组件里，不在本 store，
  *   所以这里**只读不写**，与原 Vuex 完全一致。
+ *
+ * ★ 容错：老版本存的 JSON 可能是坏数据 / 非对象 ——
+ *   这里直接 JSON.parse 会把整个应用炸掉（store 是启动时加载的）。
+ *   解析失败一律退回空对象，让应用照常启动。
  */
-const theme = JSON.parse(localStorage.getItem('erp-theme') || 'null') || ''
+function readStoredTheme(): Record<string, any> {
+  try {
+    const raw = localStorage.getItem('erp-theme')
+    if (!raw) return {}
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    return parsed as Record<string, any>
+  } catch {
+    return {}
+  }
+}
+
+const theme = readStoredTheme()
 
 export interface SettingsState {
   /** 是否显示多标签页 */

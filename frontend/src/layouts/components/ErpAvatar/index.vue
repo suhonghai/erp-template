@@ -1,5 +1,9 @@
 <template>
-  <el-dropdown @command="handleCommand" trigger="click">
+  <el-dropdown
+    @command="handleCommand"
+    trigger="click"
+    popper-class="erp-avatar-dropdown"
+  >
     <div
       class="avatar-container"
       :class="{ 'horizontal-layout': isHorizontalLayout }"
@@ -181,7 +185,12 @@ const logout = async () => {
       overflow: hidden;
       border: 2px solid rgba(255, 255, 255, 0.3);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      /* ★ 主题联动：取 Element 的主色变量 —— 主题系统 applyPrimaryColor()
+       *   把它写在 :root 的 inline style 上，所以切主题时这里自动跟着变
+       *   （实测：默认 rgb(66, 99, 235) → 绿荫草场 rgb(0, 185, 107)）。
+       *   加个过渡，切换主题时圆圈是"化"过去的，不会硬跳一下。 */
       background-color: var(--el-color-primary);
+      transition: background-color 0.25s ease;
       color: #fff;
       font-weight: 600;
       font-size: 15px;
@@ -235,27 +244,31 @@ const logout = async () => {
   .dropdown-header {
     display: flex;
     align-items: center;
-    padding: 16px;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-    background: linear-gradient(135deg, #409EFF 0%, #69C0FF 100%);
+    padding: 10px 12px;
+    /* 渐变更克制：主色 → light-3，不再抢整个弹窗的视觉重心 */
+    background: linear-gradient(135deg, var(--el-color-primary) 0%, var(--el-color-primary-light-3) 100%);
     border-radius: 12px 12px 0 0;
     color: white;
+    /* 头尾一体：不画硬分隔线，用一条极淡的内阴影过渡到菜单区 */
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.18);
 
     /* ★ dropdown-header 是蓝色渐变底，头像用半透明白底 + 白字 */
     .header-avatar {
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 52px;
-      height: 52px;
+      box-sizing: border-box;
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
       border-radius: 50%;
       overflow: hidden;
       border: 2px solid rgba(255, 255, 255, 0.35);
-      margin-right: 12px;
+      margin-right: 10px;
       background-color: rgba(255, 255, 255, 0.25);
       color: #fff;
       font-weight: 600;
-      font-size: 20px;
+      font-size: 15px;
       line-height: 1;
       user-select: none;
 
@@ -268,27 +281,71 @@ const logout = async () => {
 
     .header-info {
       flex: 1;
+      min-width: 0;
 
       .header-username {
-        font-size: 16px;
+        font-size: 14px;
         font-weight: 600;
-        margin-bottom: 4px;
+        line-height: 1.25;
+        margin-bottom: 1px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
 
       .header-email {
         font-size: 12px;
-        opacity: 0.8;
+        line-height: 1.3;
+        opacity: 0.85;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
     }
   }
 
-  .dropdown-item {
+  /* ★ ★ el-dropdown-item 的根节点不是 <li>，而是 el-roving-focus-item，
+   *     Vue 的 scoped 样式只把 data-v-xxx 打在**组件根元素**上，
+   *     中间这层组件 → 最后的 <li class="dropdown-item el-dropdown-menu__item">
+   *     上没有 data-v-xxx。
+   *     → 之前写的 `.dropdown-item { ... }` 编译成 `.dropdown-item[data-v-xxx]`，
+   *        永远匹配不上，是一段**死代码**：真正生效的只有 Element Plus 的
+   *        `.el-dropdown-menu__item`（line-height:22px / padding:5px 16px）。
+   *     所以这里必须用 :deep() 去掉对 data-v 的要求。
+   *
+   *     ★ 高亮背景要「铺满整行」的正解不是调 line-height，而是：
+   *       背景画在 li 自己的盒子上 → 只要 li 是 block 级、宽度撑满、
+   *       min-height 固定，行盒（文字）多高都不影响背景覆盖整个 padding box。
+   *       之前那种「只盖住上半截」是行盒与绘制区对不齐造成的观感错觉。 */
+  :deep(.dropdown-item) {
     display: flex;
     align-items: center;
-    padding: 6px 12px;
+    justify-content: flex-start;
+    gap: 6px;
+    box-sizing: border-box;
+    /* 撑满菜单宽度 → 高亮背景左右也铺到头 */
+    width: 100%;
+    /* 两个菜单项高度一致，且都留出足够的呼吸空间 */
+    min-height: 40px;
+    /* 1.4 而不是 1：中文在 1em 行盒里会顶到行盒边缘 */
+    line-height: 1.4;
+    padding: 0 12px;
     transition: background-color 0.2s;
 
+    &:hover,
+    &:focus {
+      /* 自己画一层高亮：保证背景由 li 自己绘制，铺满整个 padding box */
+      background-color: var(--el-color-primary-light-9);
+      color: var(--el-color-primary);
+    }
+
     &.logout-item {
+      color: #f56c6c;
+    }
+
+    /* 退出登录 hover 时保持红色，别被主题色盖掉 */
+    &.logout-item:hover,
+    &.logout-item:focus {
       color: #f56c6c;
     }
   }
@@ -318,7 +375,10 @@ const logout = async () => {
 }
 
 // 隐藏下拉菜单箭头
-:deep() .popper__arrow {
+// ★ popper 被 teleport 到 body，scoped 的 :deep() 匹配不到它 → 必须用 :global()
+//   且限定在 .erp-avatar-dropdown（popper-class）里，避免影响全站其它 tooltip/popper
+:global(.erp-avatar-dropdown .el-popper__arrow),
+:global(.erp-avatar-dropdown .popper__arrow) {
   display: none !important;
 }
 </style>

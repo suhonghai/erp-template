@@ -215,9 +215,12 @@ nextTick(() => {
         @include fix-header;
       }
 
+      /* ★ A2：横向布局的标签栏外层 —— 原来是纯白底 + 投影，
+         在底板渐变上就是「贴了一条白胶带」。改成透明，
+         让渐变从顶栏一路流到内容区。 */
       .tag-view-show {
-        background: $base-color-white;
-        box-shadow: $base-box-shadow;
+        background: transparent;
+        box-shadow: none;
       }
 
       .nav-container {
@@ -230,7 +233,9 @@ nextTick(() => {
         .app-main-container {
           margin-top: $base-padding;
           margin-bottom: $base-padding;
-          background: $base-color-white;
+          /* ★ A2：内容白面板改成透明 —— 白底会把底板渐变整块挡掉，
+             顶部/底部看起来就是两条白横带。 */
+          background: transparent;
         }
       }
     }
@@ -274,7 +279,9 @@ nextTick(() => {
 
           left: $base-left-menu-width;
           width: $base-right-content-width;
-          box-shadow: $base-box-shadow;
+          /* ★ A2：顶部固定栏的下沿投影改成一道渐隐的柔影 ——
+             实心投影会在渐变上切出一条横线。 */
+          box-shadow: 0 8px 20px rgba(24, 34, 58, 0.06);
           transition: $base-transition;
         }
 
@@ -290,7 +297,8 @@ nextTick(() => {
         .app-main-container {
           width: calc(100% - #{$base-padding} - #{$base-padding});
           margin: $base-padding auto;
-          background: $base-color-white;
+          /* ★ A2：同上 —— 内容白面板透明化，渐变上下贯通。 */
+          background: transparent;
           border-radius: $base-border-radius;
         }
       }

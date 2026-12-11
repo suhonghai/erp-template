@@ -276,7 +276,7 @@ const { form, registerRules } = toRefs(state);
   font-size: 14px;
 
   .terms-link {
-    color: #409eff;
+    color: var(--el-color-primary);
     text-decoration: none;
     margin-left: 5px;
 
@@ -293,11 +293,11 @@ const { form, registerRules } = toRefs(state);
   font-size: 16px;
   font-weight: 500;
   letter-spacing: 1px;
-  background: linear-gradient(90deg, #409eff 0%, #007aff 100%);
+  background: linear-gradient(90deg, var(--el-color-primary) 0%, var(--el-color-primary-light-2) 100%);
   border: none;
 
   &:hover {
-    background: linear-gradient(90deg, #007aff 0%, #409eff 100%);
+    background: linear-gradient(90deg, var(--el-color-primary-light-2) 0%, var(--el-color-primary) 100%);
   }
 
   &:disabled {
@@ -312,7 +312,7 @@ const { form, registerRules } = toRefs(state);
   color: #606266;
 
   .back-to-login {
-    color: #409eff;
+    color: var(--el-color-primary);
     text-decoration: none;
     margin-left: 5px;
 

@@ -1,13 +1,53 @@
-// 引入Element Plus样式
-@import "element-plus/dist/index.css";
+/*
+ * ★ Element Plus 主题变量覆盖层。
+ *   ⚠️ 本文件**不再**自己 import element-plus/dist/index.css ——
+ *      那份样式由 src/plugins/index.ts 统一引入；这里必须排在它**之后**，
+ *      否则本文件的 :root 会被 Element 自带的 :root（--el-color-primary:#409eff）盖掉。
+ *      （之前这个文件是"孤儿"—— 全项目没有任何地方 import 它，
+ *        所以主题变量其实一直没生效，主色才会一直是默认蓝。）
+ *   ⚠️ light-1…light-9 / dark-2 必须一起改：
+ *      Element 的 :root 里写死了基于 #409eff 的浅色档，
+ *      只改 --el-color-primary 的话，hover 态 / 浅色标签 / 表头底色还是旧蓝。
+ */
 
-// 自定义Element Plus主题变量
+/*
+ * ★ 品牌主色：柔光靛蓝 #4263eb
+ *   - 白字对比度 ≈ 4.98:1（primary 按钮上的白字可读，符合 WCAG AA）
+ *   - 派生色按 Element Plus 源码规则算：
+ *       light-N = 主色与白色按 N*10% 混合
+ *       dark-2  = 主色与黑色按 20% 混合
+ *     ⚠️ 必须把 light-1…light-9 一起换掉 —— Element 的 :root 里写死了
+ *        基于 #409eff 的浅色档，只改 --el-color-primary 的话，
+ *        hover 态 / 浅色标签 / 表头底色还会残留旧蓝。
+ *   - 启动时的 inline style 由 src/utils/theme.ts 的 applyPrimaryColor 同步，
+ *     两边数值一致 → 首屏不闪色。
+ */
 :root {
-  --el-color-primary: #409eff;
-  --el-color-success: #67c23a;
-  --el-color-warning: #e6a23c;
-  --el-color-danger: #f56c6c;
-  --el-color-error: #f56c6c;
-  --el-color-info: #909399;
-}
+  --el-color-primary: #4263eb;
+  --el-color-primary-rgb: 66, 99, 235;
+  --el-color-primary-light-1: #5573ed;
+  --el-color-primary-light-2: #6882ef;
+  --el-color-primary-light-3: #7b92f1;
+  --el-color-primary-light-4: #8ea1f3;
+  --el-color-primary-light-5: #a1b1f5;
+  --el-color-primary-light-6: #b3c1f7;
+  --el-color-primary-light-7: #c6d0f9;
+  --el-color-primary-light-8: #d9e0fb;
+  --el-color-primary-light-9: #eceffd;
+  --el-color-primary-dark-2: #354fbc;
 
+  /* 语义色：同样降到低饱和，避免整页被高饱和色块切割 */
+  --el-color-success: #3fa87b;
+  --el-color-warning: #e0a04a;
+  --el-color-danger: #e8697d;
+  --el-color-error: #e8697d;
+  --el-color-info: #8b93a7;
+
+  /* 圆角：4px → 10px，整体从「直角工具」变成「柔和工具」 */
+  --el-border-radius-base: 10px;
+  --el-border-radius-small: 8px;
+  --el-border-radius-round: 20px;
+
+  /* 菜单选中态文字：底色是主色，文字必须是白的（否则主色压主色=看不见） */
+  --el-menu-active-text-color: #fff;
+}

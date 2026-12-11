@@ -4,32 +4,33 @@ body {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    width: 18px !important;
-    height: 18px !important;
+    /* ★ B2：18px → 20px。18px 的图标压在 40px 头像和右侧文字旁边显得
+     *   「缩了一号」，跟顶栏的整体体量不配。 */
+    width: 20px !important;
+    height: 20px !important;
     margin: 0 4px !important;
-    color: rgba(0, 0, 0, 0.7) !important;
-    background: rgba(255, 255, 255, 0.6) !important;
-    border: 1px solid rgba(255, 255, 255, 0.8) !important;
-    border-radius: 8px !important;
+    color: rgba(15, 23, 42, 0.72) !important;
+    /* 浅色上下文（侧边栏 / 浅色玻璃顶栏）：柔和的白玻璃方块 */
+    background: rgba(255, 255, 255, 0.55) !important;
+    border: 1px solid rgba(255, 255, 255, 0.72) !important;
+    border-radius: 9px !important;
     cursor: pointer !important;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
     backdrop-filter: blur(10px) !important;
     -webkit-backdrop-filter: blur(10px) !important;
-    font-size: 0.9em !important;
-    background: rgba(255, 255, 255, 0.8) !important;
-    border-color: rgba(255, 255, 255, 1) !important;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.05) !important;
+    font-size: 0.95em !important;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.07) !important;
 
     &:hover {
-      background: rgba(255, 255, 255, 0.8) !important;
-      border-color: rgba(255, 255, 255, 1) !important;
+      background: rgba(255, 255, 255, 0.85) !important;
+      border-color: rgba(255, 255, 255, 0.95) !important;
       transform: translateY(-1px) !important;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.05) !important;
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.1) !important;
     }
 
     &:active {
       transform: translateY(0) !important;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
     }
   }
 
@@ -48,5 +49,33 @@ body {
     height: 18px !important;
     display: flex !important;
     align-items: center !important;
+  }
+}
+
+/*
+ * ★ B2：深色玻璃上下文（横向布局的 ErpTop 顶栏）。
+ *
+ *   浅色玻璃上的白色小方块看着还算「玻璃按钮」，
+ *   但同样的方块放到**深色玻璃**顶栏上，就成了一个个刺眼的白补丁
+ *   （白底 + 深色图标），既抢戏又显得图标小。
+ *
+ *   这里给深色上下文单独一套：透明底 + 浅色图标 + 极淡描边，
+ *   hover 时才浮起一层浅底。
+ *   ★ 选择器多带一层 .erp-glass--dark（特异性 0,3,0 > body .nav-icon 的 0,2,0），
+ *     才能压过上面那条写死的 !important 白底。
+ */
+body .erp-glass--dark {
+  .nav-icon {
+    color: rgba(255, 255, 255, 0.9) !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+    box-shadow: none !important;
+
+    &:hover {
+      color: #ffffff !important;
+      background: rgba(255, 255, 255, 0.18) !important;
+      border-color: rgba(255, 255, 255, 0.32) !important;
+      box-shadow: none !important;
+    }
   }
 }
