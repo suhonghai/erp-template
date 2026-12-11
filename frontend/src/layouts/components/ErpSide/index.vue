@@ -110,6 +110,26 @@ const activeMenu = computed(() => {
         margin: 2px 6px;
         border-radius: 14px;
       }
+
+      /* 折叠态图标必须严格居中 —— 两条都得清：
+       *   ① Element 折叠态自带 padding: 0 20px !important，会把图标顶偏；
+       *   ② 图标自己的 margin-right: 8px 在文字被隐藏后仍然占位，
+       *      两者叠加，图标在胶囊里整体偏左。
+       *   且 .el-menu-item 是 flex 容器，text-align: center 对它无效，
+       *   只能靠 justify-content 居中。
+       *   ★ margin-right 必须带 !important —— 下面 :deep() 块里那条
+       *     .erp-fas-icon { margin-right: 8px } 在源码上更靠后，
+       *     同特异性时后写的赢。 */
+      .el-menu-item,
+      .el-sub-menu__title {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        justify-content: center;
+      }
+
+      .erp-fas-icon {
+        margin-right: 0 !important;
+      }
     }
   }
 
