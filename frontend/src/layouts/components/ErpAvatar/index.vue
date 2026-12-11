@@ -253,7 +253,9 @@ const logout = async () => {
   display: flex;
   align-items: center;
   padding: 12px;
-  background: rgba(255, 255, 255, 0.42);
+  /* ★ 头部也要比「页面卡片」实一档：浮层可能压在深色卡片上，
+   *   0.42 的半透明白会把底色透成灰暗，深墨字跟着发虚。 */
+  background: rgba(255, 255, 255, 0.55);
   color: #232a3d;
   /* 头尾一体：不画硬分隔线，用一条极淡的内阴影过渡到菜单区 */
   box-shadow: inset 0 -1px 0 rgba(38, 51, 84, 0.08);

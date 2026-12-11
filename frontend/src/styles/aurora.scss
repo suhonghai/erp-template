@@ -50,6 +50,9 @@
   /* ---- 玻璃卡片 ---- */
   --erp-glass-card-bg: rgba(255, 255, 255, 0.58);
   --erp-glass-card-bg-strong: rgba(255, 255, 255, 0.82);
+  /* 浮层（GlassPopover）专用底色：比页面卡片更实一档 ——
+   * 浮层可能压在深色内容上，0.58 会把底透成灰暗、文字发虚 */
+  --erp-popover-bg: rgba(255, 255, 255, 0.82);
   --erp-glass-card-border: rgba(255, 255, 255, 0.78);
   --erp-glass-card-edge: rgba(255, 255, 255, 0.92);
   --erp-glass-card-radius: 20px;

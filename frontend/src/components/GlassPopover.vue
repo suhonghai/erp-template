@@ -327,7 +327,12 @@ defineExpose({ open, close, toggle });
   color: #232a3d;
   border: 1px solid var(--erp-glass-card-border);
   border-radius: var(--erp-glass-card-radius);
-  background-color: var(--erp-glass-card-bg);
+  /* ★ 浮层比页面卡片更实一档。
+   *   页面卡片是 0.58 白（压在浅色渐变底板上）；
+   *   而浮层是浮在**任意内容**之上 —— 可能压到深色图表/视频卡片，
+   *   0.58 会把底色透成灰暗、文字跟着发虚（用户截图里就是这么糊的）。
+   *   提到 0.82，玻璃感靠 blur + 1px 高光边 + 多层柔影保留。 */
+  background-color: var(--erp-popover-bg, rgba(255, 255, 255, 0.82));
   box-shadow:
     var(--erp-glass-card-shadow),
     inset 0 1px 0 var(--erp-glass-card-edge),

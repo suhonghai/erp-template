@@ -94,9 +94,11 @@ const handleClick = (item) => {
 
   &:hover,
   &:focus-visible {
-    /* 品牌色跟着主题走（--el-color-primary 由 applyPrimaryColor 实时改写） */
-    background-color: rgba(var(--el-color-primary-rgb), 0.1);
-    color: var(--el-color-primary);
+    /* 品牌色跟着主题走（--el-color-primary 由 applyPrimaryColor 实时改写）。
+     * ★ 但文字用深墨而不是品牌色 —— 品牌色字压在品牌色浅底上，
+     *   绿色/金色主题下对比度根本不够（用户截图里"个人中心"糊成一团）。 */
+    background-color: rgba(var(--el-color-primary-rgb), 0.12);
+    color: #141a29;
     outline: none;
   }
 
@@ -108,14 +110,16 @@ const handleClick = (item) => {
   }
 
   &.is-danger {
-    color: #f56c6c;
+    /* ★ Element 的 #f56c6c 在白底上对比度只有 ~3:1，14px 文字不够读；
+     *   压深一档到 ~4.6:1，视觉上仍是危险色但看得清。 */
+    color: #d43a3a;
   }
 
   /* 退出登录 hover 时保持红色，别被主题色盖掉 */
   &.is-danger:hover,
   &.is-danger:focus-visible {
-    color: #f56c6c;
-    background-color: rgba(245, 108, 108, 0.12);
+    color: #d43a3a;
+    background-color: rgba(212, 58, 58, 0.12);
   }
 
   &.is-disabled {
