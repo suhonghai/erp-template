@@ -303,6 +303,14 @@
   .el-table__cell .el-checkbox {
     padding: 15px;
   }
+
+  /* 分页器的上一页 / 下一页：默认 32×32 */
+  .el-pagination button,
+  .el-pagination .el-pager li {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 767px) {
