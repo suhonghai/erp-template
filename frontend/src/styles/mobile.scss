@@ -21,7 +21,15 @@
 .erp-sheet {
   position: fixed;
   inset: 0;
-  z-index: 3000;
+  /*
+   * ★ z-index 必须是 1999，不能写 3000：
+   *   Element Plus 的浮层（下拉框、日期选择器）是从 2000 开始往上排的，
+   *   面板一旦盖过 2000，面板里的 el-select 展开时，
+   *   下拉框会「被面板挡住」—— 用户看到的就是点了没反应。
+   *   1999 刚好在应用自身的层级（$base-z-index = 999）之上、
+   *   Element 浮层之下。
+   */
+  z-index: 1999;
   display: flex;
   align-items: flex-end;
 

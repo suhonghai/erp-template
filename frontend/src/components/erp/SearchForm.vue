@@ -321,13 +321,15 @@ const keywordField = computed<SearchField | undefined>(() =>
 );
 
 /**
- * 面板里放**全部**字段（含关键词）。
+ * 面板里放**关键词以外**的字段。
  *
- * ★ 为什么关键词也在里面：
- *   面板是「完整筛选条件」的入口，外面那个输入框只是快捷搜索。
- *   两个地方都能改同一个值（共用 form 对象），不会打架。
+ * ★ 关键词只留在外面那个输入框里：
+ *   两边都放一个「关键字」输入框看着重复（用户反馈过），
+ *   外面那个已经能直接输入 + 回车查询了。
  */
-const sheetFields = computed<SearchField[]>(() => props.fields || []);
+const sheetFields = computed<SearchField[]>(() =>
+  props.fields ? props.fields.slice(1) : []
+);
 
 /** 已选条件（关键词之外） */
 const activeChips = computed(() => {
