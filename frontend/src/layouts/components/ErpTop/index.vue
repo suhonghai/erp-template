@@ -116,6 +116,11 @@ onBeforeUnmount(() => {
    *   面板就变成完全透明 → 文字压在浅色背景上，看不清。 */
   width: 100%;
 
+  /* ★ 深色顶栏里的图标走全局变量（styles/nav-icons.scss 里
+   *   .top-container 声明 --erp-nav-ink / --erp-nav-icon-bg 等），
+   *   这里不再重复写死 —— 单一来源，改一处全局生效。
+   *   实测变量继承链是通的（getComputedStyle 能取到 --erp-nav-ink）。 */
+
   .is-pulsing {
     animation: pulse 1s infinite;
   }

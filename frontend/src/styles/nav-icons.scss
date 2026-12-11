@@ -16,9 +16,15 @@ body {
      *   现在默认浅色（深墨图标 + 白玻璃方块），
      *   深色顶栏自己声明 --erp-nav-ink 等变量覆盖。 */
     color: var(--erp-nav-ink, rgba(15, 23, 42, 0.72)) !important;
-    /* 浅色上下文（侧边栏 / 浅色玻璃顶栏）：柔和的白玻璃方块 */
-    background: var(--erp-nav-icon-bg, rgba(255, 255, 255, 0.55)) !important;
-    border: 1px solid var(--erp-nav-icon-border, rgba(255, 255, 255, 0.72)) !important;
+    /* ★ 浅色上下文也是「无底图标」—— 和深色上下文的结构完全一致，
+     *   只有颜色随玻璃面明暗翻转。
+     *   之前浅色这边留了白玻璃方块、深色那边是无底，
+     *   结果同一批按钮在纵向/横向两套布局下长得不一样
+     *   （用户连续两次反馈"跟纵向不一样了"）。
+     *   hover 时才浮起一层浅底 —— 浅色上下文是白底、深色上下文是半透明白，
+     *   由 --erp-nav-icon-hover-bg 决定。 */
+    background: var(--erp-nav-icon-bg, transparent) !important;
+    border: 1px solid var(--erp-nav-icon-border, transparent) !important;
     border-radius: 9px !important;
     cursor: pointer !important;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
