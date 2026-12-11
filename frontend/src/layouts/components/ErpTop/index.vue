@@ -314,9 +314,13 @@ onBeforeUnmount(() => {
  *     必须带 !important（CSS 自定义属性支持 !important）。
  * ============================================================
  */
-/* 外层容器只做「透明通道」：清掉它的 padding/背景/边框/阴影，
- * 否则容器露出的那一圈背景会在浮层下方形成一块灰板（白卡套灰板）。 */
-:global(.el-menu--popup-container) {
+/* 外层容器只做「透明通道」。
+ * ★ 这个 div 上同时挂着 .el-menu--horizontal —— Element 给这个类配了
+ *   background-color: var(--el-menu-bg-color) + border-bottom，
+ *   只写 .el-menu--popup-container（0,1,0）压不住同特异性的那条，
+ *   结果容器自己透出一块灰板垫在浮层下面（白卡套灰板）。
+ *   所以这里用双类选择器（0,2,0）把它彻底按死。 */
+:global(.el-menu--horizontal.el-menu--popup-container) {
   height: auto !important;
   padding: 0 !important;
   border: 0 !important;
@@ -353,11 +357,15 @@ onBeforeUnmount(() => {
   border-radius: 10px !important;
   color: #232a3d !important;
   font-weight: 500;
+}
 
-  /* 图标跟随文字色，别留一圈灰 */
-  .el-icon {
-    color: inherit !important;
-  }
+/* 图标跟随文字色，别留一圈灰。
+ * ★ 必须写成独立的 :global 规则 —— 放进上面那个逗号分隔的 :global() 块里嵌套，
+ *   Vue 的 scoped 编译器会把子选择器错误地提升到外层，
+ *   结果变成「菜单项自身 color: inherit」，把深墨色覆盖掉。 */
+:global(.el-menu--popup .el-menu-item .el-icon),
+:global(.el-menu--popup .el-sub-menu__title .el-icon) {
+  color: inherit !important;
 }
 
 :global(.el-menu--popup .el-menu-item:hover),

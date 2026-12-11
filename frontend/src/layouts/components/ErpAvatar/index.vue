@@ -232,6 +232,13 @@ const logout = async () => {
   }
 }
 
+/* ★ el-dropdown 的内容被 Element 的 el-scrollbar 包着（.el-scrollbar__wrap
+ *   默认 overflow: auto），内容一旦比容器宽就会冒出一条横向滚动条。
+ *   这里兜底关掉横向滚动，纵向滚动保留（菜单多时仍可滚）。 */
+:global(.erp-avatar-dropdown .el-scrollbar__wrap) {
+  overflow-x: hidden !important;
+}
+
 .custom-dropdown {
   /* ★ 浮层统一成极光玻璃材质 —— 和页面上的卡片同一套：
    *   之前的实心白 + 品牌色实心头部，在玻璃底子上像贴了两块不同风格的板。 */
@@ -244,6 +251,9 @@ const logout = async () => {
   background: var(--erp-glass-card-bg);
   padding: 0;
   min-width: 220px;
+  /* 圆角裁切 + 不让内容把弹窗撑出滚动条 */
+  overflow: hidden;
+  box-sizing: border-box;
 
   .dropdown-header {
     display: flex;
@@ -357,8 +367,12 @@ const logout = async () => {
 
   .el-divider {
     /* divider 上下留 8px 时，中间那段空白会露出弹窗底色，
-     * 看起来像凭空多了一个空的输入框。压成一条紧凑的分隔线。 */
+     * 看起来像凭空多了一个空的输入框。压成一条紧凑的分隔线。
+     * ★ width 必须改回 auto —— Element 的 .el-divider--horizontal 是
+     *   width: 100%，再叠左右 margin 就会超出容器 24px，
+     *   而弹窗外面套着 el-scrollbar，于是直接冒出一条横向滚动条。 */
     margin: 2px 12px !important;
+    width: auto !important;
     border-top-color: rgba(38, 51, 84, 0.08) !important;
   }
 }
