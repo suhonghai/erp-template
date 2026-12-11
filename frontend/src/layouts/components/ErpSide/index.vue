@@ -1,13 +1,29 @@
 <template>
   <el-scrollbar
-    :class="{ 'is-collapse': collapse }"
+    :class="{
+      'is-collapse': menuCollapsed,
+      'is-drawer': isDrawer,
+      'is-drawer-open': drawerOpen,
+    }"
     class="side-container erp-glass erp-glass--side"
   >
+    <!-- ★ 手机/平板：抽屉顶部的标题 + 关闭按钮（电脑版不渲染） -->
+    <div v-if="isDrawer" class="side-drawer__head">
+      <span class="side-drawer__title">导航菜单</span>
+      <button
+        type="button"
+        class="side-drawer__close"
+        aria-label="关闭菜单"
+        @click="closeMobileMenu"
+      >
+        <Close />
+      </button>
+    </div>
     <erp-logo />
     <el-menu
       active-text-color="#ffffff"
       background-color="transparent"
-      :collapse="collapse"
+      :collapse="menuCollapsed"
       :collapse-transition="false"
       :default-active="activeMenu"
       :default-openeds="defaultOpens"
@@ -25,12 +41,14 @@
 // ★ Vite 迁移改造点：variables.scss 只有 scss 变量、没有实际样式输出，
 // Vite 对「无 CSS 输出」的模块不会导出 default，这里改成副作用导入
 import "@/styles/variables.scss";
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { useRoute } from "vue-router";
 import { defaultOopeneds } from "@/config";
+import { Close } from "@element-plus/icons-vue";
 // ★ ERP 模板改造点：Vuex → Pinia
 import { useSettingsStore } from "@/stores/settings";
 import { useRoutesStore } from "@/stores/routes";
+import { useViewport } from "@/components/erp/useViewport";
 
 defineOptions({
   name: "ErpSide",
@@ -39,8 +57,21 @@ defineOptions({
 const settingsStore = useSettingsStore();
 const routesStore = useRoutesStore();
 const route = useRoute();
+const { isDrawer } = useViewport();
 
 const collapse = computed(() => settingsStore.collapse);
+/**
+ * ★ 抽屉布局（≤1023）时侧栏不再是「图标窄条」——
+ *   抽屉拉出来要能看清每一条菜单（和电脑展开态一样）。
+ *   所以「折叠成窄条」只在电脑端生效。
+ */
+const menuCollapsed = computed(() => collapse.value && !isDrawer.value);
+const drawerOpen = computed(
+  () => isDrawer.value && settingsStore.mobileMenuOpen
+);
+
+const closeMobileMenu = () => settingsStore.closeMobileMenu();
+
 const routes = computed(() => routesStore.routes);
 
 const defaultOpens = computed(() => {
@@ -55,6 +86,14 @@ const activeMenu = computed(() => {
   }
   return path;
 });
+
+// 换页之后自动收起抽屉（手机上选完菜单应该直接看到内容）
+watch(
+  () => route.fullPath,
+  () => {
+    if (isDrawer.value) closeMobileMenu();
+  }
+);
 </script>
 
 <style lang="scss" scoped>
@@ -289,6 +328,98 @@ const activeMenu = computed(() => {
       .erp-fas-icon {
         color: #ffffff !important;
       }
+    }
+  }
+}
+
+/*
+ * ============================================================
+ * ★ 手机 / 平板（≤1023px）：侧边栏变「抽屉」
+ *
+ *   桌面端侧栏是常驻的一列（占 240px）。手机宽只有 375px，
+ *   常驻侧栏会把内容挤到只剩 135px —— 所以 ≤1023 时：
+ *     - 侧栏默认滑出屏幕（translateX(-100%)）
+ *     - 顶栏汉堡按钮点开后滑进来（.is-drawer-open）
+ *     - 上面盖一层遮罩（layouts/index.vue 的 .mask），点遮罩收起
+ *   ★ 电脑版（>1023）完全不受影响 —— 这段全部在媒体查询里。
+ * ============================================================
+ */
+@media (max-width: 1023px) {
+  .side-container {
+    /* !important：压过上面 .side-container.is-collapse 的窄条宽度 */
+    width: 268px !important;
+    max-width: 84vw;
+    height: 100vh;
+    height: 100dvh;
+    transform: translateX(-100%);
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: none;
+    border-right: 0;
+
+    &.is-drawer-open {
+      transform: translateX(0);
+      box-shadow: 12px 0 34px rgba(24, 34, 58, 0.2);
+    }
+
+    /* 抽屉里每一条菜单都要够高（≥44px），文字不挤 */
+    :deep() {
+      .el-menu-item,
+      .el-sub-menu__title:not(.erp-collapse-trigger) {
+        height: 46px;
+        line-height: 46px;
+        margin: 2px 10px;
+        border-radius: 12px;
+      }
+
+      /* 抽屉顶部的 logo 链接：原来只有 19px 高，手指点不准 */
+      .logo-container-vertical a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+      }
+    }
+  }
+
+  /* 抽屉顶部：标题 + 关闭按钮 */
+  .side-drawer__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 52px;
+    padding: 0 12px 0 16px;
+    border-bottom: 1px solid rgba(38, 51, 84, 0.08);
+  }
+
+  .side-drawer__title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--erp-side-ink-strong);
+    letter-spacing: 0.5px;
+  }
+
+  /* 关闭按钮的可点范围必须 ≥44×44 */
+  .side-drawer__close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--erp-side-ink-soft);
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+
+    &:hover {
+      background: var(--erp-side-hover-bg);
+      color: var(--erp-side-ink-strong);
+    }
+
+    svg {
+      width: 18px;
+      height: 18px;
     }
   }
 }

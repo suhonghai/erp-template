@@ -1,17 +1,59 @@
 <template>
   <div class="nav-container erp-glass">
     <el-row :gutter="15">
-      <el-col :lg="12" :md="12" :sm="12" :xl="12" :xs="4">
+      <el-col :lg="12" :md="12" :sm="12" :xl="12" :xs="8">
         <div class="left-panel">
+          <!--
+            ★ 手机/平板：抽屉菜单按钮。
+              电脑版（>1023）隐藏 —— 侧边栏本来就常驻，不需要。
+            ★ 用真 <button> 而不是图标组件：可点范围能撑到 44×44，
+              键盘也能 Tab 到（图标组件只是个 <i>）。
+          -->
+          <button
+            type="button"
+            class="nav-icon erp-drawer-toggle"
+            aria-label="打开菜单"
+            title="菜单"
+            @click="toggleMobileMenu"
+          >
+            <!--
+              自绘的「三横线」汉堡按钮：
+              Element 的 Menu 图标是 4 个方块（看着像应用宫格），
+              用来表示「侧边菜单」容易被认成「切换布局」。
+            -->
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <line x1="4" y1="7" x2="20" y2="7" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="17" x2="20" y2="17" />
+            </svg>
+          </button>
+
+          <!--
+            ★ 抽屉布局：侧边栏收进抽屉了，顶栏补一个 logo，
+              否则手机上打开的第一屏连「这是哪个系统」都看不到。
+          -->
+          <router-link to="/" class="erp-nav__brand" aria-label="ERP 管理后台">
+            <img class="erp-nav__brand-logo" src="@/assets/logo.png" alt="" />
+          </router-link>
+
           <component
             :is="collapse ? 'DArrowRight' : 'DArrowLeft'"
-            class="nav-icon"
+            class="nav-icon fold-unwind"
             @click="handleCollapse"
           />
           <erp-breadcrumb class="hidden-xs-only" />
         </div>
       </el-col>
-      <el-col :lg="12" :md="12" :sm="12" :xl="12" :xs="20">
+      <el-col :lg="12" :md="12" :sm="12" :xl="12" :xs="16">
         <div class="right-panel">
           <erp-full-screen @refresh="refreshRoute" />
           <erp-theme class="hidden-xs-only" />
@@ -43,6 +85,11 @@ const pulse = ref(false);
 let timeOutID = null;
 
 const collapse = computed(() => settingsStore.collapse);
+
+/** 手机/平板：抽屉菜单开合 */
+const toggleMobileMenu = () => {
+  settingsStore.toggleMobileMenu();
+};
 
 const handleCollapse = () => {
   settingsStore.changeCollapse();
@@ -79,6 +126,86 @@ onBeforeUnmount(() => {
     justify-items: center;
     height: $base-nav-bar-height;
     gap: 8px; /* 折叠按钮与面包屑之间的间距 */
+  }
+
+  /*
+   * ★ 手机/平板（≤1023）：抽屉菜单按钮
+   *   电脑版隐藏（侧边栏常驻，用不到）。
+   *   可点范围 44×44 —— 手指点得准。
+   */
+  .erp-drawer-toggle {
+    /* ★ 必须 !important：全局 nav-icons.scss 里 `.nav-icon { display: flex !important }`
+     *   会把这个按钮在电脑版也显示出来。 */
+    display: none !important;
+    align-items: center;
+    justify-content: center;
+    width: 44px !important;
+    height: 44px !important;
+    /* ★ flex: 0 0 44px —— 不许被父容器压扁。
+     *   左侧栏在 375 宽下只有 ~94px（还要扣掉 el-row 的 15px gutter），
+     *   按钮默认 flex-shrink:1 会被挤到只剩图标宽（实测 22×44），
+     *   看起来就是「一个小方块贴着 logo」。 */
+    flex: 0 0 44px;
+    margin: 0 !important;
+    padding: 0;
+    border-radius: 12px !important;
+    cursor: pointer;
+
+    svg {
+      width: 20px;
+      height: 20px;
+      /* 顶栏的 button svg 默认是蓝色底（Element 风格），这里跟其他图标一致 */
+      padding: 0 !important;
+      border-radius: 0;
+      background: transparent !important;
+      color: inherit !important;
+      fill: currentColor !important;
+    }
+  }
+
+  /* 抽屉布局的顶栏 logo（电脑版隐藏） */
+  .erp-nav__brand {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    /* 同上：logo 也要 44×44 的可点范围，而且不许被压扁 */
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    margin-right: 2px;
+    border-radius: 10px;
+    text-decoration: none;
+  }
+
+  .erp-nav__brand-logo {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+  }
+
+  @media (max-width: 1023px) {
+    .erp-drawer-toggle {
+      display: flex !important;
+    }
+
+    /* 抽屉模式下不再需要「折叠成窄条」 */
+    .fold-unwind {
+      display: none !important;
+    }
+
+    .erp-nav__brand {
+      display: flex;
+    }
+
+    /*
+     * ★ 面包屑在抽屉布局下藏起来：
+     *   ① 它在 375~1023 之间只有一两级，字号很小，按不准；
+     *   ② 当前页在标签栏（标签页）里已经写着，重复一遍反而挤；
+     *   ③ 完整的面包屑在抽屉里能看到（菜单树就是完整层级）。
+     */
+    .breadcrumb-container {
+      display: none !important;
+    }
   }
 
   .right-panel {

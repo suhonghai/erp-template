@@ -43,4 +43,28 @@
       color: #999;
     }
   }
+
+  /*
+   * ★ 手机端：广告条不显示。
+   *
+   *   这条 30px 的轮播广告在手机上既占位置又点不准（可点范围 30px < 44px），
+   *   而且它是模板作者的推广位 —— ERP 交付物里本来就不该带（同一个道理，
+   *   早前的 GitHub 角标也已经删掉了）。
+   */
+  @media (max-width: 767px) {
+    .erp-ad {
+      display: none;
+    }
+  }
+
+  /*
+   * ★ 平板（≤1023）：广告条留着，但**外层不再是可点区域** ——
+   *   真正能点的是里面的 <a>；外层挂着 cursor:pointer 的话，
+   *   整条 30px 高的横条会被当成「一个 30px 高的按钮」，手指按不准。
+   */
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .erp-ad {
+      cursor: default;
+    }
+  }
 </style>

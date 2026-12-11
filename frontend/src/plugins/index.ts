@@ -16,6 +16,10 @@ import "@/styles/aurora.scss";
 //   必须在 element-plus 之后：Element 自带的 .el-popper.is-light 有白底+边框，
 //   同优先级时要靠「后引入」才能压住。
 import "@/styles/glass-popover.scss";
+// ★ 手机 / 平板适配（≤1023px 生效，电脑版不受影响）
+//   底部筛选面板、满屏弹窗、浮层不出屏、44×44 点击区、16px 输入框字号。
+//   必须放在 element-plus 之后：要压过 Element 自带的 .el-dialog / .el-button 规则。
+import "@/styles/mobile.scss";
 import * as ElementPlusIconsVue from "@element-plus/icons-vue";
 import { faToElIcon } from "@/utils/icons";
 import { defineComponent, h, type App, type PropType } from "vue";

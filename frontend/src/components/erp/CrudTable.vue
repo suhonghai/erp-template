@@ -20,6 +20,7 @@
 <template>
   <div class="crud-table">
     <el-table
+      v-if="!isPhone"
       v-loading="loading"
       class="crud-table__table"
       :data="data"
@@ -103,8 +104,149 @@
       </template>
     </el-table>
 
+    <!--
+      ★ 手机端（≤767）：一行表格 → 一张卡片
+      ────────────────────────────────────────────
+      宽表格在手机上只能横着滑，一行看不全也对不上表头。
+      这里把每行排成一张卡：
+        标题区  = 第一列（卡片标题）
+        字段区  = 其余列，逐条「列名：值」
+        操作区  = 该行的操作按钮（占满一行，按钮 ≥44px 高）
+      勾选框放在标题左边（可点范围 ≥44px）。
+      电脑版（>767）完全走上面的 el-table，一行代码都不受影响。
+    -->
+    <div v-else class="crud-table__cards">
+      <article
+        v-for="(row, index) in data"
+        :key="rowKeyValue(row, index)"
+        class="crud-card"
+      >
+        <header class="crud-card__head">
+          <el-checkbox
+            v-if="selection"
+            class="crud-card__check"
+            :model-value="isSelected(row)"
+            @change="toggleSelect(row)"
+          />
+          <div class="crud-card__title">
+            <slot
+              :name="slotName(titleColumn)"
+              :row="row"
+              :column="titleColumn"
+              :value="row[titleColumn.prop]"
+              :index="index"
+            >
+              <el-tag
+                v-if="titleColumn.render === 'status'"
+                :type="statusType(titleColumn, row[titleColumn.prop])"
+                :effect="tagEffect"
+              >
+                {{ statusText(titleColumn, row[titleColumn.prop]) }}
+              </el-tag>
+              <span v-else-if="titleColumn.render === 'index'">
+                {{ index + 1 }}
+              </span>
+              <span v-else>{{ cellText(titleColumn, row) }}</span>
+            </slot>
+          </div>
+        </header>
+
+        <div v-if="cardRows.length" class="crud-card__body">
+          <div
+            v-for="column in cardRows"
+            :key="column.prop"
+            class="crud-card__row"
+          >
+            <span class="crud-card__label">{{ column.label }}</span>
+            <span class="crud-card__value">
+              <slot
+                :name="slotName(column)"
+                :row="row"
+                :column="column"
+                :value="row[column.prop]"
+                :index="index"
+              >
+                <el-tag
+                  v-if="column.render === 'status'"
+                  :type="statusType(column, row[column.prop])"
+                  :effect="tagEffect"
+                >
+                  {{ statusText(column, row[column.prop]) }}
+                </el-tag>
+                <span v-else-if="column.render === 'index'">
+                  {{ index + 1 }}
+                </span>
+                <span v-else>{{ cellText(column, row) }}</span>
+              </slot>
+            </span>
+          </div>
+        </div>
+
+        <footer v-if="actionColumn || (showEdit && canEdit) || (showDelete && canDelete)" class="crud-card__actions">
+          <!-- 有「操作」列时用该列的插槽（页面把行内操作放在这一列里） -->
+          <slot
+            v-if="actionColumn"
+            :name="slotName(actionColumn)"
+            :row="row"
+            :column="actionColumn"
+            :value="row[actionColumn.prop]"
+            :index="index"
+          />
+          <!-- 没有操作列时用内置的编辑 / 删除 -->
+          <template v-else>
+            <el-button
+              v-if="showEdit && canEdit"
+              type="primary"
+              class="crud-card__btn motion-pressable"
+              @click="emit('row-edit', row)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-if="showDelete && canDelete"
+              type="danger"
+              class="crud-card__btn motion-pressable"
+              @click="emit('row-delete', row)"
+            >
+              删除
+            </el-button>
+          </template>
+        </footer>
+      </article>
+
+      <el-empty
+        v-if="!data.length"
+        class="crud-table__empty"
+        :description="emptyText"
+        :image-size="90"
+      />
+    </div>
+
     <div v-if="showPagination" class="crud-table__footer">
+      <!-- 手机端：分页器换成三个大按钮（「上一页 / 第 x / y 页 / 下一页」） -->
+      <div v-if="isPhone" class="crud-table__pager">
+        <button
+          type="button"
+          class="crud-table__pager-btn"
+          :disabled="page <= 1"
+          @click="goPage(page - 1)"
+        >
+          上一页
+        </button>
+        <span class="crud-table__pager-info">
+          第 {{ page }} / {{ pageCount }} 页
+        </span>
+        <button
+          type="button"
+          class="crud-table__pager-btn"
+          :disabled="page >= pageCount"
+          @click="goPage(page + 1)"
+        >
+          下一页
+        </button>
+      </div>
       <el-pagination
+        v-else
         v-model:current-page="innerPage"
         v-model:page-size="innerSize"
         :page-sizes="pageSizes"
@@ -124,7 +266,7 @@
  *   纯展示组件，不自带任何取数逻辑 —— 数据由父页面通过 props 传入。
  *   列内容可用具名插槽覆盖：`<template #col-xxx="{ row, value }">`
  */
-import { computed, type PropType } from "vue";
+import { computed, ref, type PropType } from "vue";
 import { useUserStore } from "@/stores/user";
 import { useViewport } from "./useViewport";
 import type { CrudColumn, TagType } from "./types";
@@ -246,6 +388,14 @@ const props = defineProps({
     type: String as PropType<"dark" | "light" | "plain">,
     default: "light",
   },
+  /**
+   * 手机端卡片里「哪一列当标题」。
+   * 留空 = 第一列。标题列不会在下面的字段区重复出现。
+   */
+  cardTitleProp: {
+    type: String,
+    default: "",
+  },
 });
 
 const emit = defineEmits([
@@ -319,7 +469,7 @@ const slotName = (column: CrudColumn) => {
 /**
  * ★ 操作列的固定方式（见 actionFixed prop）
  */
-const { isCompact } = useViewport();
+const { isCompact, isPhone } = useViewport();
 
 const actionColumnFixed = computed<boolean | string>(() => {
   const value = props.actionFixed;
@@ -328,6 +478,71 @@ const actionColumnFixed = computed<boolean | string>(() => {
   if (value === false) return false;
   return value;
 });
+
+/* ------------------------------------------------------------------
+ * ★ 手机端（≤767）卡片模式
+ * ------------------------------------------------------------------ */
+
+/**
+ * 卡片标题列：指定列优先，否则取第一个「有意义的」列。
+ *
+ * ★ 默认会跳过「序号」列（render: "index"）——
+ *   很多表格第一列就是序号，直接拿它当卡片标题，卡片顶上会写个「1」，
+ *   完全没意义。真正想指定别的列，页面传 cardTitleProp。
+ */
+const titleColumn = computed<CrudColumn>(() => {
+  const list = props.columns || [];
+  if (props.cardTitleProp) {
+    const hit = list.find((c) => c.prop === props.cardTitleProp);
+    if (hit) return hit;
+  }
+  const meaningful = list.find((c) => c.render !== "index") || list[0];
+  return meaningful || ({ prop: "", label: "" } as CrudColumn);
+});
+
+/** 「操作」列（页面把行内操作放在这一列里） */
+const actionColumn = computed<CrudColumn | undefined>(() =>
+  (props.columns || []).find((c) => c.prop === "operation")
+);
+
+/** 卡片字段区：除标题列、操作列以外的所有列 */
+const cardRows = computed<CrudColumn[]>(() => {
+  const list = props.columns || [];
+  return list.filter(
+    (c) => c.prop !== titleColumn.value?.prop && c.prop !== "operation"
+  );
+});
+
+/** 手机端自己维护的选中行（表格在手机端不渲染，el-table 的选中态用不上） */
+const phoneSelected = ref<any[]>([]);
+
+const isSelected = (row: any) => phoneSelected.value.indexOf(row) > -1;
+
+const toggleSelect = (row: any) => {
+  const next = isSelected(row)
+    ? phoneSelected.value.filter((item) => item !== row)
+    : [...phoneSelected.value, row];
+  phoneSelected.value = next;
+  emit("selection-change", next);
+};
+
+/** 行 key：优先用 rowKey 字段，取不到就退回下标 */
+const rowKeyValue = (row: any, index: number) => {
+  const key = row && row[props.rowKey];
+  return key === undefined || key === null ? `row-${index}` : key;
+};
+
+/** 总页数 */
+const pageCount = computed(() =>
+  Math.max(1, Math.ceil((props.total || 0) / (props.size || 10)))
+);
+
+/** 手机端翻页 */
+const goPage = (target: number) => {
+  const next = Math.min(Math.max(1, target), pageCount.value);
+  innerPage.value = next;
+  triggerQuery();
+};
 
 /** 普通单元格文本 */
 const cellText = (column: CrudColumn, row: Record<string, any>) => {
@@ -444,5 +659,133 @@ const handleSelectionChange = (rows: any) => emit("selection-change", rows);
 /* 空态淡入 —— 空数据本身就是一个状态变化，给一点存在感 */
 .crud-table__empty {
   animation: motion-fade-in var(--motion-duration-slow) var(--motion-ease-out) backwards;
+}
+
+/*
+ * ============================================================
+ * ★ 手机端（≤767）卡片样式
+ *
+ *   一行表格 → 一张卡片：
+ *     标题区（勾选框 + 标题）→ 字段区（列名：值）→ 操作区（占满一行）
+ *   尺寸按「手指能点准」来：勾选框和按钮的可点范围都 ≥44px。
+ * ============================================================
+ */
+.crud-table__cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.crud-card {
+  padding: 12px 14px;
+  border: 1px solid rgba(38, 51, 84, 0.1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 4px 14px rgba(24, 34, 58, 0.06);
+}
+
+.crud-card__head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+}
+
+/* 勾选框：可点范围撑到 44×44，但视觉上还是一个小方块 */
+.crud-card__check {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px 0 -6px -10px;
+  flex: 0 0 44px;
+}
+
+.crud-card__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--erp-side-ink-strong);
+  word-break: break-word;
+}
+
+.crud-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.crud-card__row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.crud-card__label {
+  flex: 0 0 64px;
+  font-size: 13px;
+  color: var(--erp-side-ink-soft);
+}
+
+.crud-card__value {
+  flex: 1;
+  min-width: 0;
+  color: var(--erp-side-ink);
+  word-break: break-word;
+}
+
+/* 操作区：按钮占满一行，高度 ≥44px */
+.crud-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(38, 51, 84, 0.08);
+
+  :deep(.el-button) {
+    flex: 1 1 auto;
+    min-height: 44px;
+    margin-left: 0 !important;
+    margin-right: 0;
+  }
+}
+
+/* 手机端分页：上一页 / 第 x / y 页 / 下一页 */
+.crud-table__pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.crud-table__pager-btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgba(38, 51, 84, 0.14);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--erp-side-ink-strong);
+  font-size: 15px;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.crud-table__pager-info {
+  flex: 1;
+  text-align: center;
+  font-size: 14px;
+  color: var(--erp-side-ink-soft);
 }
 </style>

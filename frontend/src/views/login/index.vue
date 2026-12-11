@@ -742,4 +742,216 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
     height: 150px;
   }
 }
+
+/* ============================================================
+ * ★ 手机适配（≤767px）
+ *   电脑版一行没动。手机上：单列全屏、品牌区缩小、输入框 16px/≥44、
+ *   「记住我 / 忘记密码」一行放得下、提交按钮满宽 ≥48、
+ *   底部链接单列排开，另外给动效背景加一层遮罩保证文字可读。
+ * ============================================================ */
+@media screen and (max-width: 767px) {
+  .login-container {
+    // ★ 内容比屏幕高时要能往下滚（原来的 overflow:hidden 会把顶部裁掉）
+    min-height: 100vh;
+    min-height: 100dvh;
+    height: auto;
+    padding: 12px;
+    align-items: flex-start;
+    justify-content: center;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .login-box {
+    width: 100%;
+    max-width: 480px;
+    height: auto;
+    min-height: 0;
+    border-radius: 16px;
+    // ★ 上下居中用 auto 外边距（用 align-items:center 的话，
+    //   内容比屏幕高时顶部会被裁掉且滚不回去）
+    margin-top: auto;
+    margin-bottom: auto;
+  }
+
+  // ★ 表单底色压实：丝绸动效在后面晃，字必须压得住
+  .login-form-container {
+    padding: 24px 16px 20px;
+    min-width: 0;
+    background-color: rgba(4, 20, 15, 0.72);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  // 品牌区缩小
+  .logo-container {
+    margin-bottom: 16px;
+
+    .welcome-text {
+      font-size: 22px;
+      margin-bottom: 6px;
+    }
+
+    .system-title {
+      font-size: 14px;
+    }
+  }
+
+  .login-form {
+    max-width: 100%;
+
+    .el-form-item {
+      margin-bottom: 14px;
+      width: 100%;
+    }
+
+    // 输入框：字号 16px（iPhone 小于 16 会自动放大整页）、高度 ≥44
+    :deep(.el-input) {
+      width: 100%;
+      height: 46px;
+
+      .el-input__wrapper {
+        width: 100%;
+        height: 46px;
+        padding-left: 14px;
+        // 右边给「显示密码」的眼睛让出位置
+        padding-right: 44px;
+        box-sizing: border-box;
+      }
+
+      .el-input__inner {
+        height: 44px;
+        font-size: 16px;
+      }
+    }
+  }
+
+  // 「显示密码」：可点范围撑到 44×44
+  .login-form .show-pwd {
+    top: 1px;
+    right: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+
+  // 验证码图片也要够大（点不准就换不了验证码）
+  .captcha-image {
+    height: 44px;
+  }
+
+  // 「记住我 / 忘记密码」一行放得下
+  .form-actions {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin-bottom: 16px;
+    font-size: 14px;
+
+    .forgot-password {
+      margin-top: 0;
+      // 可点范围 ≥44×44
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 4px;
+    }
+  }
+
+  // 提交按钮：满宽、高 ≥48
+  .login-button {
+    width: 100%;
+    height: 48px;
+    font-size: 16px;
+    margin-top: 4px;
+  }
+
+  // 底部链接：单列排开（提示一行、链接一行）
+  .register-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin-top: 16px;
+    font-size: 14px;
+
+    .create-account {
+      margin-left: 0;
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 12px;
+    }
+  }
+
+  /*
+   * ★ 右侧插图在手机上不整块隐藏 —— 里面的文案（标语 + 副标题）
+   *   是页面上真实存在的内容，直接 display:none 会让手机端「找不到这段字」。
+   *   改成卡片底部的一行小字，保留内容又不抢地方。
+   */
+  .login-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    // 平板那档是 order:-1（横幅在顶），手机上放到卡片底部
+    order: 0;
+    padding: 0 16px 16px;
+    // 跟表单同一层压暗的底，别让流体画布在卡片底部露出一条亮带
+    background-color: rgba(4, 20, 15, 0.72);
+
+    .overlay {
+      position: static;
+      display: flex;
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: center;
+      gap: 8px;
+      padding: 0;
+      background: none;
+
+      .slogan {
+        margin-bottom: 0;
+        font-size: 13px;
+      }
+
+      .description {
+        font-size: 12px;
+      }
+    }
+  }
+}
+/*
+ * ★ 手机 / 平板（≤1023）：可点范围 ≥44×44
+ *
+ *   这几个是「图标 / 文字链接」形态的按钮，本身没有按钮框，
+ *   默认只有 16~32px 高 —— 手机上点不准。
+ *   平板（768~1023）同样要处理：那边也是手指操作。
+ */
+@media screen and (max-width: 1023px) {
+  /* 「显示 / 隐藏密码」的小图标 */
+  .show-pwd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* 「忘记密码?」链接 */
+  .forgot-password {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* 图形验证码（点一下刷新） */
+  .captcha-image {
+    min-height: 44px;
+    height: 44px;
+  }
+}
 </style>

@@ -354,6 +354,28 @@ onUnmounted(() => {
   .erp-hero__stage {
     min-height: 220px;
   }
+
+  /*
+   * ★ 粒子图形的切换指示点：手机上没有鼠标，小横条点不准 ——
+   *   可点范围撑到 44×44，视觉上还是那条小横杠。
+   *   （断点用 768 而不是 767：平板也是手指操作。）
+   */
+  .erp-hero__dots {
+    bottom: 2px;
+    gap: 2px;
+
+    button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+
+      &::after {
+        width: 24px;
+      }
+    }
+  }
 }
 
 /*
@@ -455,6 +477,86 @@ onUnmounted(() => {
     border-radius: 4px;
     background-color: rgba(var(--el-color-primary-rgb), 0.08);
     color: var(--el-color-primary);
+  }
+}
+
+/* ============================================================
+ * ★ 手机适配（≤767px）
+ *   电脑版一行没动，这里只补手机上的排版：
+ *   留白 16px、区块间距 16px、标题层级缩到手机上合适的字号。
+ * ============================================================ */
+@media (max-width: 767px) {
+  /* 左右留白 16px */
+  .erp-home {
+    padding: 16px;
+  }
+
+  /* Hero：留白收紧，别把内容挤成一条缝 */
+  .erp-hero {
+    min-height: 0;
+    gap: 14px;
+    margin-bottom: 16px;
+    padding: 20px 16px;
+  }
+
+  /* 主标题 30px（电脑上是 clamp 的大标题，手机上要收） */
+  .erp-hero__title {
+    font-size: 30px;
+    line-height: 1.25;
+  }
+
+  /* 副标题 15px */
+  .erp-hero__sub {
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  .erp-hero__meta {
+    margin-top: 12px;
+  }
+
+  /* 粒子屏幕压扁一点，把首屏留给文字和入口 */
+  .erp-hero__stage {
+    min-height: 160px;
+    border-radius: 14px;
+  }
+
+  /*
+   * 指示点：手机上没有鼠标，小横条点不准 ——
+   * 可点范围撑到 44×44，视觉上还是那条小横杠。
+   */
+  /* 区块之间 16px，区块标题 20px */
+  .section-card {
+    margin-bottom: 16px;
+  }
+
+  .section-title {
+    font-size: 20px;
+  }
+
+  /* 快捷入口：两列（图标入口），每个格子的可点范围 ≥44×44 */
+  .shortcut {
+    min-height: 96px;
+    padding: 14px 6px;
+    gap: 6px;
+  }
+
+  .shortcut-desc {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  /* 说明列表：手机上字号 14px、行距松一点 */
+  .tips {
+    font-size: 14px;
+    line-height: 1.8;
+  }
+
+  /* 健康状态明细另起一行，别和标签挤在一行里看不清 */
+  .health-detail {
+    display: block;
+    margin-left: 0;
+    margin-top: 4px;
   }
 }
 </style>

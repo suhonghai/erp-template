@@ -20,17 +20,33 @@
             clearable
             class="erp-page__search"
           />
+          <!--
+            ★ 手机端：关键词留在外面，其余条件（菜单类型）收进底部筛选面板。
+              （电脑 / 平板没有这个按钮 —— 那边是行内搜索框。）
+          -->
+          <button
+            v-if="isPhone"
+            type="button"
+            class="erp-filter-toggle erp-page__filter"
+            @click="filterOpen = true"
+          >
+            <Filter class="erp-page__filter-icon" />
+            <span>筛选</span>
+            <span v-if="typeFilter" class="erp-page__filter-count">1</span>
+          </button>
         </div>
       </template>
 
       <!--
         ★ 树形表格：目录 / 菜单 / 按钮 三级
            列随视口裁剪（isMobile / isCompact）：
-           - 手机：只留「菜单名称（类型标签合并进去）」+「操作」；
            - 平板：去掉「组件路径 / 排序」，操作列不 fixed（fixed 会压住路由路径列）；
            - PC  ：完整列 + 操作列 fixed="right"。
+           - 手机：树形表格排成卡片列表（下面的 menu-cards），
+                   子节点用缩进表示层级，父子关系不丢。
       -->
       <el-table
+        v-if="!isPhone"
         v-loading="loading"
         :data="filteredTree"
         row-key="id"
@@ -184,7 +200,117 @@
           <el-empty description="暂无菜单数据" :image-size="90" />
         </template>
       </el-table>
+
+      <!--
+        ★ 手机端（≤767）：树形表格 → 卡片列表
+          一行表格 = 一张卡；子节点按层级缩进，父子关系不会丢。
+          字段一个都不少：路由路径 / 组件路径 / 权限标识 / 排序 / 状态。
+      -->
+      <div v-else class="menu-cards">
+        <!--
+          ★ 空态：卡片模式下也要有（表格那边是 el-empty 的「暂无菜单数据」）。
+            没有它的话，手机上一片空白，用户不知道是「没数据」还是「没加载出来」。
+        -->
+        <el-empty
+          v-if="!flatTree.length"
+          class="menu-cards__empty"
+          description="暂无菜单数据"
+          :image-size="90"
+        />
+        <div
+          v-for="item in flatTree"
+          :key="item.row.id"
+          class="menu-cards__slot"
+          :class="{ 'is-nested': item.depth > 0 }"
+          :style="{
+            paddingLeft: item.depth * 16 + 'px',
+            '--menu-depth': item.depth,
+          }"
+        >
+          <article class="menu-card">
+            <header class="menu-card__head">
+              <span class="menu-card__name">{{ item.row.menuName || "-" }}</span>
+              <el-tag
+                :type="menuTypeTag(item.row.menuType)"
+                size="small"
+                effect="light"
+                disable-transitions
+              >
+                {{ menuTypeText(item.row.menuType) }}
+              </el-tag>
+            </header>
+
+            <div class="menu-card__body">
+              <div class="menu-card__row">
+                <span class="menu-card__label">路由路径</span>
+                <span class="menu-card__value">{{ item.row.path || "-" }}</span>
+              </div>
+              <div class="menu-card__row">
+                <span class="menu-card__label">组件路径</span>
+                <span class="menu-card__value">{{ item.row.component || "-" }}</span>
+              </div>
+              <div class="menu-card__row">
+                <span class="menu-card__label">权限标识</span>
+                <span class="menu-card__value">
+                  {{ item.row.permissionCode || "-" }}
+                </span>
+              </div>
+              <div class="menu-card__row">
+                <span class="menu-card__label">排序</span>
+                <span class="menu-card__value">{{ item.row.orderNum ?? 0 }}</span>
+              </div>
+              <div class="menu-card__row">
+                <span class="menu-card__label">状态</span>
+                <span class="menu-card__value">
+                  <el-tag
+                    :type="isDisabled(item.row) ? 'info' : 'success'"
+                    size="small"
+                    effect="light"
+                    disable-transitions
+                  >
+                    {{ isDisabled(item.row) ? "停用" : "启用" }}
+                  </el-tag>
+                </span>
+              </div>
+            </div>
+
+            <footer class="menu-card__actions">
+              <el-button
+                type="default"
+                class="erp-page__more"
+                @click="openActionSheet(item.row)"
+              >
+                更多
+                <el-icon><ArrowDown /></el-icon>
+              </el-button>
+            </footer>
+          </article>
+        </div>
+
+        <el-empty
+          v-if="!flatTree.length"
+          class="menu-cards__empty"
+          description="暂无菜单数据"
+          :image-size="90"
+        />
+      </div>
     </el-card>
+
+    <!-- 手机端：筛选面板（菜单类型） -->
+    <mobile-action-sheet
+      v-model="filterOpen"
+      title="筛选条件"
+      :actions="filterActions"
+      @select="handleFilterSelect"
+    />
+
+    <!-- 手机端：行内操作面板（从底部弹出） -->
+    <mobile-action-sheet
+      v-model="actionSheet.open"
+      :title="actionSheetTitle"
+      :actions="actionSheetActions"
+      @select="handleActionSelect"
+    />
 
     <!-- 新增 / 编辑菜单 -->
     <el-dialog
@@ -275,7 +401,7 @@
  */
 import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { ArrowDown, Plus, Search } from "@element-plus/icons-vue";
+import { ArrowDown, Filter, Plus, Search } from "@element-plus/icons-vue";
 import {
   createMenu,
   deleteMenu,
@@ -285,6 +411,7 @@ import {
 import { useUserStore } from "@/stores/user";
 import { useViewport } from "@/components/erp/useViewport";
 import { STATUS_OPTIONS } from "../constants";
+import MobileActionSheet from "../MobileActionSheet.vue";
 
 defineOptions({
   name: "SystemMenu",
@@ -292,6 +419,14 @@ defineOptions({
 
 /** 视口断点：决定表格保留哪些列 */
 const { isMobile, isCompact } = useViewport();
+/**
+ * ★ 菜单管理用卡片模式的宽度：≤1024（平板也算）。
+ *
+ *   菜单表有 8 列（名称/类型/路由路径/组件路径/权限标识/排序/状态/操作），
+ *   在 768 宽的平板上整张表要横着滑才看得全 —— 手机适配的规则是
+ *   「列超过 5 个就别用表格了」，所以平板也走卡片。
+ */
+const isPhone = computed(() => isCompact.value);
 
 const userStore = useUserStore();
 /** 按钮级权限（下拉菜单项没法用 v-permissions 指令，只能走 store 判断） */
@@ -313,7 +448,8 @@ const MENU_TYPE_TAG: Record<string, any> = {
   F: "info",
 };
 
-const menuTypeText = (type: any) => MENU_TYPE_TEXT[String(type || "").toUpperCase()] || "-";
+const menuTypeText = (type: any) =>
+  MENU_TYPE_TEXT[String(type || "").toUpperCase()] || "-";
 const menuTypeTag = (type: any) =>
   MENU_TYPE_TAG[String(type || "").toUpperCase()] || "info";
 
@@ -392,9 +528,101 @@ const filterTreeByKeyword = (nodes: any[], word: string): any[] => {
   return result;
 };
 
-const filteredTree = computed(() =>
-  filterTreeByKeyword(tree.value, keyword.value.trim())
-);
+/**
+ * @description 按「菜单类型」过滤菜单树
+ *   命中的节点保留，祖先节点也保留（不然子节点就找不到位置了）。
+ */
+const filterTreeByType = (nodes: any[], type: string): any[] => {
+  const result: any[] = [];
+  (nodes || []).forEach((node) => {
+    if (!node) return;
+    const children = filterTreeByType(node.children || [], type);
+    const hit = String(node.menuType || "").toUpperCase() === type;
+    if (hit || children.length) {
+      result.push({ ...node, children });
+    }
+  });
+  return result;
+};
+
+/** 手机端筛选：菜单类型（空 = 全部） */
+const typeFilter = ref<string>("");
+
+const filteredTree = computed(() => {
+  const base = filterTreeByKeyword(tree.value, keyword.value.trim());
+  if (!typeFilter.value) return base;
+  return filterTreeByType(base, typeFilter.value);
+});
+
+/**
+ * ★ 手机端：把树摊平成带层级的列表
+ *   卡片列表是一张张平铺的，层级关系靠缩进表示 —— 父子关系不会丢。
+ */
+const flatTree = computed(() => {
+  const result: { row: any; depth: number }[] = [];
+  const walk = (nodes: any[], depth: number) => {
+    (nodes || []).forEach((node) => {
+      if (!node) return;
+      result.push({ row: node, depth });
+      if (node.children && node.children.length) {
+        walk(node.children, depth + 1);
+      }
+    });
+  };
+  walk(filteredTree.value, 0);
+  return result;
+});
+
+/* ------------------------------------------------------------ 手机端筛选面板 */
+const filterOpen = ref<boolean>(false);
+
+const filterActions = computed(() => [
+  { key: "", label: "全部类型", active: !typeFilter.value },
+  { key: "M", label: "目录", active: typeFilter.value === "M" },
+  { key: "C", label: "菜单", active: typeFilter.value === "C" },
+  { key: "F", label: "按钮", active: typeFilter.value === "F" },
+]);
+
+const handleFilterSelect = (key: string) => {
+  typeFilter.value = key;
+  filterOpen.value = false;
+};
+
+/* ------------------------------------------------------------ 手机端操作面板 */
+const actionSheet = reactive<{ open: boolean; row: any }>({
+  open: false,
+  row: null,
+});
+
+/** 面板标题：带上菜单名 */
+const actionSheetTitle = computed(() => {
+  const row = actionSheet.row;
+  if (!row) return "操作";
+  return row.menuName || "操作";
+});
+
+/** 面板里的操作项 */
+const actionSheetActions = computed(() => {
+  const row = actionSheet.row;
+  if (!row) return [];
+  return [
+    { key: "child", label: "新增下级" },
+    { key: "edit", label: "编辑" },
+    { key: "delete", label: "删除", danger: true },
+  ];
+});
+
+const openActionSheet = (row: any) => {
+  actionSheet.row = row;
+  actionSheet.open = true;
+};
+
+const handleActionSelect = (key: string) => {
+  const row = actionSheet.row;
+  actionSheet.open = false;
+  if (!row) return;
+  handleRowCommand(key, row);
+};
 
 /**
  * @description 上级菜单候选项：取「目录(M)」和「菜单(C)」，
@@ -618,6 +846,105 @@ onMounted(fetchTree);
   line-height: 1.6;
 }
 
+/* 窄屏「更多」按钮（手机端卡片底部用） */
+.erp-page__more {
+  width: 100%;
+  margin-left: 0 !important;
+}
+
+/* ============================================================
+ * ★ 手机端（≤767）：树 → 卡片列表
+ * ============================================================ */
+.menu-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  /* 层级缩进：子节点往右让一格，父子关系一眼能看出来 */
+  &__slot {
+    position: relative;
+    min-width: 0;
+
+    /* 子节点左边画一条竖线（父 → 子的连接线），层级一眼看得出 */
+    &.is-nested::before {
+      content: "";
+      position: absolute;
+      top: -12px;
+      bottom: 12px;
+      left: calc((var(--menu-depth) - 1) * 16px + 7px);
+      width: 2px;
+      border-radius: 1px;
+      background: rgba(38, 51, 84, 0.14);
+    }
+  }
+
+  &__empty {
+    margin: 0;
+  }
+}
+
+.menu-card {
+  padding: 12px 14px;
+  border: 1px solid rgba(38, 51, 84, 0.1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 4px 14px rgba(24, 34, 58, 0.06);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  &__name {
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--erp-side-ink-strong);
+    word-break: break-word;
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  &__row {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  &__label {
+    flex: 0 0 64px;
+    font-size: 13px;
+    color: var(--erp-side-ink-soft);
+  }
+
+  &__value {
+    flex: 1;
+    min-width: 0;
+    color: var(--erp-side-ink);
+    word-break: break-word;
+  }
+
+  /* 操作区：按钮占满一行，高度 ≥44px */
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(38, 51, 84, 0.08);
+  }
+}
+
 /* ★ 窄屏：整页内边距收窄，给表格留出更多可用宽度 */
 @media screen and (max-width: 768px) {
   .erp-page {
@@ -631,6 +958,89 @@ onMounted(fetchTree);
     &__search {
       width: 100%;
     }
+  }
+}
+
+/* ============================================================
+ * ★ 手机端（≤767）
+ * ============================================================ */
+@media screen and (max-width: 767px) {
+  /* 左右留白统一成 16px */
+  .erp-page {
+    padding: 12px 16px;
+
+    :deep(.el-card__body) {
+      padding: 12px;
+    }
+  }
+
+  /* 工具栏：「新增」占满整行，关键词 + 筛选按钮在下一行 */
+  .erp-page__toolbar-left {
+    width: 100%;
+
+    :deep(.el-space__item) {
+      width: 100%;
+    }
+
+    :deep(.el-button) {
+      width: 100%;
+    }
+  }
+
+  .erp-page__search {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  /* 「筛选」按钮：可点范围 ≥44×44 */
+  .erp-page__filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid rgba(38, 51, 84, 0.12);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.82);
+    color: var(--el-text-color-primary);
+    font-size: 15px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .erp-page__filter-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* 已选筛选条件的数量角标 */
+  .erp-page__filter-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: var(--el-color-primary);
+    color: #fff;
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  /* 弹窗里的表单：单列、标签在上 */
+  :deep(.el-form-item__label) {
+    display: block;
+    width: auto !important;
+    height: auto;
+    text-align: left;
+    margin-bottom: 6px;
+  }
+
+  :deep(.el-form-item__content) {
+    margin-left: 0 !important;
   }
 }
 </style>

@@ -50,6 +50,16 @@ export interface SettingsState {
   device: string
   /** 是否显示主题切换按钮 */
   themeBar: boolean
+  /**
+   * ★ 手机端抽屉菜单是否展开（≤1023px 时侧边栏收进抽屉）
+   *
+   *   和 `collapse` 分开：
+   *     collapse —— 电脑端「图标窄条」折叠；
+   *     mobileMenuOpen —— 手机端「抽屉拉出 / 收起」。
+   *   之前两者混用一个状态，结果手机上「打开抽屉」的同时
+   *   菜单也被压成图标窄条，抽屉里只剩一列图标。
+   */
+  mobileMenuOpen: boolean
 }
 
 export const useSettingsStore = defineStore('settings', {
@@ -61,6 +71,7 @@ export const useSettingsStore = defineStore('settings', {
     header: (theme as any).header || header,
     device: 'desktop',
     themeBar,
+    mobileMenuOpen: false,
   }),
 
   /**
@@ -116,6 +127,21 @@ export const useSettingsStore = defineStore('settings', {
     /** 切换设备类型 */
     toggleDevice(device: string): void {
       this.device = device
+    },
+
+    /** 展开手机端抽屉菜单 */
+    openMobileMenu(): void {
+      this.mobileMenuOpen = true
+    },
+
+    /** 收起手机端抽屉菜单 */
+    closeMobileMenu(): void {
+      this.mobileMenuOpen = false
+    },
+
+    /** 切换手机端抽屉菜单 */
+    toggleMobileMenu(): void {
+      this.mobileMenuOpen = !this.mobileMenuOpen
     },
   },
 })

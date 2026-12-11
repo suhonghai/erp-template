@@ -70,7 +70,17 @@ export default {
   watch: {
     $route: {
       handler(route) {
-        if ("mobile" === this.device) this.foldSideBar();
+        /*
+         * ★ 手机端切页时收起的是**抽屉**（mobileMenuOpen），
+         *   不是把侧栏折叠成图标窄条。
+         *
+         *   原来这里调的是 foldSideBar()（= collapse = true）：
+         *   那是老「手机上侧栏常驻、切页自动折叠」的做法。
+         *   侧栏收进抽屉之后，折叠态会让抽屉里的菜单只剩一列图标
+         *   （子菜单还变成自绘的图标触发器），完全没法用 ——
+         *   而且它还会把电脑端的折叠状态一起改掉。
+         */
+        if ("mobile" === this.device) this.settingsStore.closeMobileMenu();
       },
       immediate: true,
     },
@@ -85,9 +95,6 @@ export default {
   },
   mounted() {},
   methods: {
-    foldSideBar() {
-      this.settingsStore.foldSideBar();
-    },
     // 重新加载路由视图
     reloadRouterView() {
       this.routerView = false;

@@ -134,4 +134,16 @@ const handleClick = (item) => {
   background: rgba(38, 51, 84, 0.08);
   list-style: none;
 }
+
+/*
+ * ★ 手机 / 平板（≤1023）：菜单项的可点范围撑到 ≥44px
+ *
+ *   电脑上 40px 没问题（鼠标精确），手机上 40px 偏小，
+ *   手指点不准 —— 这里只加高，不改配色和排版。
+ */
+@media (max-width: 1023px) {
+  .gm-item {
+    min-height: 44px;
+  }
+}
 </style>

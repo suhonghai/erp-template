@@ -54,6 +54,36 @@ body {
     font-size: 12px !important;
   }
 
+  /*
+   * ★ 手机 / 平板（≤1023）：图标按钮的可点范围撑到 44×44。
+   *
+   *   图标本身还是 20px（视觉大小不变），撑大的只是「能按到的范围」——
+   *   手机上 20×20 的按钮基本按不准。
+   *   电脑版（>1023）不受影响。
+   */
+  @media (max-width: 1023px) {
+    .nav-icon {
+      width: 44px !important;
+      height: 44px !important;
+      /* 不许被右边的图标挤扁（实测刷新按钮被压到 39px 宽） */
+      flex: 0 0 44px;
+      box-sizing: border-box !important;
+      /* 顶栏的图标 svg 自带 6px 内边距，会把 44px 的盒子撑到 58px */
+      padding: 0 !important;
+
+      /*
+       * ★ 有些图标（比如「重载路由」）的 .nav-icon 类直接挂在 <svg> 上，
+       *   svg 的 viewBox 会把路径铺满整个盒子 —— 盒子放大到 44px，
+       *   图标就跟着变成 44px（原来 20px），视觉上粗了一大圈。
+       *   这里把路径缩回 0.45（≈20px），保持原来的大小不变。
+       */
+      > path {
+        transform: scale(0.45);
+        transform-origin: center;
+      }
+    }
+  }
+
   /* 下拉菜单项图标 */
   .dropdown-icon {
     margin-right: 6px !important;

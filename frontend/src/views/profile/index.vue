@@ -57,7 +57,8 @@
             ref="formRef"
             :model="form"
             :rules="rules"
-            :label-width="isMobile ? '72px' : '100px'"
+            :label-width="isPhone ? 'auto' : '100px'"
+            :label-position="isPhone ? 'top' : 'right'"
             class="profile-form"
           >
             <el-form-item label="当前密码" prop="currentPassword">
@@ -84,7 +85,7 @@
                 placeholder="请再次输入新密码"
               />
             </el-form-item>
-            <el-form-item>
+            <el-form-item class="profile-actions">
               <el-button
                 type="primary"
                 :loading="submitting"
@@ -162,7 +163,7 @@ const router = useRouter();
 const userStore = useUserStore();
 
 /* ★ 窄屏时表单标签收窄，否则「当前密码」这类标签会把输入框挤到没法用 */
-const { isMobile } = useViewport();
+const { isPhone } = useViewport();
 
 /* ---------------------------------------------------------------- 用户信息 */
 const displayName = computed(
@@ -360,6 +361,102 @@ onMounted(() => {
     padding: 1px 5px;
     border-radius: 3px;
     background: var(--el-fill-color-light);
+  }
+}
+
+/* ============================================================
+ * ★ 手机适配（≤767px）
+ *   电脑版一行没动。手机上：两栏上下排、表单单列标签在上、
+ *   保存/取消按钮占满整行。
+ * ============================================================ */
+@media (max-width: 767px) {
+  .erp-page {
+    /* 左右留白 16px（≤768 那档是 10px，手机上再留一点） */
+    padding: 16px;
+
+    &__card {
+      margin-bottom: 16px;
+    }
+
+    &__card-title {
+      font-size: 18px;
+    }
+  }
+
+  /*
+   * ★ 表单改成单列、标签放到输入框上面
+   *   label-width 在手机上失效（宽度写死会把输入框挤到没法用）。
+   *   el-form-item 本身是 flex 容器，光把 label 改成 block 不会换行，
+   *   所以 item 也要改成 block —— 否则标签还留在输入框左边。
+   */
+  .profile-form :deep(.el-form-item) {
+    display: block;
+    margin-bottom: 18px;
+  }
+
+  .profile-form :deep(.el-form-item__label) {
+    display: block;
+    width: auto !important;
+    height: auto;
+    margin-bottom: 6px;
+    padding-right: 0;
+    text-align: left;
+    line-height: 1.4;
+  }
+
+  .profile-form :deep(.el-form-item__content) {
+    margin-left: 0 !important;
+  }
+
+  /* 输入框：字号 16px、高度 ≥44（iPhone 点输入框会自动放大整页） */
+  .profile-form :deep(.el-input__inner) {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  /* 头像卡置顶：头像大一点，名字和角色一行行排 */
+  .profile-head {
+    gap: 12px;
+    margin-bottom: 16px;
+
+    &__name {
+      font-size: 17px;
+    }
+
+    &__sub {
+      font-size: 12px;
+    }
+  }
+
+  /* 描述表格：label 别太宽，给值留地方 */
+  .erp-page :deep(.el-descriptions__body) {
+    table-layout: fixed;
+  }
+
+  .erp-page :deep(.el-descriptions__label) {
+    width: 76px;
+  }
+
+  .erp-page :deep(.el-descriptions__content) {
+    word-break: break-word;
+  }
+
+  /* 保存 / 取消：手机上各占一整行，高 ≥44 */
+  .profile-actions :deep(.el-form-item__content) {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .profile-actions :deep(.el-button) {
+    width: 100%;
+    height: 44px;
+    margin-left: 0;
+  }
+
+  /* 权限码标签行：手机上让标签换行排列，别挤成一条 */
+  .perm-tag + .perm-tag {
+    margin-left: 0;
   }
 }
 </style>

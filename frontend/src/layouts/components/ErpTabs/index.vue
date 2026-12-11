@@ -476,13 +476,20 @@ export default {
     .tabs-content {
       width: calc(100% - 80px);
 
-      :deep() {
-        .el-tabs__item {
-          padding: 0 12px;
-          margin-right: 6px;
-          font-size: 12px;
-          border-radius: 12px;
-        }
+      /*
+       * ★ 必须带上 `.el-tabs__header`：
+       *   电脑版那条规则是
+       *     .tabs-container[data-v] .tabs-content[data-v] .el-tabs__header .el-tabs__item
+       *   （4 个类 + 2 个属性选择器 = 特异性 0,6,0），
+       *   而下面这条如果只写 `.el-tabs__item` 只有 0,4,0 —— 压不过它，
+       *   结果手机上的标签还是电脑版的尺寸（34px 高、padding 20px）。
+       *   写全同样的层级，靠「源码在后面」取胜。
+       */
+      :deep(.el-tabs__header .el-tabs__item) {
+        padding: 0 12px;
+        margin-right: 6px;
+        font-size: 12px;
+        border-radius: 12px;
       }
     }
 
@@ -493,6 +500,48 @@ export default {
 
     .tabs-more-trigger {
       font-size: 12px;
+    }
+  }
+}
+
+/*
+ * ★ 手机 / 平板（≤1023）：标签栏
+ *
+ *   - 标签一行左右滑（当前标签自动滚到可见位置），不换行；
+ *   - 标签本身和「更多操作」的可点范围都撑到 ≥44px。
+ *   ★ 断点取 1023 而不是 767：平板也是「手指操作」，
+ *     34px 高的标签在平板上一样按不准。
+ */
+@media (max-width: 1023px) {
+  .tabs-container {
+    height: 52px;
+    padding: 0 8px;
+
+    .tabs-content {
+      width: calc(100% - 60px);
+
+      /* 同上：层级要和电脑版那条一样，才能压过它 */
+      :deep(.el-tabs__header .el-tabs__item) {
+        height: 44px;
+        line-height: 44px;
+        padding: 0 12px;
+        margin-right: 6px;
+        margin-top: 0;
+        border-radius: 12px;
+      }
+    }
+
+    /* 「更多操作」触发器：原来只有 66×12，手指根本点不准 */
+    .tabs-more-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      height: 44px;
+      padding: 0 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.8);
     }
   }
 }

@@ -1,5 +1,5 @@
 <template>
-  <div class="erp-page">
+  <div class="erp-page" :class="{ 'erp-page--has-batch': isPhone && selection.length }">
     <el-card shadow="never" class="erp-page__card">
       <search-form
         v-model="query"
@@ -14,7 +14,14 @@
       <template #header>
         <div class="erp-page__toolbar">
           <el-space wrap :size="8" class="erp-page__toolbar-left">
+            <!--
+              ★ 工具栏
+                电脑 / 平板 —— 批量启用 / 批量禁用 / 导出 三个按钮；
+                手机（≤767）—— 批量操作挪到底部的「批量操作条」，
+                  工具栏只剩「导出」一个按钮，占满整行。
+            -->
             <el-button
+              v-if="!isPhone"
               v-permissions="'system:user:update'"
               type="success"
               :icon="CircleCheck"
@@ -24,6 +31,7 @@
               批量启用
             </el-button>
             <el-button
+              v-if="!isPhone"
               v-permissions="'system:user:update'"
               type="warning"
               :icon="CircleClose"
@@ -44,6 +52,7 @@
       <crud-table
         v-model:page="page"
         v-model:size="size"
+        card-title-prop="displayName"
         :columns="columns"
         :data="list"
         :total="total"
@@ -61,34 +70,25 @@
 
         <!--
           ★ 用户列：
-            PC   —— 纯文本；
-            手机 —— 名片式（姓名 + 状态标签 + 邮箱），把被裁掉的列信息合并进来，
-                    免得窄屏下「只有一列名字、别的什么都看不到」。
+            电脑 / 平板 —— 纯文本（那一档本来就单独有「邮箱 / 角色 / 状态」列）；
+            手机（卡片模式）—— 姓名 + 一个状态小标签。
+                ★ 卡片模式下不能再合并「状态 + 角色 + 邮箱」：
+                  那三样在卡片的字段区各自占一行（见 columns），
+                  合并进来就重复两遍了。
         -->
         <template #col-displayName="{ row }">
-          <div v-if="isMobile" class="user-cell">
-            <div class="user-cell__name">
-              {{ row.displayName || row.username || "-" }}
-            </div>
-            <div class="user-cell__meta">
-              <el-tag :type="statusType(row)" size="small" disable-transitions>
-                {{ statusText(row) }}
-              </el-tag>
-              <!-- ★ 角色也放进名片里：手机档只保留「用户 + 操作」两列，
-                   角色是识别这个账号的关键信息，不能因为裁列就丢了 -->
-              <el-tag
-                v-for="role in (row.platformRoles || []).slice(0, 2)"
-                :key="role"
-                size="small"
-                type="info"
-                disable-transitions
-                class="user-cell__role"
-              >
-                {{ role }}
-              </el-tag>
-              <span class="user-cell__email">{{ row.email || "-" }}</span>
-            </div>
-          </div>
+          <span v-if="isPhone" class="erp-card__title">
+            <span class="erp-card__name">{{ row.displayName || row.username || "-" }}</span>
+            <el-tag
+              :type="statusType(row)"
+              size="small"
+              effect="light"
+              disable-transitions
+              class="erp-card__status"
+            >
+              {{ statusText(row) }}
+            </el-tag>
+          </span>
           <span v-else>{{ row.displayName || row.username || "-" }}</span>
         </template>
 
@@ -107,14 +107,22 @@
         <!--
           ★ 操作列：
             PC   —— 两个文字按钮并排；
-            窄屏 —— 收进「更多」下拉。
-                    原因：操作列一旦 fixed="right"，在 390px 视口下它会占掉
-                    半个屏幕、把中间的数据列压成一条缝；就算取消 fixed，
-                    4 个 320px 宽的按钮也够不着 —— 必须横滚几百像素。
+            平板  —— 收进「更多」下拉；
+            手机  —— 卡片底部一个「更多」按钮，点开是底部操作面板
+                    （按钮占满一行、≥44px，手指点得准）。
         -->
         <template #col-operation="{ row }">
+          <el-button
+            v-if="isPhone"
+            type="default"
+            class="erp-page__more"
+            @click="openActionSheet(row)"
+          >
+            更多
+            <el-icon><ArrowDown /></el-icon>
+          </el-button>
           <el-dropdown
-            v-if="isCompact"
+            v-else-if="isCompact"
             trigger="click"
             @command="(command: string) => handleRowCommand(command, row)"
           >
@@ -160,6 +168,42 @@
         </template>
       </crud-table>
     </el-card>
+
+    <!--
+      ★ 手机端：行内操作面板（从底部弹出）
+        平板 / 电脑不会用到它（那边是「更多」下拉）。
+    -->
+    <mobile-action-sheet
+      v-model="actionSheet.open"
+      :title="actionSheetTitle"
+      :actions="actionSheetActions"
+      @select="handleActionSelect"
+    />
+
+    <!--
+      ★ 手机端：批量操作条
+        选中行之后才从屏幕底部浮出来；没选中时不占位置。
+        页面底部留了同样高的空白（.erp-page--has-batch），最后一条内容不会被盖住。
+    -->
+    <div v-if="isPhone && selection.length" class="erp-batch">
+      <span class="erp-batch__count">已选 {{ selection.length }} 项</span>
+      <div class="erp-batch__actions">
+        <el-button
+          v-permissions="'system:user:update'"
+          type="success"
+          @click="handleBatchStatus('ACTIVE')"
+        >
+          批量启用
+        </el-button>
+        <el-button
+          v-permissions="'system:user:update'"
+          type="warning"
+          @click="handleBatchStatus('DISABLED')"
+        >
+          批量禁用
+        </el-button>
+      </div>
+    </div>
 
     <el-dialog
       v-model="dialogVisible"
@@ -214,12 +258,13 @@
  *   后端返回字段名在不同版本间有差异（userId/id、displayName/username），
  *   这里统一做了兼容取值。
  */
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { ArrowDown, CircleCheck, CircleClose } from "@element-plus/icons-vue";
 import CrudTable from "@/components/erp/CrudTable.vue";
 import SearchForm from "@/components/erp/SearchForm.vue";
 import ExcelExportButton from "@/components/erp/ExcelExportButton.vue";
+import MobileActionSheet from "../MobileActionSheet.vue";
 import { getUserPage, updateUserRole, updateUserStatus } from "@/api/system";
 import { getRolePage } from "@/api/role";
 import { useUserStore } from "@/stores/user";
@@ -262,18 +307,28 @@ const searchFields: SearchField[] = [
  *   平板  —— 去掉头像列，操作列**取消 fixed** 并收窄成「更多」下拉。
  *            ★ fixed 的坑：右侧固定列是浮在表格上层的，它一压，
  *              邮箱列就被盖住（820px 视口下必现）。
- *   手机  —— 只留「用户（名片式）」+「操作」两列，
- *            信息合并进单元格里，保证内容真的看得见、按钮也点得到。
+ *   手机  —— CrudTable 渲染成卡片：列**一个都不裁**，
+ *            卡片标题是「用户」，下面逐条列出邮箱 / 角色 / 状态。
+ *            （以前这里只留「用户 + 操作」两列，把邮箱、角色全丢了。）
  */
-const { isMobile, isCompact } = useViewport();
+const { isCompact, isPhone } = useViewport();
 
 const columns = computed<CrudColumn[]>(() => {
-  if (isMobile.value) {
+  if (isPhone.value) {
+    // ★ 卡片模式：列一个都不裁，CrudTable 把每行排成一张卡。
+    //   「状态」不在这里单独成行 —— 它显示在卡片标题的姓名旁边（小标签），
+    //   再占一行就是同一个状态显示两遍。
     return [
       {
         prop: "displayName",
         label: "用户",
         minWidth: 150,
+      },
+      { prop: "email", label: "邮箱", minWidth: 140 },
+      {
+        prop: "platformRoles",
+        label: "角色",
+        minWidth: 140,
       },
       {
         prop: "operation",
@@ -398,7 +453,7 @@ const getUserId = (row: any) => row.userId || row.id;
 
 const isActive = (row: any) => String(row.status || "").toUpperCase() === "ACTIVE";
 
-/** 状态文案（窄屏时合并进「用户」单元格） */
+/** 状态文案（手机端卡片标题旁的小标签） */
 const statusText = (row: any) => {
   const hit = USER_STATUS_OPTIONS.find(
     (option: any) => String(option.value).toUpperCase() === String(row.status || "").toUpperCase()
@@ -424,6 +479,45 @@ const handleRowCommand = (command: string, row: any) => {
   if (command === "status") handleToggleStatus(row);
 };
 
+/* ------------------------------------------------------------ 手机端操作面板 */
+const actionSheet = reactive<{ open: boolean; row: any }>({
+  open: false,
+  row: null,
+});
+
+/** 面板标题：带上用户名，弹出来就知道是在操作谁 */
+const actionSheetTitle = computed(() => {
+  const row = actionSheet.row;
+  if (!row) return "操作";
+  return row.displayName || row.username || "操作";
+});
+
+/** 面板里的操作项（手机端没有下拉菜单，操作都在这里） */
+const actionSheetActions = computed(() => {
+  const row = actionSheet.row;
+  if (!row) return [];
+  return [
+    { key: "role", label: "分配角色" },
+    {
+      key: "status",
+      label: isActive(row) ? "禁用" : "启用",
+      danger: isActive(row),
+    },
+  ];
+});
+
+const openActionSheet = (row: any) => {
+  actionSheet.row = row;
+  actionSheet.open = true;
+};
+
+const handleActionSelect = (key: string) => {
+  const row = actionSheet.row;
+  actionSheet.open = false;
+  if (!row) return;
+  handleRowCommand(key, row);
+};
+
 const fetchList = async () => {
   loading.value = true;
   try {
@@ -445,11 +539,13 @@ const fetchList = async () => {
 
 const handleSearch = () => {
   page.value = 1;
+  lastKeyword.value = query.value?.search || "";
   fetchList();
 };
 
 const handleReset = () => {
   page.value = 1;
+  lastKeyword.value = "";
   fetchList();
 };
 
@@ -460,6 +556,34 @@ const handleRefresh = () => fetchList();
 const handleSelectionChange = (rows: any) => {
   selection.value = rows;
 };
+
+/**
+ * ★ 手机端：关键词输入即搜
+ *   手机端的搜索区只有一个关键词框 + 「筛选」按钮，没有「查询」按钮，
+ *   不自动搜的话用户打完字按回车才发现根本没查。
+ *   这里做 450ms 防抖：电脑端有「查询」按钮，行为保持原样。
+ */
+const lastKeyword = ref<string>("");
+let keywordTimer: any = null;
+
+watch(
+  () => query.value?.search,
+  (value) => {
+    if (!isPhone.value) return;
+    const keyword = value || "";
+    if (keyword === lastKeyword.value) return;
+    if (keywordTimer) clearTimeout(keywordTimer);
+    keywordTimer = setTimeout(() => {
+      page.value = 1;
+      lastKeyword.value = keyword;
+      fetchList();
+    }, 450);
+  }
+);
+
+onBeforeUnmount(() => {
+  if (keywordTimer) clearTimeout(keywordTimer);
+});
 
 const handleDialogClosed = () => {
   if (formRef.value) formRef.value.clearValidate();
@@ -592,37 +716,66 @@ onMounted(() => {
   }
 }
 
-/* 窄屏「用户」单元格里的名片 */
-.user-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+/* 窄屏「更多」按钮（手机端卡片底部 / 工具栏都用它） */
+.erp-page__more {
+  width: 100%;
+  margin-left: 0 !important;
+}
+
+/* 手机端卡片标题：姓名 + 状态小标签 */
+.erp-card__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
+  /* ★ 长名字要能换行，不能被裁掉 */
+  flex-wrap: wrap;
+}
 
-  &__name {
-    font-weight: 600;
-    color: var(--el-text-color-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.erp-card__name {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.erp-card__status {
+  flex: 0 0 auto;
+}
+
+/*
+ * ★ 手机端底部批量操作条
+ *   选中行之后才出现；页面底部留同样高的空白，最后一条内容不会被盖住。
+ */
+.erp-batch {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1500;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  /* iPhone 底部横条 */
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(38, 51, 84, 0.1);
+  background: #ffffff;
+  box-shadow: 0 -6px 18px rgba(24, 34, 58, 0.08);
+
+  &__count {
+    flex: 0 0 auto;
+    font-size: 14px;
+    color: var(--el-text-color-regular);
   }
 
-  &__meta {
+  &__actions {
+    flex: 1;
     display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    // ★ 必须允许换行：名片里现在有「状态 + 角色 + 邮箱」三样，
-    //   手机档单元格只有 ~155px 宽，不换行会被挤成一团。
-    flex-wrap: wrap;
-  }
+    gap: 8px;
 
-  &__email {
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    :deep(.el-button) {
+      flex: 1;
+      margin-left: 0;
+    }
   }
 }
 
@@ -634,6 +787,51 @@ onMounted(() => {
     :deep(.el-card__body) {
       padding: 12px;
     }
+  }
+}
+
+/* ============================================================
+ * ★ 手机端（≤767）
+ * ============================================================ */
+@media screen and (max-width: 767px) {
+  /* 左右留白统一成 16px（SKILL.md 的手机端留白） */
+  .erp-page {
+    padding: 12px 16px;
+
+    :deep(.el-card__body) {
+      padding: 12px;
+    }
+  }
+
+  /* 底部批量条出现时，页面底部留出同样高的空白 */
+  .erp-page--has-batch {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  /* 工具栏：按钮占满整行 */
+  .erp-page__toolbar-left {
+    width: 100%;
+
+    :deep(.el-space__item) {
+      width: 100%;
+    }
+
+    :deep(.el-button) {
+      width: 100%;
+    }
+  }
+
+  /* 弹窗里的表单：单列、标签在上 */
+  :deep(.el-form-item__label) {
+    display: block;
+    width: auto !important;
+    height: auto;
+    text-align: left;
+    margin-bottom: 6px;
+  }
+
+  :deep(.el-form-item__content) {
+    margin-left: 0 !important;
   }
 }
 </style>

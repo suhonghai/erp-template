@@ -1,5 +1,5 @@
 <template>
-  <div class="erp-page">
+  <div class="erp-page" :class="{ 'erp-page--has-batch': isPhone && selection.length }">
     <el-card shadow="never" class="erp-page__card">
       <search-form
         v-model="query"
@@ -13,7 +13,13 @@
     <el-card shadow="never" class="erp-page__card">
       <template #header>
         <div class="erp-page__toolbar">
-          <el-space wrap :size="8" class="erp-page__toolbar-left">
+          <!-- 电脑 / 平板：新增 + 批量删除 + 导出 -->
+          <el-space
+            v-if="!isPhone"
+            wrap
+            :size="8"
+            class="erp-page__toolbar-left"
+          >
             <el-button
               v-permissions="'system:role:create'"
               type="primary"
@@ -37,12 +43,40 @@
               filename="角色管理"
             />
           </el-space>
+
+          <!--
+            ★ 手机端（≤767）：
+              主按钮「新增」单独一行占满宽；
+              其余（导出）收进「···」底部操作面板；
+              批量删除挪到选中行之后才出现的底部批量条。
+          -->
+          <div v-else class="erp-page__phone-bar">
+            <el-button
+              v-permissions="'system:role:create'"
+              type="primary"
+              :icon="Plus"
+              class="erp-page__phone-primary"
+              @click="handleCreate"
+            >
+              新增
+            </el-button>
+            <button
+              type="button"
+              class="erp-page__more-btn"
+              aria-label="更多操作"
+              @click="overflowOpen = true"
+            >
+              <MoreFilled class="erp-page__more-icon" />
+              <span>···</span>
+            </button>
+          </div>
         </div>
       </template>
 
       <crud-table
         v-model:page="page"
         v-model:size="size"
+        card-title-prop="roleName"
         :columns="columns"
         :data="list"
         :total="total"
@@ -53,38 +87,45 @@
         @selection-change="handleSelectionChange"
       >
         <!--
-          ★ 角色列（窄屏用）：
-            把「角色名称 + 角色编码 + 状态」合并成一格，
-            免得窄屏下为了看个状态还得横滚。
+          ★ 角色列：
+            电脑 / 平板 —— 纯文本（那一档本来就单独有「编码 / 状态 / 描述」列）；
+            手机（卡片模式）—— 角色名 + 状态小标签。
         -->
         <template #col-roleName="{ row }">
-          <div v-if="isMobile" class="role-cell">
-            <div class="role-cell__name">{{ row.roleName || "-" }}</div>
-            <div class="role-cell__meta">
-              <el-tag
-                :type="statusType(row)"
-                size="small"
-                disable-transitions
-              >
-                {{ statusText(row) }}
-              </el-tag>
-              <span class="role-cell__code">{{ row.roleCode || "-" }}</span>
-            </div>
-          </div>
+          <span v-if="isPhone" class="erp-card__title">
+            <span class="erp-card__name">{{ row.roleName || "-" }}</span>
+            <el-tag
+              :type="statusType(row)"
+              size="small"
+              effect="light"
+              disable-transitions
+              class="erp-card__status"
+            >
+              {{ statusText(row) }}
+            </el-tag>
+          </span>
           <span v-else>{{ row.roleName || "-" }}</span>
         </template>
 
         <!--
           ★ 操作列：编辑 / 删除 / 分配权限 / 分配菜单
-            PC   —— 4 个文字按钮并排（操作列 320px）；
-            窄屏 —— 收进「更多」下拉。
-                    ★ 这一列原来是 320px 宽且**没有 fixed**，
-                      390px 视口下 4 个按钮落在 x=892~1123，
-                      要横滚 500+px 才够得着 —— 现在不用了。
+            PC   —— 4 个文字按钮并排（操作列 290px）；
+            平板  —— 收进「更多」下拉；
+            手机  —— 卡片底部一个「更多」按钮，点开是底部操作面板
+                    （一项一行、≥44px，手指点得准）。
         -->
-        <template #col-actions="{ row }">
+        <template #col-operation="{ row }">
+          <el-button
+            v-if="isPhone"
+            type="default"
+            class="erp-page__more"
+            @click="openActionSheet(row)"
+          >
+            更多
+            <el-icon><ArrowDown /></el-icon>
+          </el-button>
           <el-dropdown
-            v-if="isCompact"
+            v-else-if="isCompact"
             trigger="click"
             @command="(command: string) => handleRowCommand(command, row)"
           >
@@ -152,6 +193,44 @@
       </crud-table>
     </el-card>
 
+    <!-- 手机端：工具栏「···」里的操作（导出） -->
+    <mobile-action-sheet
+      v-model="overflowOpen"
+      title="更多操作"
+    >
+      <excel-export-button
+        :columns="allColumns"
+        :data="list"
+        filename="角色管理"
+        class="erp-page__sheet-export"
+      />
+    </mobile-action-sheet>
+
+    <!-- 手机端：行内操作面板（从底部弹出） -->
+    <mobile-action-sheet
+      v-model="actionSheet.open"
+      :title="actionSheetTitle"
+      :actions="actionSheetActions"
+      @select="handleActionSelect"
+    />
+
+    <!--
+      ★ 手机端：批量操作条
+        选中行之后才从屏幕底部浮出来；没选中时不占位置。
+    -->
+    <div v-if="isPhone && selection.length" class="erp-batch">
+      <span class="erp-batch__count">已选 {{ selection.length }} 项</span>
+      <div class="erp-batch__actions">
+        <el-button
+          v-permissions="'system:role:delete'"
+          type="danger"
+          @click="handleBatchDelete"
+        >
+          批量删除
+        </el-button>
+      </div>
+    </div>
+
     <!-- 新增 / 编辑角色 -->
     <el-dialog
       v-model="dialogVisible"
@@ -204,7 +283,7 @@
     <el-drawer
       v-model="permDrawerVisible"
       :title="`分配权限 · ${currentRole?.roleName || ''}`"
-      size="min(480px, 92vw)"
+      :size="isPhone ? '100%' : 'min(480px, 92vw)'"
       destroy-on-close
     >
       <div v-loading="permLoading" class="perm-drawer">
@@ -242,7 +321,7 @@
     <el-drawer
       v-model="menuDrawerVisible"
       :title="`分配菜单 · ${currentRole?.roleName || ''}`"
-      size="min(640px, 92vw)"
+      :size="isPhone ? '100%' : 'min(640px, 92vw)'"
       destroy-on-close
     >
       <div v-loading="menuLoading" class="menu-drawer">
@@ -289,12 +368,13 @@
 /**
  * ★ 系统管理 —— 角色管理（含权限分配）
  */
-import { computed, nextTick, onMounted, reactive, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { ArrowDown, Delete, Plus } from "@element-plus/icons-vue";
+import { ArrowDown, Delete, MoreFilled, Plus } from "@element-plus/icons-vue";
 import CrudTable from "@/components/erp/CrudTable.vue";
 import SearchForm from "@/components/erp/SearchForm.vue";
 import ExcelExportButton from "@/components/erp/ExcelExportButton.vue";
+import MobileActionSheet from "../MobileActionSheet.vue";
 import {
   createRole,
   deleteRole,
@@ -328,11 +408,18 @@ const searchFields: SearchField[] = [
 /**
  * ★ 表格列随视口变化
  *
- *   PC    —— 完整列（编码 / 名称 / 用户数 / 状态 / 描述 / 操作 320px）；
- *   平板  —— 去掉「描述」列（放不下），操作列收窄成「更多」下拉；
- *   手机  —— 只留「角色（编码 + 名称 + 状态合并成一格）」+「操作」。
+ *   PC    —— 完整列（编码 / 名称 / 用户数 / 状态 / 描述 / 操作 290px）；
+ *   平板  —— 列宽压缩，操作列收窄成「更多」下拉；
+ *   手机  —— CrudTable 渲染成卡片：列**一个都不裁**，
+ *            卡片标题是「角色名称」（旁边带状态小标签），
+ *            下面逐条列出编码 / 用户数 / 描述。
+ *
+ *   ★ 操作列的 prop 必须是 "operation"：
+ *     CrudTable 靠 prop === "operation" 认出「哪一列是操作列」，
+ *     手机卡片模式会把这一列挪到卡片底部（占满一行、≥44px）。
+ *     写成 "actions" 的话，操作会掉进字段区，变成一行「操作: 按钮」。
  */
-const { isMobile, isCompact } = useViewport();
+const { isCompact, isPhone } = useViewport();
 
 /**
  * ★ 完整列（PC 视图 + Excel 导出的列定义）
@@ -358,21 +445,23 @@ const allColumns: CrudColumn[] = [
     minWidth: 180,
     showOverflowTooltip: true,
   },
-  { prop: "actions", label: "操作", width: 290, align: "center" },
+  { prop: "operation", label: "操作", width: 290, align: "center" },
 ];
 
 const columns = computed<CrudColumn[]>(() => {
-  if (isMobile.value) {
+  if (isPhone.value) {
+    // ★ 卡片模式：列一个都不裁，CrudTable 把每行排成一张卡。
+    //   「状态」不在这里单独成行 —— 它显示在卡片标题的角色名旁边（小标签）。
     return [
+      { prop: "roleName", label: "角色名称", minWidth: 130 },
+      { prop: "roleCode", label: "角色编码", minWidth: 120 },
+      { prop: "userCount", label: "用户数", width: 80, align: "center" },
       {
-        prop: "roleName",
-        label: "角色",
-        minWidth: 130,
+        prop: "description",
+        label: "描述",
+        minWidth: 140,
       },
-      // ★ 不写 slot：CrudTable 默认按 `col-${prop}` 取插槽，
-      //   页面里用的是 <template #col-actions>，写死 slot: "actions" 会取不到插槽
-      //   （那样「分配权限 / 分配菜单」两个按钮根本不会渲染出来）
-      { prop: "actions", label: "操作", width: 90, align: "center" },
+      { prop: "operation", label: "操作", width: 90, align: "center" },
     ];
   }
 
@@ -397,7 +486,7 @@ const columns = computed<CrudColumn[]>(() => {
         minWidth: 120,
         showOverflowTooltip: true,
       },
-      { prop: "actions", label: "操作", width: 100, align: "center" },
+      { prop: "operation", label: "操作", width: 100, align: "center" },
     ];
   }
 
@@ -413,7 +502,7 @@ const canAssignPermission = computed(() =>
 );
 const canAssignMenu = computed(() => userStore.hasPermission("system:menu:assign"));
 
-/** 状态文案 / 颜色（窄屏时合并进「角色」单元格） */
+/** 状态文案 / 颜色（手机端显示在卡片标题旁） */
 const statusText = (row: any) => {
   const hit = STATUS_OPTIONS.find(
     (option: any) => String(option.value) === String(row.status ?? "1")
@@ -461,6 +550,45 @@ const rules = {
   roleName: [{ required: true, message: "请输入角色名称", trigger: "blur" }],
 };
 
+/* ------------------------------------------------------------ 手机端操作面板 */
+const overflowOpen = ref<boolean>(false);
+
+const actionSheet = reactive<{ open: boolean; row: any }>({
+  open: false,
+  row: null,
+});
+
+/** 面板标题：带上角色名，弹出来就知道是在操作谁 */
+const actionSheetTitle = computed(() => {
+  const row = actionSheet.row;
+  if (!row) return "操作";
+  return row.roleName || "操作";
+});
+
+/** 面板里的操作项 */
+const actionSheetActions = computed(() => {
+  const row = actionSheet.row;
+  if (!row) return [];
+  return [
+    { key: "edit", label: "编辑" },
+    { key: "delete", label: "删除", danger: true },
+    { key: "permission", label: "分配权限" },
+    { key: "menu", label: "分配菜单" },
+  ];
+});
+
+const openActionSheet = (row: any) => {
+  actionSheet.row = row;
+  actionSheet.open = true;
+};
+
+const handleActionSelect = (key: string) => {
+  const row = actionSheet.row;
+  actionSheet.open = false;
+  if (!row) return;
+  handleRowCommand(key, row);
+};
+
 const fetchList = async () => {
   loading.value = true;
   try {
@@ -482,11 +610,13 @@ const fetchList = async () => {
 
 const handleSearch = () => {
   page.value = 1;
+  lastKeyword.value = query.value?.search || "";
   fetchList();
 };
 
 const handleReset = () => {
   page.value = 1;
+  lastKeyword.value = "";
   fetchList();
 };
 
@@ -497,6 +627,31 @@ const handleRefresh = () => fetchList();
 const handleSelectionChange = (rows: any) => {
   selection.value = rows;
 };
+
+/**
+ * ★ 手机端：关键词输入即搜（手机端的搜索区没有「查询」按钮）
+ */
+const lastKeyword = ref<string>("");
+let keywordTimer: any = null;
+
+watch(
+  () => query.value?.search,
+  (value) => {
+    if (!isPhone.value) return;
+    const keyword = value || "";
+    if (keyword === lastKeyword.value) return;
+    if (keywordTimer) clearTimeout(keywordTimer);
+    keywordTimer = setTimeout(() => {
+      page.value = 1;
+      lastKeyword.value = keyword;
+      fetchList();
+    }, 450);
+  }
+);
+
+onBeforeUnmount(() => {
+  if (keywordTimer) clearTimeout(keywordTimer);
+});
 
 const resetForm = () => {
   form.id = undefined;
@@ -850,34 +1005,66 @@ onMounted(fetchList);
   }
 }
 
-/* 窄屏「角色」单元格里的名片 */
-.role-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+/* 窄屏「更多」按钮（手机端卡片底部用） */
+.erp-page__more {
+  width: 100%;
+  margin-left: 0 !important;
+}
+
+/* 手机端卡片标题：角色名 + 状态小标签 */
+.erp-card__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
+  /* ★ 长名字要能换行，不能被裁掉 */
+  flex-wrap: wrap;
+}
 
-  &__name {
-    font-weight: 600;
-    color: var(--el-text-color-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.erp-card__name {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.erp-card__status {
+  flex: 0 0 auto;
+}
+
+/*
+ * ★ 手机端底部批量操作条
+ *   选中行之后才出现；页面底部留同样高的空白，最后一条内容不会被盖住。
+ */
+.erp-batch {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1500;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  /* iPhone 底部横条 */
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(38, 51, 84, 0.1);
+  background: #ffffff;
+  box-shadow: 0 -6px 18px rgba(24, 34, 58, 0.08);
+
+  &__count {
+    flex: 0 0 auto;
+    font-size: 14px;
+    color: var(--el-text-color-regular);
   }
 
-  &__meta {
+  &__actions {
+    flex: 1;
     display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
+    gap: 8px;
 
-  &__code {
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    :deep(.el-button) {
+      flex: 1;
+      margin-left: 0;
+    }
   }
 }
 
@@ -915,6 +1102,78 @@ onMounted(fetchList);
       border-left: none;
       border-top: 1px solid #ebeef5;
     }
+  }
+}
+
+/* ============================================================
+ * ★ 手机端（≤767）
+ * ============================================================ */
+@media screen and (max-width: 767px) {
+  /* 左右留白统一成 16px */
+  .erp-page {
+    padding: 12px 16px;
+
+    :deep(.el-card__body) {
+      padding: 12px;
+    }
+  }
+
+  /* 底部批量条出现时，页面底部留出同样高的空白 */
+  .erp-page--has-batch {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  /* 工具栏：主按钮单独一行占满宽，「···」在下面一行 */
+  .erp-page__phone-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .erp-page__phone-primary {
+    width: 100%;
+    margin-left: 0 !important;
+  }
+
+  /* 「···」按钮：可点范围 ≥44×44 */
+  .erp-page__more-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid rgba(38, 51, 84, 0.14);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.82);
+    color: var(--el-text-color-primary);
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  .erp-page__more-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* 操作面板里的导出按钮占满一行 */
+  .erp-page__sheet-export {
+    width: 100%;
+    margin-left: 0 !important;
+  }
+
+  /* 弹窗里的表单：单列、标签在上 */
+  :deep(.el-form-item__label) {
+    display: block;
+    width: auto !important;
+    height: auto;
+    text-align: left;
+    margin-bottom: 6px;
+  }
+
+  :deep(.el-form-item__content) {
+    margin-left: 0 !important;
   }
 }
 </style>

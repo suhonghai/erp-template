@@ -1,5 +1,165 @@
 <template>
-  <el-form class="search-form" :inline="inline" @submit.prevent>
+  <!--
+    ★ 手机端（≤767）：关键词搜索框留在外面，其余条件收进底部筛选面板
+    ────────────────────────────────────────────────────────────────
+    手机上把所有筛选项平铺出来会把列表挤到屏幕外，
+    而且没法快速扫一眼「现在按什么筛的」。
+    所以：
+      外面  —— 关键词输入框 + 「筛选」按钮（带已选条件数量）+ 已选条件小标签
+      里面  —— 从底部弹出的筛选面板，一项一行，底部固定「重置 / 确定」
+    电脑 / 平板走下面的老表单（一行代码没动）。
+  -->
+  <div v-if="isPhone" class="search-form search-form--phone">
+    <div class="search-form__mobile-row">
+      <el-input
+        v-if="keywordField"
+        class="search-form__keyword"
+        :model-value="form[keywordField.prop]"
+        :placeholder="keywordField.placeholder || `请输入${keywordField.label}`"
+        clearable
+        @update:model-value="setValue(keywordField.prop, $event)"
+        @keyup.enter="emit('search')"
+      />
+      <button
+        type="button"
+        class="search-form__query"
+        :disabled="loading"
+        @click="emit('search')"
+      >
+        查询
+      </button>
+      <button
+        type="button"
+        class="search-form__filter erp-filter-toggle"
+        @click="openSheet"
+      >
+        <Filter class="search-form__filter-icon" />
+        <span>筛选</span>
+        <span v-if="activeChips.length" class="search-form__filter-count">
+          {{ activeChips.length }}
+        </span>
+      </button>
+    </div>
+
+    <!-- 已选条件：能一眼看见，也能点掉 -->
+    <div v-if="activeChips.length" class="search-form__chips">
+      <button
+        v-for="chip in activeChips"
+        :key="chip.prop"
+        type="button"
+        class="search-form__chip"
+        @click="clearField(chip.prop)"
+      >
+        <span class="search-form__chip-text">{{ chip.label }}：{{ chip.text }}</span>
+        <Close class="search-form__chip-close" />
+      </button>
+    </div>
+
+    <!-- 底部筛选面板 -->
+    <Teleport to="body">
+      <Transition name="erp-sheet-fade">
+        <div v-if="sheetOpen" class="erp-sheet">
+          <div class="erp-sheet__mask" @click="closeSheet" />
+          <div
+            class="erp-sheet__panel"
+            role="dialog"
+            aria-label="筛选条件"
+          >
+            <div class="erp-sheet__head">
+              <span class="erp-sheet__title">筛选条件</span>
+              <button
+                type="button"
+                class="erp-sheet__close"
+                aria-label="关闭筛选"
+                @click="closeSheet"
+              >
+                <Close />
+              </button>
+            </div>
+
+            <div class="erp-sheet__body">
+              <el-form-item
+                v-for="field in sheetFields"
+                :key="field.prop"
+                class="search-form__field"
+                :label="field.label"
+              >
+                <el-input
+                  v-if="!field.type || field.type === 'input'"
+                  :model-value="form[field.prop]"
+                  :placeholder="field.placeholder || `请输入${field.label}`"
+                  clearable
+                  @update:model-value="setValue(field.prop, $event)"
+                />
+                <el-select
+                  v-else-if="field.type === 'select'"
+                  :model-value="form[field.prop]"
+                  :placeholder="field.placeholder || `请选择${field.label}`"
+                  clearable
+                  filterable
+                  @update:model-value="setValue(field.prop, $event)"
+                >
+                  <el-option
+                    v-for="option in normalizeOptions(field.options)"
+                    :key="option.value"
+                    :label="option.label"
+                    :value="option.value"
+                  />
+                </el-select>
+                <el-date-picker
+                  v-else-if="field.type === 'date'"
+                  :model-value="form[field.prop]"
+                  type="date"
+                  value-format="YYYY-MM-DD"
+                  :placeholder="field.placeholder || `请选择${field.label}`"
+                  clearable
+                  @update:model-value="setValue(field.prop, $event)"
+                />
+                <el-date-picker
+                  v-else-if="field.type === 'daterange'"
+                  :model-value="form[field.prop]"
+                  type="daterange"
+                  value-format="YYYY-MM-DD"
+                  range-separator="至"
+                  start-placeholder="开始日期"
+                  end-placeholder="结束日期"
+                  clearable
+                  @update:model-value="setValue(field.prop, $event)"
+                />
+                <tree-select
+                  v-else-if="field.type === 'tree'"
+                  :model-value="form[field.prop]"
+                  :data="field.data || []"
+                  :placeholder="field.placeholder || `请选择${field.label}`"
+                  @update:model-value="setValue(field.prop, $event)"
+                />
+              </el-form-item>
+            </div>
+
+            <div class="erp-sheet__foot">
+              <button
+                type="button"
+                class="erp-sheet__btn"
+                @click="handleSheetReset"
+              >
+                重置
+              </button>
+              <button
+                type="button"
+                class="erp-sheet__btn is-primary"
+                @click="handleSheetConfirm"
+              >
+                确定
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+  </div>
+
+  <!-- ★ 电脑 / 平板：原来的行内表单（保持原样） -->
+  <el-form v-else class="search-form" :inline="inline" @submit.prevent>
     <el-form-item
       v-for="field in fields"
       :key="field.prop"
@@ -77,9 +237,13 @@
  *   纯表单组件，不自带取数逻辑 —— 查询条件由父页面通过 v-model 持有。
  *   fields: [{ prop, label, type, options, placeholder }]
  *   type 支持 input / select / date / daterange / tree
+ *
+ *   ★ 手机端（≤767）走另一套：关键词留在外面，其余条件进底部筛选面板。
  */
-import { reactive, watch, type PropType } from "vue";
+import { computed, reactive, ref, watch, type PropType } from "vue";
+import { Close, Filter } from "@element-plus/icons-vue";
 import TreeSelect from "./TreeSelect.vue";
+import { useViewport } from "./useViewport";
 import type { SearchField, SearchFieldOption } from "./types";
 
 defineOptions({
@@ -111,6 +275,8 @@ const props = defineProps({
 
 const emit = defineEmits(["update:modelValue", "search", "reset"]);
 
+const { isPhone } = useViewport();
+
 const form = reactive<any>({});
 
 /** 把外部查询条件同步进本地表单 */
@@ -141,6 +307,85 @@ const handleReset = () => {
   emit("update:modelValue", {});
   emit("reset");
 };
+
+/* ------------------------------------------------------------------
+ * ★ 手机端：关键词 + 底部筛选面板
+ * ------------------------------------------------------------------ */
+
+/** 筛选面板是否打开 */
+const sheetOpen = ref(false);
+
+/** 第一个字段当关键词（留在外面的那一个） */
+const keywordField = computed<SearchField | undefined>(() =>
+  props.fields && props.fields.length ? props.fields[0] : undefined
+);
+
+/**
+ * 面板里放**全部**字段（含关键词）。
+ *
+ * ★ 为什么关键词也在里面：
+ *   面板是「完整筛选条件」的入口，外面那个输入框只是快捷搜索。
+ *   两个地方都能改同一个值（共用 form 对象），不会打架。
+ */
+const sheetFields = computed<SearchField[]>(() => props.fields || []);
+
+/** 已选条件（关键词之外） */
+const activeChips = computed(() => {
+  const list = props.fields || [];
+  return list.slice(1).reduce((acc: any[], field) => {
+    const value = form[field.prop];
+    if (value === undefined || value === null || value === "") return acc;
+    acc.push({
+      prop: field.prop,
+      label: field.label,
+      text: valueText(field, value),
+    });
+    return acc;
+  }, []);
+});
+
+/** 把字段值转成人能读的短文本 */
+const valueText = (field: SearchField, value: any) => {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item)).join(" ~ ");
+  }
+  if (field.type === "select") {
+    const options = normalizeOptions(field.options);
+    const hit = options.find(
+      (option) => String(option.value) === String(value)
+    );
+    return hit ? hit.label : String(value);
+  }
+  return String(value);
+};
+
+/** 点掉某个已选条件 */
+const clearField = (prop: string) => {
+  delete form[prop];
+  emit("update:modelValue", { ...form });
+};
+
+const openSheet = () => {
+  sheetOpen.value = true;
+};
+
+const closeSheet = () => {
+  sheetOpen.value = false;
+};
+
+/** 面板「确定」：把条件带出去并查询 */
+const handleSheetConfirm = () => {
+  closeSheet();
+  emit("search");
+};
+
+/** 面板「重置」：清空全部条件并查询 */
+const handleSheetReset = () => {
+  Object.keys(form).forEach((key: any) => delete form[key]);
+  emit("update:modelValue", {});
+  closeSheet();
+  emit("search");
+};
 </script>
 
 <style lang="scss" scoped>
@@ -157,7 +402,7 @@ const handleReset = () => {
 
   @for $i from 1 through 8 {
     .el-form-item:nth-child(#{$i}) {
-      animation-delay: #{($i - 1) * 20}ms;
+      animation-delay: #{($i - 1) * 20ms};
     }
   }
 
@@ -248,4 +493,134 @@ const handleReset = () => {
     }
   }
 }
+
+/* ============================================================
+ * ★ 手机端：关键词 + 筛选按钮 + 已选条件标签
+ *
+ *   ★ 这里**不能**写成 `.search-form--phone { &__mobile-row { … } }` ——
+ *     SCSS 的 `&__x` 是「拼到父选择器后面」，
+ *     父选择器是 `search-form--phone`（修饰符），
+ *     拼出来是 `.search-form--phone__mobile-row`，和模板里的类名对不上，
+ *     结果整块样式一条都不生效（筛选按钮会变成没样式的原生按钮）。
+ *     所以下面一律写成独立的顶层类名。
+ * ============================================================ */
+.search-form--phone {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 关键词 + 筛选按钮：同一行 */
+.search-form__mobile-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-form__keyword {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 查询按钮：手机上没有「查询」按钮就没法主动跑一次检索
+   （虽然回车也能查，但按回车不是所有人都知道） */
+.search-form__query {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--el-color-primary);
+  color: #ffffff;
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+/* 筛选按钮：可点范围 ≥44px */
+.search-form__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(38, 51, 84, 0.12);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.82);
+  color: var(--erp-side-ink-strong);
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:active {
+    background: rgba(var(--el-color-primary-rgb), 0.1);
+  }
+}
+
+.search-form__filter-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* 已选条件数量角标 */
+.search-form__filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--el-color-primary);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+}
+
+/* 已选条件小标签（点一下就取消该条件） */
+.search-form__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.search-form__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid rgba(var(--el-color-primary-rgb), 0.28);
+  border-radius: 999px;
+  background: rgba(var(--el-color-primary-rgb), 0.1);
+  color: var(--el-color-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.search-form__chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-form__chip-close {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+}
 </style>
+
+<!--
+  ★ 底部筛选面板（.erp-sheet）的样式放在全局 src/styles/mobile.scss ——
+    面板 Teleport 到 body，scoped 的 data-v 匹配不到。
+-->
+

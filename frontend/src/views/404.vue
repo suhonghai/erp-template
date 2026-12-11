@@ -352,9 +352,20 @@ export default {
         padding: 0;
         text-align: center;
 
+        /*
+         * ★ 「抱歉!」用 32px 字 + 40px 行高时，字的下半截会被行盒裁掉
+         *   （检查脚本报「文字下面被裁掉」）。行高放到 1.4 就不会了。
+         */
+        &-oops {
+          line-height: 1.4;
+        }
+
+        /* 返回首页按钮：手机上要 ≥44px 高，手指点得准 */
         &-return-home {
           float: none;
           display: inline-block;
+          height: 44px;
+          line-height: 44px;
         }
       }
     }

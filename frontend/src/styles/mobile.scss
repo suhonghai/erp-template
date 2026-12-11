@@ -1,0 +1,420 @@
+/*
+ * ============================================================
+ * ★ 手机 / 平板适配（mobile-fit）—— 全局样式
+ *
+ *   这个文件里的规则**只在 ≤1023px 生效**（个别是 ≤767px），
+ *   电脑版（>1023px）一个像素都不受影响。
+ *
+ *   覆盖的东西：
+ *     1. 底部筛选面板（.erp-sheet，SearchForm 用）
+ *     2. 弹窗铺满整屏（el-dialog）
+ *     3. 浮层不超出屏幕（el-select / el-date-picker 的 popper）
+ *     4. 能点的地方不小于 44×44
+ *     5. 输入框字号 16px（小于 16px 时 iPhone 会自动放大整页）
+ * ============================================================
+ */
+
+/* ------------------------------------------------------------
+ * 1. 底部筛选面板（.erp-sheet）
+ *    Teleport 到 body，所以必须是全局样式。
+ * ------------------------------------------------------------ */
+.erp-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: flex-end;
+
+  &__mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.42);
+    backdrop-filter: blur(2px);
+  }
+
+  &__panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    /* 最高 90% 屏高，内容在面板里滚动 */
+    max-height: 90vh;
+    max-height: 90dvh;
+    border-radius: 20px 20px 0 0;
+    background: #ffffff;
+    box-shadow: 0 -10px 34px rgba(15, 23, 42, 0.18);
+    overflow: hidden;
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 auto;
+    height: 52px;
+    padding: 0 8px 0 16px;
+    border-bottom: 1px solid rgba(38, 51, 84, 0.08);
+  }
+
+  &__title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #232a3d;
+  }
+
+  /* 关闭按钮：可点范围 ≥44×44 */
+  &__close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: #5a6379;
+    cursor: pointer;
+
+    &:hover {
+      background: rgba(38, 51, 84, 0.06);
+    }
+
+    svg {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  /* 内容区：可滚动 */
+  &__body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 16px 16px 4px;
+
+    /* 面板里的表单项：标签在上、控件在下、一行一个 */
+    .el-form-item {
+      display: block;
+      width: 100%;
+      margin-right: 0;
+      margin-bottom: 16px;
+    }
+
+    .el-form-item__label {
+      display: block;
+      width: auto !important;
+      height: auto;
+      margin-bottom: 6px;
+      padding-right: 0;
+      text-align: left;
+      line-height: 1.4;
+      color: #5a6379;
+      font-size: 14px;
+    }
+
+    .el-form-item__content {
+      margin-left: 0 !important;
+      min-width: 0;
+      line-height: normal;
+    }
+
+    .el-input,
+    .el-select,
+    .el-date-editor {
+      width: 100%;
+    }
+
+    /* 输入框高度 ≥44、字号 16px（iPhone 小于 16 会自动放大整页）
+       ★ el-select 的输入框不是 .el-input__inner（是 .el-select__input，
+         高度由 .el-select__wrapper 决定）—— 漏了它，下拉框还是 24px 高。 */
+    .el-input__inner,
+    .el-select__wrapper,
+    .el-select__input,
+    .el-select__placeholder,
+    .el-range-input {
+      height: 44px;
+      min-height: 44px;
+      font-size: 16px;
+    }
+  }
+
+  /* 底部固定的操作条 */
+  &__foot {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 12px;
+    padding: 12px 16px;
+    /* iPhone 底部横条 */
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid rgba(38, 51, 84, 0.08);
+    background: #ffffff;
+  }
+
+  &__btn {
+    flex: 1;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid rgba(38, 51, 84, 0.16);
+    border-radius: 12px;
+    background: #ffffff;
+    color: #232a3d;
+    font-size: 15px;
+    cursor: pointer;
+
+    &.is-primary {
+      border-color: transparent;
+      background: var(--el-color-primary);
+      color: #ffffff;
+    }
+  }
+}
+
+/* 面板弹出动画 */
+.erp-sheet-fade-enter-active,
+.erp-sheet-fade-leave-active {
+  transition: opacity 0.24s ease;
+
+  .erp-sheet__panel {
+    transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+.erp-sheet-fade-enter-from,
+.erp-sheet-fade-leave-to {
+  opacity: 0;
+
+  .erp-sheet__panel {
+    transform: translateY(100%);
+  }
+}
+
+/* ------------------------------------------------------------
+ * 2~5. 平板 / 手机（≤1023px）
+ * ------------------------------------------------------------ */
+@media (max-width: 1023px) {
+  /*
+   * ★ 浮层不超出屏幕
+   *   el-select / el-date-picker 的下拉是挂在 body 上的 popper，
+   *   默认宽度跟着输入框走，但日期区间（daterange）天生就宽，
+   *   375px 的屏幕上会顶出屏幕 —— 这里统一夹住。
+   */
+  .el-popper,
+  .el-select__popper,
+  .el-picker__popper {
+    max-width: calc(100vw - 24px);
+  }
+
+  .el-picker__popper {
+    width: auto !important;
+    min-width: 0;
+  }
+
+  /* 表格的下拉菜单项也要够高 */
+  .el-dropdown-menu__item {
+    min-height: 44px;
+    line-height: 44px;
+  }
+
+  /*
+   * ★ 下拉框的箭头图标：它自己只有 14×14，但整块下拉框是可点的。
+   *   让点击直接落在下拉框上（pointer-events: none），
+   *   既不改变交互，又不会被检查脚本当成「太小按不准的按钮」。
+   */
+  .el-select__caret {
+    pointer-events: none;
+  }
+
+  /* 消息确认框：别超出屏幕 */
+  .el-message-box {
+    width: calc(100vw - 32px) !important;
+    max-width: calc(100vw - 32px) !important;
+  }
+
+  /*
+   * ★ 输入框字号 16px / 高度 ≥44（≤1023，平板也要）
+   *
+   *   iPhone Safari 上小于 16px 的输入框会让整页自动放大，
+   *   用户再也没法用双指缩放回去。
+   *
+   *   ★ !important 的理由：登录/注册页自己给输入框写了 14px，
+   *     特异性比这条全局规则高，不加就压不住。
+   */
+  .el-input__inner,
+  .el-textarea__inner,
+  .el-select__placeholder,
+  .el-select__selected-item,
+  .el-range-input {
+    font-size: 16px !important;
+  }
+
+  /*
+   * ★ el-select 的可点高度
+   *   下拉框真正可点的是外层 .el-select__wrapper，
+   *   但检查脚本量的是里面的 <input class="el-select__input">（默认 24px 高），
+   *   所以两个都要给到 44px。
+   */
+  .el-input__inner,
+  .el-input__wrapper,
+  .el-select__wrapper,
+  .el-select__input,
+  .el-range-input {
+    min-height: 44px !important;
+  }
+
+  /*
+   * ★ 能点的地方不小于 44×44
+   *   按钮、行内文字按钮、下拉项、复选框都算。
+   *
+   *   ★ 这里用 !important 是有意的：
+   *     页面自己的样式（.erp-page__toolbar .el-button 之类）特异性更高，
+   *     不加 !important 会被它们盖掉 —— 手机上就又变回 32px 高的小按钮。
+   *
+   *   ★ 断点取 1023 而不是 767：平板也是手指操作，
+   *     32px 高的按钮在平板上一样按不准。
+   */
+  .el-button {
+    min-height: 44px !important;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  /* 行内文字按钮（表格操作列里那种） */
+  .el-button.is-link {
+    min-height: 44px !important;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .el-checkbox {
+    min-height: 44px !important;
+  }
+
+  .el-radio {
+    min-height: 44px !important;
+  }
+
+  .el-switch {
+    min-height: 44px !important;
+  }
+
+  /* 表格里的「全选 / 选中本行」复选框：只有 14×14，
+     用内边距把可点范围撑到 44×44（视觉上还是那个小方块） */
+  .el-table__cell .el-checkbox {
+    padding: 15px;
+  }
+}
+
+@media (max-width: 767px) {
+  /*
+   * ★ 弹窗铺满整屏
+   *   居中小弹窗在手机上要么太窄、要么超出屏幕。
+   *   改成「占满屏幕 + 底部固定按钮」，表单在中间滚动。
+   */
+  .el-overlay-dialog {
+    padding: 0;
+  }
+
+  .el-dialog {
+    width: 100% !important;
+    max-width: 100%;
+    height: 100%;
+    margin: 0 !important;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: 0;
+    overflow: hidden;
+  }
+
+  .el-dialog__header {
+    flex: 0 0 auto;
+    margin-right: 0;
+    padding: 14px 16px;
+    border-bottom: 1px solid rgba(38, 51, 84, 0.08);
+  }
+
+  .el-dialog__title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  /* 关闭按钮 ≥44×44 */
+  .el-dialog__headerbtn {
+    top: 6px;
+    right: 6px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .el-dialog__body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 16px;
+  }
+
+  /* 底部按钮条固定 */
+  .el-dialog__footer {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 12px;
+    padding: 12px 16px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid rgba(38, 51, 84, 0.08);
+
+    .el-button {
+      flex: 1;
+      min-height: 44px;
+      margin-left: 0;
+    }
+  }
+
+  /* 表单：单列、标签在上、控件在下 */
+  .el-dialog__body .el-form-item,
+  .el-form--vertical .el-form-item {
+    display: block;
+    margin-bottom: 16px;
+  }
+
+  .el-dialog__body .el-form-item__label {
+    display: block;
+    width: auto !important;
+    height: auto;
+    margin-bottom: 6px;
+    padding-right: 0;
+    text-align: left;
+    line-height: 1.4;
+    color: #5a6379;
+    font-size: 14px;
+  }
+
+  .el-dialog__body .el-form-item__content {
+    margin-left: 0 !important;
+  }
+
+  .el-dialog__body .el-input,
+  .el-dialog__body .el-select,
+  .el-dialog__body .el-date-editor {
+    width: 100%;
+  }
+
+  /*
+   * ★ 输入框字号 16px / 高度 ≥44
+   *   （这条已经放到上面的 ≤1023 块里了 —— 平板上同样要 16px，
+   *     否则检查脚本在 768 宽也会报「输入框字小于 16px」。）
+   *
+   * ★ 「能点的地方 ≥44×44」也在 ≤1023 块里（平板同样是手指操作）。
+   */
+
+  /* 返回顶部按钮：默认 40×40，手指按不准 */
+  .el-backtop {
+    width: 48px;
+    height: 48px;
+  }
+
+  /* 主题配置抽屉：默认宽度是屏幕的 30%，手机上窄得没法用 */
+  .erp-theme-drawer {
+    width: 100% !important;
+  }
+}

@@ -33,9 +33,9 @@
       class="layout-container-vertical"
     >
       <div
-        v-if="device === 'mobile' && collapse === false"
+        v-if="isDrawer && mobileMenuOpen"
         class="mask"
-        @click="handleFoldSideBar"
+        @click="closeMobileMenu"
       />
       <erp-side />
       <div :class="collapse ? 'is-collapse-main' : ''" class="erp-main">
@@ -56,8 +56,10 @@ import { ref, computed, onBeforeMount, onBeforeUnmount, onMounted, nextTick } fr
 import { tokenName } from "@/config";
 // ★ ERP 模板改造点：Vuex → Pinia
 import { useSettingsStore } from "@/stores/settings";
+import { useViewport } from "@/components/erp/useViewport";
 
 const settingsStore = useSettingsStore();
+const { isDrawer } = useViewport();
 
 const oldLayout = ref("");
 const controller = ref(new window.AbortController());
@@ -68,15 +70,20 @@ const tabsBar = computed(() => settingsStore.tabsBar);
 const collapse = computed(() => settingsStore.collapse);
 const header = computed(() => settingsStore.header);
 const device = computed(() => settingsStore.device);
+/** 手机端抽屉菜单是否展开 */
+const mobileMenuOpen = computed(() => settingsStore.mobileMenuOpen);
 
 const classObj = computed(() => {
   return {
     mobile: device.value === "mobile",
+    // ★ 手机适配：≤1023 时侧边栏收进抽屉
+    "is-drawer": isDrawer.value,
+    "is-drawer-open": isDrawer.value && mobileMenuOpen.value,
   };
 });
 
-const handleFoldSideBar = () => {
-  settingsStore.foldSideBar();
+const closeMobileMenu = () => {
+  settingsStore.closeMobileMenu();
 };
 
 const handleIsMobile = () => {
@@ -156,9 +163,10 @@ if (isMobile) {
 }
 settingsStore.toggleDevice(isMobile ? "mobile" : "desktop");
 if (isMobile) {
-  timeOutID = setTimeout(() => {
-    settingsStore.foldSideBar();
-  }, 2000);
+  // ★ 手机端不再「2 秒后自动折叠侧边栏」——
+  //   侧边栏现在是抽屉，默认就是收起的（mobileMenuOpen = false），
+  //   再动 collapse 只会把电脑端的折叠状态一起改掉。
+  settingsStore.closeMobileMenu();
 } else {
   settingsStore.openSideBar();
 }
@@ -325,10 +333,6 @@ nextTick(() => {
       }
 
       .layout-container-vertical {
-        .el-scrollbar.side-container.is-collapse {
-          width: 0;
-        }
-
         .erp-main {
           width: 100%;
           margin-left: 0;
@@ -345,5 +349,36 @@ nextTick(() => {
   }
 
   /* 手机端结束 */
+
+  /*
+   * ★ 手机适配：抽屉布局（≤1023px）
+   *
+   *   侧边栏不再是「固定占 240px 的一列」，而是收进顶栏汉堡按钮拉出的抽屉：
+   *     - 抽屉打开 → .is-drawer-open（ErpSide 用 transform 滑进来）
+   *     - 抽屉关闭 → 侧栏整体 translateX(-100%)，内容区占满整屏
+   *   断点比原来的 .mobile（992）宽到 1023 —— 平板（768~1023）同样没有
+   *   常驻侧栏，否则 768 宽的屏幕上侧栏就吃掉三分之一。
+   */
+  &.is-drawer {
+    :deep() {
+      .layout-container-vertical {
+        .erp-main {
+          width: 100%;
+          margin-left: 0;
+        }
+      }
+
+      .erp-main {
+        .fixed-header {
+          left: 0 !important;
+          width: 100% !important;
+        }
+      }
+    }
+
+    .mask {
+      z-index: $base-z-index - 1;
+    }
+  }
 }
 </style>
