@@ -119,16 +119,32 @@ const activeMenu = computed(() => {
        *   只能靠 justify-content 居中。
        *   ★ margin-right 必须带 !important —— 下面 :deep() 块里那条
        *     .erp-fas-icon { margin-right: 8px } 在源码上更靠后，
-       *     同特异性时后写的赢。 */
+       *     同特异性时后写的赢。
+       *
+       *   ★★ 宽度也必须显式给：.el-sub-menu__title 是 inline 级的 flex，
+       *     宽度会收缩到内容宽（实测 24px = 正好一个图标宽），
+       *     于是 hover 底色变成一条窄条、图标挤在左上角。
+       *     这里按 calc(100% - 12px) 撑满，和一级菜单项对齐。 */
       .el-menu-item,
       .el-sub-menu__title {
-        padding-left: 0 !important;
-        padding-right: 0 !important;
-        justify-content: center;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: calc(100% - 12px) !important;
+        height: 46px !important;
+        line-height: 46px !important;
+        margin: 2px 6px !important;
+        padding: 0 !important;
+        border-radius: 14px;
       }
 
       .erp-fas-icon {
         margin-right: 0 !important;
+      }
+
+      /* 折叠态子菜单是弹层展开的，不需要箭头 */
+      .el-sub-menu__icon-arrow {
+        display: none !important;
       }
     }
   }
