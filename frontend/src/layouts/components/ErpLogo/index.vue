@@ -1,18 +1,13 @@
 <template>
   <div :class="'logo-container-' + layout">
     <router-link to="/">
-      <!-- 这里是logo变更的位置 -->
-      <svg
+      <!-- 这里是logo变更的位置：彩色磨砂玻璃立方体，透明底 PNG -->
+      <img
         v-if="logo"
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
+        alt="logo"
         class="logo"
-      >
-        <path fill="none" d="M0 0h24v24H0z" />
-        <path
-          d="M1 3h4l7 12 7-12h4L12 22 1 3zm8.667 0L12 7l2.333-4h4.035L12 14 5.632 3h4.035z"
-        />
-      </svg>
+        src="@/assets/logo.png"
+      />
       <span
         :class="{ 'hidden-xs-only': layout === 'horizontal' }"
         :title="title"
@@ -62,8 +57,8 @@ export default {
   width: 34px;
   height: 34px;
   margin-right: 3px;
-  color: #fff !important;
-  fill: #fff !important;
+  /* ★ logo 已改为彩色透明底 PNG，不再需要 color/fill 单色填充 */
+  object-fit: contain;
   vertical-align: middle;
 }
 
@@ -97,14 +92,17 @@ export default {
   line-height: $base-logo-height;
   text-align: center;
 
+  /* ★ 纵向布局的侧边栏是浅色玻璃 —— 彩色 logo 在浅底上本身就可读，
+     不需要再覆盖 color/fill。 */
   .logo {
     @include logo;
-    fill: #fff !important;
   }
 
   .title {
     @include title;
 
+    color: var(--erp-side-ink-strong);
+    font-weight: 600;
     max-width: calc(#{$base-left-menu-width} - 60px);
   }
 }
