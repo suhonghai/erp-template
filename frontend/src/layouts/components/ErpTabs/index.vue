@@ -549,8 +549,17 @@ export default {
       height: 44px;
       padding: 0 10px;
       border-radius: 12px;
-      background: rgba(255, 255, 255, 0.6);
-      border: 1px solid rgba(255, 255, 255, 0.8);
+      /*
+       * ★ 透明底 —— 原来给了块白玻璃方块，压在主题色标签栏上很扎眼，
+       *   跟顶栏那些「无底图标」也不是一套语言。
+       */
+      background: transparent;
+      border: 1px solid transparent;
+      transition: background-color 0.2s ease;
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.45);
+      }
     }
   }
 }

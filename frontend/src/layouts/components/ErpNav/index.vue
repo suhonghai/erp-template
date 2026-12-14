@@ -271,20 +271,25 @@ onBeforeUnmount(() => {
     .el-badge {
       margin-right: 0;
 
+      /*
+       * ★ 全屏按钮外面那层白玻璃方块 —— 去掉。
+       *   ① 白色方块压在主题色顶栏上很扎眼（绿荫草场那条绿顶栏上尤其明显），
+       *      跟全局「无底图标」的玻璃语言对不上；
+       *   ② 横向布局的顶栏本来就没有这层方块 —— 两套布局长得不一样。
+       *   改成透明底，hover 时才浮起一层极淡的高光。
+       */
       .el-button {
-        background: rgba(255, 255, 255, 0.6);
-        border: 1px solid rgba(255, 255, 255, 0.8);
+        background: transparent;
+        border: 1px solid transparent;
         border-radius: 12px;
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
         transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
         &:hover {
-          background: rgba(255, 255, 255, 0.8);
-          border-color: rgba(255, 255, 255, 1);
+          background: rgba(255, 255, 255, 0.45);
+          border-color: rgba(255, 255, 255, 0.6);
           transform: translateY(-1px);
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1),
-            0 2px 4px rgba(0, 0, 0, 0.05);
         }
       }
     }
