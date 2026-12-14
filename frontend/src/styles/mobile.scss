@@ -240,6 +240,40 @@
   }
 
   /*
+   * ★ 弹窗（平板档）：高度封顶 90%，内容在弹窗内部滚
+   *
+   *   原来弹窗高度不封顶 → 弹窗比屏幕高 → **遮罩层自己开始滚**
+   *   （.el-overlay 的 overflow 是 auto）。
+   *   于是屏幕上出现两条滚动条：
+   *     一条在弹窗内部（离屏幕右边缘还差一截，看着像「位置不对」），
+   *     一条在最右边的遮罩层上。
+   *   这里让遮罩层不滚、弹窗内部滚，就只剩一条，
+   *   而且这条就在弹窗的右边缘。
+   */
+  .el-overlay {
+    overflow: hidden;
+  }
+
+  .el-overlay-dialog,
+  .el-dialog {
+    max-height: 90vh;
+    max-height: 90dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .el-dialog__body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .el-dialog__footer {
+    flex: 0 0 auto;
+  }
+
+  /*
    * ★ 输入框字号 16px / 高度 ≥44（≤1023，平板也要）
    *
    *   iPhone Safari 上小于 16px 的输入框会让整页自动放大，
@@ -323,6 +357,30 @@
 
 @media (max-width: 767px) {
   /*
+   * ★ 内容区左右留白收紧
+   *
+   *   原来叠了四层：外层容器 20px + 页面 .erp-page 16px
+   *   + 卡片 el-card__body 12px + 卡片自身 14px = 左右各 62px。
+   *   手机上内容只占了三分之二，两边空一大块。
+   *   手机上改成：外层 12px + 页面 0 + 卡片 12px = 左右各 24px。
+   */
+  .app-main-container {
+    width: calc(100% - 24px) !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+
+  .erp-page {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  .erp-page__card .el-card__body {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  /*
    * ★ 弹窗铺满整屏
    *   居中小弹窗在手机上要么太窄、要么超出屏幕。
    *   改成「占满屏幕 + 底部固定按钮」，表单在中间滚动。
@@ -335,12 +393,22 @@
     width: 100% !important;
     max-width: 100%;
     height: 100%;
+    /* 覆盖上面 ≤1023 的 max-height: 90vh —— 手机上要真正铺满整屏 */
+    max-height: 100%;
     margin: 0 !important;
     top: 0;
     display: flex;
     flex-direction: column;
     border-radius: 0;
     overflow: hidden;
+  }
+
+  .el-overlay-dialog {
+    width: 100% !important;
+    max-width: 100%;
+    height: 100%;
+    max-height: 100%;
+    padding: 0;
   }
 
   .el-dialog__header {
