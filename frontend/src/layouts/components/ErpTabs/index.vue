@@ -334,19 +334,23 @@ export default {
       height: $base-tag-item-height;
       line-height: $base-tag-item-height;
       color: rgba(0, 0, 0, 0.6);
-      background: rgba(255, 255, 255, 0.6);
-      border: 1px solid rgba(255, 255, 255, 0.8);
-      border-radius: 12px;
+      /*
+       * ★ 箭头改成「无底」——
+       *   原来是一块白玻璃圆角方块，压在主题色标签栏上很扎眼，
+       *   跟顶栏那些「无底图标」也不是一套语言（用户反馈过）。
+       *   现在就是一枚箭头，颜色跟普通标签文字一致。
+       */
+      background: transparent;
+      border: 0;
+      border-radius: 0;
       transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
 
       &:hover {
-        color: rgba(0, 0, 0, 0.8);
-        background: rgba(255, 255, 255, 0.8);
-        border-color: rgba(255, 255, 255, 1);
+        color: rgba(0, 0, 0, 0.85);
+        background: rgba(255, 255, 255, 0.45);
         transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.05);
       }
     }
 
@@ -532,35 +536,17 @@ export default {
        *
        *   Element 的滚动箭头是**浮在标签条上**的，标签从它底下划过去，
        *   看着就是「箭头和标签挤在一起」（用户反馈过）。
-       *   这里两件事一起做：
-       *     ① 标签条右侧留出 34px（箭头 26 + 8 间距）→ 标签不会停在箭头上；
-       *     ② 箭头从「一块白玻璃方块」改成渐隐 → 万一有标签从底下滑过去，
-       *        是「淡出」而不是「硬碰」。
+       *   这里给标签条右侧留 34px（箭头 26 + 8 间距）→ 标签不会停在箭头上。
+       *   箭头本身是「无底」的（见上面那条），和顶栏图标是一套语言。
        */
       :deep(.el-tabs__header .el-tabs__nav-wrap.is-scrollable) {
         padding-right: 34px !important;
       }
 
-      :deep(.el-tabs__header .el-tabs__nav-prev) {
-        width: 26px;
-        background: linear-gradient(
-          270deg,
-          rgba(255, 255, 255, 0) 0%,
-          rgba(255, 255, 255, 0.7) 70%
-        );
-        border: 0;
-        border-radius: 0;
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
-      }
-
+      :deep(.el-tabs__header .el-tabs__nav-prev),
       :deep(.el-tabs__header .el-tabs__nav-next) {
         width: 26px;
-        background: linear-gradient(
-          90deg,
-          rgba(255, 255, 255, 0) 0%,
-          rgba(255, 255, 255, 0.7) 70%
-        );
+        background: transparent;
         border: 0;
         border-radius: 0;
         backdrop-filter: none;
