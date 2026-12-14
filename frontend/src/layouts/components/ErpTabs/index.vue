@@ -528,22 +528,43 @@ export default {
       width: calc(100% - 60px);
 
       /*
-       * ★ 手机 / 平板：藏掉标签条的左右滚动箭头
+       * ★ 手机 / 平板：左右箭头保留，但给标签条让出位置
        *
-       *   标签多的时候，EP 的箭头是**浮在标签条上**的
-       *   （标签从箭头底下划过去）—— 手机上看着就是
-       *   「箭头和标签挤在一起」（用户反馈过）。
-       *   手机本来就能横滑标签条，所以改成：
-       *     箭头不要 → 右边用一道渐隐提示「后面还有」。
+       *   Element 的滚动箭头是**浮在标签条上**的，标签从它底下划过去，
+       *   看着就是「箭头和标签挤在一起」（用户反馈过）。
+       *   这里两件事一起做：
+       *     ① 标签条右侧留出 34px（箭头 26 + 8 间距）→ 标签不会停在箭头上；
+       *     ② 箭头从「一块白玻璃方块」改成渐隐 → 万一有标签从底下滑过去，
+       *        是「淡出」而不是「硬碰」。
        */
-      :deep(.el-tabs__nav-prev),
-      :deep(.el-tabs__nav-next) {
-        display: none !important;
+      :deep(.el-tabs__header .el-tabs__nav-wrap.is-scrollable) {
+        padding-right: 34px !important;
       }
 
-      :deep(.el-tabs__nav-wrap) {
-        -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
-        mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
+      :deep(.el-tabs__header .el-tabs__nav-prev) {
+        width: 26px;
+        background: linear-gradient(
+          270deg,
+          rgba(255, 255, 255, 0) 0%,
+          rgba(255, 255, 255, 0.7) 70%
+        );
+        border: 0;
+        border-radius: 0;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+
+      :deep(.el-tabs__header .el-tabs__nav-next) {
+        width: 26px;
+        background: linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0) 0%,
+          rgba(255, 255, 255, 0.7) 70%
+        );
+        border: 0;
+        border-radius: 0;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
       }
 
       /*
