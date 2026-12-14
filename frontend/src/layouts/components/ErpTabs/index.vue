@@ -473,26 +473,6 @@ export default {
   .tabs-container {
     padding: 0 12px;
 
-    .tabs-content {
-      width: calc(100% - 80px);
-
-      /*
-       * ★ 必须带上 `.el-tabs__header`：
-       *   电脑版那条规则是
-       *     .tabs-container[data-v] .tabs-content[data-v] .el-tabs__header .el-tabs__item
-       *   （4 个类 + 2 个属性选择器 = 特异性 0,6,0），
-       *   而下面这条如果只写 `.el-tabs__item` 只有 0,4,0 —— 压不过它，
-       *   结果手机上的标签还是电脑版的尺寸（34px 高、padding 20px）。
-       *   写全同样的层级，靠「源码在后面」取胜。
-       */
-      :deep(.el-tabs__header .el-tabs__item) {
-        padding: 0 12px;
-        margin-right: 6px;
-        font-size: 12px;
-        border-radius: 12px;
-      }
-    }
-
     .more {
       padding: 6px 12px;
       font-size: 12px;
@@ -540,17 +520,19 @@ export default {
        * ★ 手机 / 平板：给标签条让出箭头的位置
        *
        *   Element 的滚动箭头是**浮在标签条上**的，标签从它底下划过去，
-       *   看着就是「箭头和标签挤在一起」（用户反馈过）。
-       *   这里给标签条右侧留 34px（箭头 26 + 8 间距）→ 标签不会停在箭头上。
+       *   看着就是「箭头压在标签上」（用户反馈过两次）。
+       *   这里左右各留 30px（箭头 26 + 4 间距）→ 标签永远不会停在箭头底下。
        *   ★ 箭头本身的外观**不动**（还是原来那块白玻璃小方块），
        *     只调尺寸，让它跟标签一样高、上下对齐。
        */
       :deep(.el-tabs__header .el-tabs__nav-wrap.is-scrollable) {
-        padding-right: 34px !important;
+        padding-left: 30px !important;
+        padding-right: 30px !important;
       }
 
       :deep(.el-tabs__header .el-tabs__nav-prev),
       :deep(.el-tabs__header .el-tabs__nav-next) {
+        box-sizing: border-box;
         width: 26px;
         /* 和标签一样高，箭头才不会和标签错开 */
         height: 36px;
@@ -596,6 +578,34 @@ export default {
 
       &:hover {
         background: rgba(255, 255, 255, 0.45);
+      }
+    }
+  }
+}
+
+/*
+ * ★ 手机端（≤767）：标签再收窄一档
+ *
+ *   375 宽下实测：标签条可视区只有 215px，而一个标签（图标+4个字+内边距）
+ *   要 94~108px —— 三个标签根本放不下，于是标签条横向溢出，
+ *   箭头浮上来压在标签上（用户反馈「重叠了、宽度也很大」）。
+ *
+ *   对策：
+ *   ① 去掉标签前的图标（标题文字已经够表意，图标在侧边栏里已经有了）
+ *      → 一个标签缩到 ~66px，三个正好放得下，箭头根本不出现；
+ *   ② 左右内边距收到 8px、间距 4px。
+ */
+@media (max-width: 767px) {
+  .tabs-container {
+    .tabs-content {
+      :deep(.el-tabs__header .el-tabs__item) {
+        padding: 0 8px;
+        margin-right: 4px;
+      }
+
+      /* 手机上去掉标签前的图标 */
+      :deep(.el-tabs__header .el-tabs__item .tab-icon) {
+        display: none !important;
       }
     }
   }
