@@ -21,7 +21,9 @@ run index    "#/index"        /tmp/erp-auth.json
 run user     "#/system/user"  /tmp/erp-auth.json
 run role     "#/system/role"  /tmp/erp-auth.json
 run menu     "#/system/menu"  /tmp/erp-auth.json
-run profile  "#/profile/index" /tmp/erp-auth.json
+# ★ 个人中心的可用地址是 #/profile（静态路由 redirect 到 /profile/index）。
+#   直接开 #/profile/index 会落到 404 —— 之前桌面版「变了 82%」就是这么来的。
+run profile  "#/profile"       /tmp/erp-auth.json
 
 echo
 echo "===== 汇总 ====="

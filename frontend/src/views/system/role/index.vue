@@ -1123,17 +1123,26 @@ onMounted(fetchList);
     padding-bottom: calc(84px + env(safe-area-inset-bottom));
   }
 
-  /* 工具栏：主按钮单独一行占满宽，「···」在下面一行 */
+  /*
+   * 工具栏（手机端）：「···」在左，「新增」占满右边。
+   *
+   * ★ 为什么「···」必须放左边：
+   *   标签栏右上角的「更多操作」下拉面板实测占 x 266..374 / y 110..336，
+   *   「···」原来在右下角（x 280..343 / y 288..332）——正好被下拉的最后一项
+   *   「关闭全部」整个盖住，两个字还叠在一起（检查脚本判为文字重叠）。
+   *   挪到左边就彻底让开了。
+   */
   .erp-page__phone-bar {
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
+    flex-direction: row;
+    align-items: center;
     gap: 8px;
     width: 100%;
   }
 
   .erp-page__phone-primary {
-    width: 100%;
+    flex: 1 1 auto;
+    width: auto;
     margin-left: 0 !important;
   }
 
@@ -1144,6 +1153,7 @@ onMounted(fetchList);
     gap: 4px;
     min-height: 44px;
     padding: 0 14px;
+    order: -1;
     border: 1px solid rgba(38, 51, 84, 0.14);
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.82);
