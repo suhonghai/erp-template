@@ -334,23 +334,19 @@ export default {
       height: $base-tag-item-height;
       line-height: $base-tag-item-height;
       color: rgba(0, 0, 0, 0.6);
-      /*
-       * ★ 箭头改成「无底」——
-       *   原来是一块白玻璃圆角方块，压在主题色标签栏上很扎眼，
-       *   跟顶栏那些「无底图标」也不是一套语言（用户反馈过）。
-       *   现在就是一枚箭头，颜色跟普通标签文字一致。
-       */
-      background: transparent;
-      border: 0;
-      border-radius: 0;
+      background: rgba(255, 255, 255, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      border-radius: 12px;
       transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
 
       &:hover {
-        color: rgba(0, 0, 0, 0.85);
-        background: rgba(255, 255, 255, 0.45);
+        color: rgba(0, 0, 0, 0.8);
+        background: rgba(255, 255, 255, 0.8);
+        border-color: rgba(255, 255, 255, 1);
         transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.05);
       }
     }
 
@@ -529,15 +525,25 @@ export default {
     }
 
     .tabs-content {
-      width: calc(100% - 60px);
+      /*
+       * ★ 让标签条自己占剩下的宽度。
+       *   原来写死 `width: calc(100% - 60px)`（按「更多操作」有 60px 宽估的），
+       *   但它实际有 88px —— 两者加起来超出屏幕，「更多操作」被挤出可视区。
+       *   改成 flex 自适应：标签条 flex:1（不够就横向滚），
+       *   「更多操作」固定不缩。
+       */
+      flex: 1 1 auto;
+      min-width: 0;
+      width: auto;
 
       /*
-       * ★ 手机 / 平板：左右箭头保留，但给标签条让出位置
+       * ★ 手机 / 平板：给标签条让出箭头的位置
        *
        *   Element 的滚动箭头是**浮在标签条上**的，标签从它底下划过去，
        *   看着就是「箭头和标签挤在一起」（用户反馈过）。
        *   这里给标签条右侧留 34px（箭头 26 + 8 间距）→ 标签不会停在箭头上。
-       *   箭头本身是「无底」的（见上面那条），和顶栏图标是一套语言。
+       *   ★ 箭头本身的外观**不动**（还是原来那块白玻璃小方块），
+       *     只调尺寸，让它跟标签一样高、上下对齐。
        */
       :deep(.el-tabs__header .el-tabs__nav-wrap.is-scrollable) {
         padding-right: 34px !important;
@@ -546,11 +552,9 @@ export default {
       :deep(.el-tabs__header .el-tabs__nav-prev),
       :deep(.el-tabs__header .el-tabs__nav-next) {
         width: 26px;
-        background: transparent;
-        border: 0;
-        border-radius: 0;
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
+        /* 和标签一样高，箭头才不会和标签错开 */
+        height: 36px;
+        line-height: 36px;
       }
 
       /*
