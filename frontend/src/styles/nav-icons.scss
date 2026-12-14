@@ -13,16 +13,15 @@ body {
      *   之前用 `body .erp-glass--dark .nav-icon`（后代选择器）判断深浅，
      *   结果纵向顶栏只要祖先任意一层带这个类就被误伤成白图标，
      *   浮在浅色渐变上完全看不清。
-     *   现在默认浅色（深墨图标 + 白玻璃方块），
-     *   深色顶栏自己声明 --erp-nav-ink 等变量覆盖。 */
+     *   现在两套顶栏都是浅色玻璃 → 默认就是深墨图标；
+     *   容器想覆盖时自己声明 --erp-nav-ink 等变量即可。 */
     color: var(--erp-nav-ink, rgba(15, 23, 42, 0.72)) !important;
     /* ★ 浅色上下文也是「无底图标」—— 和深色上下文的结构完全一致，
      *   只有颜色随玻璃面明暗翻转。
      *   之前浅色这边留了白玻璃方块、深色那边是无底，
      *   结果同一批按钮在纵向/横向两套布局下长得不一样
      *   （用户连续两次反馈"跟纵向不一样了"）。
-     *   hover 时才浮起一层浅底 —— 浅色上下文是白底、深色上下文是半透明白，
-     *   由 --erp-nav-icon-hover-bg 决定。 */
+     *   hover 时才浮起一层浅底 —— 由 --erp-nav-icon-hover-bg 决定。 */
     background: var(--erp-nav-icon-bg, transparent) !important;
     border: 1px solid var(--erp-nav-icon-border, transparent) !important;
     border-radius: 9px !important;
@@ -96,21 +95,24 @@ body {
 }
 
 /*
- * ★ 深色顶栏（横向布局的 ErpTop）自己声明图标明暗。
+ * ★ 横向布局的顶栏（ErpTop）自己声明图标明暗。
  *
  *   不用 `body .erp-glass--dark .nav-icon` 这类后代选择器去猜深浅 ——
  *   祖先任意一层带这个类就会被误伤（纵向顶栏就是这么被改成白图标的，
  *   结果白图标浮在浅色渐变上完全看不见）。
  *
  *   容器自己声明变量 → 只有它里面的图标跟着变，范围精确。
- *   ★ 结构与浅色上下文完全一致：都是「无底图标 + hover 才浮起一层底」，
- *     两个布局下按钮形状/尺寸/动效相同，只是颜色随玻璃面明暗翻转。
+ *
+ * ★ 顶栏现在是**浅色玻璃**（跟纵向顶栏同一套材质），
+ *   所以这里的墨色是**深墨**，取值与 .nav-icon 的默认值完全一致 ——
+ *   两个布局下的顶栏图标看起来才会是同一套。
+ *   结构也一样：都是「无底图标 + hover 才浮起一层底」。
  */
 .top-container {
-  --erp-nav-ink: rgba(255, 255, 255, 0.92);
-  --erp-nav-ink-hover: #ffffff;
+  --erp-nav-ink: rgba(15, 23, 42, 0.72);
+  --erp-nav-ink-hover: rgba(15, 23, 42, 0.9);
   --erp-nav-icon-bg: transparent;
   --erp-nav-icon-border: transparent;
-  --erp-nav-icon-hover-bg: rgba(255, 255, 255, 0.16);
-  --erp-nav-icon-hover-border: rgba(255, 255, 255, 0.28);
+  --erp-nav-icon-hover-bg: rgba(255, 255, 255, 0.85);
+  --erp-nav-icon-hover-border: rgba(255, 255, 255, 0.95);
 }

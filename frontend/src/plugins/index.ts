@@ -16,6 +16,9 @@ import "@/styles/aurora.scss";
 //   必须在 element-plus 之后：Element 自带的 .el-popper.is-light 有白底+边框，
 //   同优先级时要靠「后引入」才能压住。
 import "@/styles/glass-popover.scss";
+// ★ 横向布局的顶栏（浅色玻璃 + 深墨，跟纵向顶栏同一套视觉语言）
+//   必须在 element-plus 之后：要压过 Element 的 el-menu / el-avatar 默认配色。
+import "@/styles/horizontal-top.scss";
 // ★ 手机 / 平板适配（≤1023px 生效，电脑版不受影响）
 //   底部筛选面板、满屏弹窗、浮层不出屏、44×44 点击区、16px 输入框字号。
 //   必须放在 element-plus 之后：要压过 Element 自带的 .el-dialog / .el-button 规则。

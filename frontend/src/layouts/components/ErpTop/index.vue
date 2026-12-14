@@ -1,5 +1,11 @@
 <template>
-  <div class="top-container erp-glass erp-glass--dark">
+  <!--
+    ★ 横向布局的顶栏 = **浅色玻璃**（.erp-glass），跟纵向布局的顶栏
+      （.nav-container.erp-glass）同一套材质 —— 之前这里是 .erp-glass--dark
+      （近黑玻璃），压在浅色极光底板上就是「贴了一条黑胶带」。
+      墨色（菜单 / 图标 / 头像）全部走 --erp-top-* 变量，见 styles/horizontal-top.scss。
+  -->
+  <div class="top-container erp-glass">
     <div class="erp-main">
       <el-row :gutter="15">
         <el-col :lg="6" :md="6" :sm="6" :xl="6" :xs="6">
@@ -7,13 +13,13 @@
         </el-col>
         <el-col :lg="12" :md="12" :sm="12" :xl="12" :xs="12">
           <el-menu
-            active-text-color=" hsla(0, 0%, 100%, 0.95)"
+            active-text-color="var(--erp-top-active-ink)"
             background-color="transparent"
             :collapse="collapse"
             :collapse-transition="false"
             :default-active="activeMenu"
             :default-openeds="defaultOpens"
-            text-color=" hsla(0, 0%, 100%, 0.95)"
+            text-color="var(--erp-top-ink)"
             menu-trigger="hover"
             mode="horizontal"
             popper-class="erp-sub-menu-popper"
@@ -111,12 +117,12 @@ onBeforeUnmount(() => {
   justify-items: flex-end;
   height: $base-top-bar-height;
   /* ★ 顶栏改成液态玻璃：**不要在这里写 background** ——
-   *   本地 scoped 规则的优先级高于全局 .erp-glass--dark，
+   *   本地 scoped 规则的优先级高于全局 .erp-glass，
    *   任何 background 声明（包括 transparent 简写）都会把玻璃底色顶掉，
    *   面板就变成完全透明 → 文字压在浅色背景上，看不清。 */
   width: 100%;
 
-  /* ★ 深色顶栏里的图标走全局变量（styles/nav-icons.scss 里
+  /* ★ 顶栏里的图标走全局变量（styles/nav-icons.scss 里
    *   .top-container 声明 --erp-nav-ink / --erp-nav-icon-bg 等），
    *   这里不再重复写死 —— 单一来源，改一处全局生效。
    *   实测变量继承链是通的（getComputedStyle 能取到 --erp-nav-ink）。 */
@@ -198,8 +204,12 @@ onBeforeUnmount(() => {
           .el-submenu,
           .el-menu-item {
             &.is-active {
-              background-color: $base-color-blue !important;
-              border-bottom: 0 solid transparent !important;
+              /* ★ 选中态跟着主题走：用 --erp-top-active
+                 （= 主题的选中胶囊色，applyThemeField() 换主题时一起改写），
+                 不再用写死的 $base-color-blue —— 换到绿/金主题时
+                 那条蓝线会原地不动，跟整页配色打架。 */
+              background-color: transparent !important;
+              border-bottom: 3px solid var(--erp-top-active) !important;
 
               .el-submenu__title {
                 border-bottom: 0 solid transparent !important;
@@ -221,7 +231,7 @@ onBeforeUnmount(() => {
 
             &.is-active {
               background-color: transparent !important;
-              border-bottom: 3px solid $base-color-blue !important;
+              border-bottom: 3px solid var(--erp-top-active) !important;
             }
           }
         }
@@ -243,31 +253,51 @@ onBeforeUnmount(() => {
     }
 
     :deep() {
+      /* ★ 顶栏现在是浅色玻璃 —— 这里的文字/图标必须换成深墨，
+         否则白字压在浅色玻璃上完全看不见。
+         墨色走 --erp-top-* 变量（styles/horizontal-top.scss）。 */
       .username,
       .user-role {
-        color: rgba($base-color-white, 0.9);
+        color: var(--erp-top-ink);
       }
 
       .username + i {
-        color: rgba($base-color-white, 0.9);
+        color: var(--erp-top-ink);
       }
 
-      svg {
-        width: 1em;
-        height: 1em;
+      /* ★ 带 .nav-icon 的图标（全屏 / 主题）：尺寸由全局 nav-icons.scss
+         统一管（20×20），这里只管颜色 —— 纵向顶栏也是这个结构。 */
+      .nav-icon {
+        color: var(--erp-top-ink);
+        fill: currentColor;
+      }
+
+      /* ★ 裸 el-icon（重载路由）：必须显式给盒子。
+         之前这里是一条兜底的 `svg { width: 1em; margin-right: 15px; ... }`，
+         结果 svg 在 flex 容器里被压成 **0 宽** —— 图标整个看不见
+         （纵向顶栏有这个按钮，横向没有，两套布局对不上）。
+         现在给 el-icon 一个固定盒子，svg 按 1em 走。 */
+      .el-icon {
+        width: 20px;
+        height: 20px;
         margin-right: 15px;
-        font-size: $base-font-size-big;
-        color: rgba($base-color-white, 0.9);
+        font-size: 18px;
+        color: var(--erp-top-ink);
         cursor: pointer;
-        fill: rgba($base-color-white, 0.9);
+
+        svg {
+          width: 1em;
+          height: 1em;
+          fill: currentColor;
+        }
       }
 
       button {
         svg {
           margin-right: 0;
-          color: rgba($base-color-white, 0.9);
+          color: var(--erp-top-ink);
           cursor: pointer;
-          fill: rgba($base-color-white, 0.9);
+          fill: currentColor;
         }
       }
 
