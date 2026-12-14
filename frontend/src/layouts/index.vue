@@ -384,17 +384,22 @@ nextTick(() => {
   /*
    * ★ 手机端（≤767）：固定头部的高度跟着压缩后的顶栏/标签栏走
    *
-   *   顶栏 60 → 52、标签栏 55 → 48，
+   *   顶栏 60 → 52、标签栏 55 → 44，
    *   固定头部占位必须同步（原来固定的是 60 + 55 = 115px），
    *   否则内容区顶部会空出一截。
+   *
+   *   ★ 注意占位是写在 **.layout-container-vertical** 上的（不是外层 wrapper），
+   *     之前改错了地方 → 手机上内容区顶部一直多空 15px。
    */
   @media (max-width: 767px) {
-    &.fixed {
-      padding-top: 100px !important;
-    }
+    .layout-container-vertical {
+      &.fixed {
+        padding-top: 96px !important;
+      }
 
-    &.fixed.no-tabs-bar {
-      padding-top: 52px !important;
+      &.fixed.no-tabs-bar {
+        padding-top: 52px !important;
+      }
     }
   }
 }

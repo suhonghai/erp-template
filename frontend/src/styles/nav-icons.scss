@@ -27,10 +27,17 @@ body {
     border-radius: 9px !important;
     cursor: pointer !important;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
-    backdrop-filter: blur(10px) !important;
-    -webkit-backdrop-filter: blur(10px) !important;
+    /*
+     * ★ 这里原来有 backdrop-filter: blur(10px) + 一层投影 ——
+     *   在主题的极光渐变上，每个图标都被「糊」出一块浅色圆角方块，
+     *   看着像一个个白按钮，跟主题色完全不是一套（用户反馈过）。
+     *   图标本来就该是「无底的字形」，玻璃感由顶栏那层材质负责，
+     *   所以模糊和投影都去掉。
+     */
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     font-size: 0.95em !important;
-    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.07) !important;
+    box-shadow: none !important;
 
     &:hover {
       background: var(--erp-nav-icon-hover-bg, rgba(255, 255, 255, 0.85)) !important;

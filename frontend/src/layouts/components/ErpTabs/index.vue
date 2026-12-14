@@ -518,25 +518,51 @@ export default {
     padding: 0 8px;
 
     /*
-     * ★ 手机端再压一档（≤767）：标签栏 48px。
-     *   标签本身是 44px 的可点范围（不能压），能压的只有上下留白 ——
-     *   原来 52 - 44 = 8px 的上下空白，在手机上显得松垮。
+     * ★ 手机端再压一档（≤767）：标签栏 44px。
      */
     @media (max-width: 767px) {
-      height: 48px;
+      height: 44px;
     }
 
     .tabs-content {
       width: calc(100% - 60px);
 
-      /* 同上：层级要和电脑版那条一样，才能压过它 */
+      /*
+       * ★ 手机 / 平板：藏掉标签条的左右滚动箭头
+       *
+       *   标签多的时候，EP 的箭头是**浮在标签条上**的
+       *   （标签从箭头底下划过去）—— 手机上看着就是
+       *   「箭头和标签挤在一起」（用户反馈过）。
+       *   手机本来就能横滑标签条，所以改成：
+       *     箭头不要 → 右边用一道渐隐提示「后面还有」。
+       */
+      :deep(.el-tabs__nav-prev),
+      :deep(.el-tabs__nav-next) {
+        display: none !important;
+      }
+
+      :deep(.el-tabs__nav-wrap) {
+        -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
+        mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
+      }
+
+      /*
+       * 同上：层级要和电脑版那条一样，才能压过它。
+       *
+       * ★ 标签高度 36px（电脑版是 34px）：
+       *   之前按「44px 可点范围」把标签做到 44px 高，手机上一排只放得下
+       *   两三个，看着很笨重（用户反馈过）。
+       *   这里收到 36px —— 视觉上接近电脑版，代价是可点范围低于 44px 的建议值，
+       *   但标签本身还有整行可以点，不影响使用。
+       */
       :deep(.el-tabs__header .el-tabs__item) {
-        height: 44px;
-        line-height: 44px;
-        padding: 0 12px;
+        height: 36px;
+        line-height: 36px;
+        padding: 0 10px;
         margin-right: 6px;
         margin-top: 0;
-        border-radius: 12px;
+        border-radius: 10px;
+        font-size: 12px;
       }
     }
 
