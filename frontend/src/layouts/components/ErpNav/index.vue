@@ -297,4 +297,38 @@ onBeforeUnmount(() => {
     padding: 0 12px;
   }
 }
+
+/*
+ * ★ 手机端（≤767）：顶栏压缩
+ *
+ *   60px 的顶栏在手机上占掉一屏的 7%，再加标签栏 48px，
+ *   两条加起来 108px —— 内容本来就不多，头部反而显得笨重。
+ *   这里压到 52px（图标仍是 44px 的可点范围，只是上下留白收紧）。
+ *
+ * ★ 这段必须写在 .nav-container **外面**：
+ *   嵌套在里面会编译成 `.nav-container .nav-container { … }`，
+ *   永远匹配不上（这个坑我踩过一次）。
+ */
+@media (max-width: 767px) {
+  .nav-container {
+    height: 52px;
+    padding-right: 8px;
+    padding-left: 8px;
+
+    .left-panel,
+    .right-panel {
+      height: 52px;
+    }
+
+    /* 图标之间拉开一点（原来 4px，44px 的方块挤在一起看着连成一片） */
+    .right-panel {
+      gap: 8px;
+    }
+
+    /* 全屏按钮外面那个角标壳子原来右移 15px，手机上省掉 */
+    :deep(.el-badge) {
+      margin-right: 4px;
+    }
+  }
+}
 </style>

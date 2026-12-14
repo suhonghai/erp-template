@@ -517,6 +517,15 @@ export default {
     height: 52px;
     padding: 0 8px;
 
+    /*
+     * ★ 手机端再压一档（≤767）：标签栏 48px。
+     *   标签本身是 44px 的可点范围（不能压），能压的只有上下留白 ——
+     *   原来 52 - 44 = 8px 的上下空白，在手机上显得松垮。
+     */
+    @media (max-width: 767px) {
+      height: 48px;
+    }
+
     .tabs-content {
       width: calc(100% - 60px);
 
