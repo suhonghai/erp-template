@@ -570,10 +570,10 @@ const actionSheetActions = computed(() => {
   const row = actionSheet.row;
   if (!row) return [];
   return [
-    { key: "edit", label: "编辑" },
-    { key: "delete", label: "删除", danger: true },
-    { key: "permission", label: "分配权限" },
-    { key: "menu", label: "分配菜单" },
+    { key: "edit", label: "编辑", icon: "Edit" },
+    { key: "delete", label: "删除", danger: true, icon: "Delete" },
+    { key: "permission", label: "分配权限", icon: "Key" },
+    { key: "menu", label: "分配菜单", icon: "Document" },
   ];
 });
 

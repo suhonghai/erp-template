@@ -497,11 +497,12 @@ const actionSheetActions = computed(() => {
   const row = actionSheet.row;
   if (!row) return [];
   return [
-    { key: "role", label: "分配角色" },
+    { key: "role", label: "分配角色", icon: "Key" },
     {
       key: "status",
       label: isActive(row) ? "禁用" : "启用",
       danger: isActive(row),
+      icon: "SwitchButton",
     },
   ];
 });

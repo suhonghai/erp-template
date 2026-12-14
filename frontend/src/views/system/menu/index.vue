@@ -606,9 +606,9 @@ const actionSheetActions = computed(() => {
   const row = actionSheet.row;
   if (!row) return [];
   return [
-    { key: "child", label: "新增下级" },
-    { key: "edit", label: "编辑" },
-    { key: "delete", label: "删除", danger: true },
+    { key: "child", label: "新增下级", icon: "Plus" },
+    { key: "edit", label: "编辑", icon: "Edit" },
+    { key: "delete", label: "删除", danger: true, icon: "Delete" },
   ];
 });
 
