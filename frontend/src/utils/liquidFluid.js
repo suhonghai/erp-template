@@ -572,7 +572,9 @@ function createFluid(host, canvas, gl, o) {
     }
   };
 }
-const CAP = 0.68;
+// ★ 浅底上亮度上限：0.95 太满，彩晕会糊成一片糖果色；
+//   压到 0.82 让它保持通透、像极光里一层薄雾。
+const CAP = 0.82;
 const DISPLAY = `
 precision highp float; precision highp sampler2D;
 varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;
@@ -594,9 +596,11 @@ void main () {
 #endif
 #ifdef SUNRAYS
   float sunrays = texture2D(uSunrays, vUv).r;
-  c *= sunrays;
+  // ★ 浅底：光轴亮度随染料剧烈变化，直接相乘会把整块流体压成脏色；
+  //   改成"最多压暗 45%"的柔和衰减。
+  c *= mix(1.0, min(sunrays, 1.0), 0.55);
 #ifdef BLOOM
-  bloom *= sunrays;
+  bloom *= min(sunrays, 1.0);
 #endif
 #endif
 #ifdef BLOOM
@@ -606,12 +610,16 @@ void main () {
   bloom = linearToGamma(bloom);
   c += bloom;
 #endif
-  // \u8D85\u8FC7\u62D0\u70B9\u540E\uFF0C\u6700\u4EAE\u7684\u901A\u9053\u6162\u6162\u9760\u8FD1\u4E0A\u9650\uFF0C\u989C\u8272\u4E0D\u53D8\uFF1A\u6D53\u7684\u5730\u65B9\u4E0D\u4F1A\u70E7\u6210\u767D\u8272\u6216\u9EC4\u8272
+  // \u8D85\u8FC7\u62D0\u70B9\u540E\uFF0C\u6700\u4EAE\u7684\u901A\u9053\u6162\u6162\u9760\u8FD1\u4E0A\u9650\uFF0C\u989C\u8272\u4E0D\u53D8\uFF1A\u6D45\u5E95\u4E0A\u4E0D\u4F1A\u70E7\u6210\u767D\u8272\u6216\u9EC4\u8272
   float m = max(c.r, max(c.g, c.b)), kn = ${(CAP * 0.6).toFixed(3)}, room = ${(CAP * 0.4).toFixed(3)};
   if (m > kn) c *= (kn + room * (1.0 - exp(-(m - kn) / room))) / m;
-  gl_FragColor = vec4(c, max(c.r, max(c.g, c.b)));
+  // ★ 浅底：卡片底色接近纯白，直接用亮度当 alpha 会把粉彩冲淡成几乎看不见。
+  //   提高不透明度，让染料本身的淡粉/淡金/淡青能显出来。
+  gl_FragColor = vec4(c, clamp(max(c.r, max(c.g, c.b)) * 1.5, 0.0, 1.0));
 }`;
-const TONES = [[0.95, 0.75, 0.85], [0.49, 0.72, 0.62], [0.985, 0.8, 0.78], [0.93, 0.5, 0.8], [0.54, 0.6, 0.6]];
+// ★ 极光系色调：玫瑰 / 琥珀 / 青 / 薄荷，饱和度调低、明度调高，
+//   在浅色卡片上呈柔和彩晕，而不是浓艳颜料。
+const TONES = [[0.94, 0.55, 0.95], [0.089, 0.6, 0.98], [0.5, 0.55, 0.92], [0.4, 0.45, 0.9], [0.94, 0.34, 1.0]];
 const hsv = (h, s, v) => {
   const f = (n) => {
     const k = (n + h * 6) % 6;
@@ -646,20 +654,27 @@ function mountLiquidFluid(host) {
   host.append(canvas);
   let n = 0;
   const color = () => {
-    const [h, s, v] = TONES[(n++ >> 4) % 4 + (Math.random() < 0.04 ? 4 - (n >> 4) % 4 : 0)];
+    // ★ 旧取色下标 (n++>>4)%4 + (random? 4-(n>>4)%4 : 0) 在 (n>>4)%4 != 0 时会算出 5/6/7，
+    //   超出 TONES 长度 → 解构 undefined 直接抛错。改成：0~3 慢轮换，偶尔用第 5 个淡粉点缀。
+    const idx = (n++ >> 4) % 4;
+    const pick = Math.random() < 0.05 ? 4 : idx;
+    const [h, s, v] = TONES[pick];
     const c = hsv(h, s, v);
-    return { r: c.r * 0.14, g: c.g * 0.14, b: c.b * 0.14 };
+    // ★ 浅底：染料不再是暗颜料，而是柔和的粉彩晕
+    //   倍率 0.75 → 0.5：玻璃层调透后这块彩晕会直接透上来，
+    //   0.75 太艳，跟主界面克制的极光不像一家人。
+    return { r: c.r * 0.5, g: c.g * 0.5, b: c.b * 0.5 };
   };
   let fluid;
   try {
     fluid = createFluid(host, canvas, gl, {
-      config: { DENSITY_DISSIPATION: 0.6, BLOOM_INTENSITY: 0.2, BLOOM_THRESHOLD: 0.8, SUNRAYS_WEIGHT: 0.6 },
+      config: { DENSITY_DISSIPATION: 0.45, SPLAT_RADIUS: 0.45, BLOOM_INTENSITY: 0.28, BLOOM_THRESHOLD: 0.75, SUNRAYS_WEIGHT: 0.5 },
       display: DISPLAY,
       defines: ["SHADING", "BLOOM", "SUNRAYS"],
       dpr: 2,
       timeScale: 0.5,
       color,
-      burst: 4.5
+      burst: 2.6
     });
   } catch {
     canvas.remove();

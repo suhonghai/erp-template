@@ -390,14 +390,14 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 
   .welcome-text {
     font-size: 28px;
-    color: #fff;
+    color: var(--erp-aurora-ink);
     margin-bottom: 10px;
     font-weight: 600;
   }
 
   .system-title {
     font-size: 18px;
-    color: rgba(255, 255, 255, 0.78);
+    color: var(--erp-aurora-ink-soft);
     font-weight: 400;
   }
 }
@@ -414,21 +414,26 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 
     :deep(.el-input__wrapper) {
       padding-left: 15px;
-      /* ★ 输入改玻璃底 + 白字，与左侧玻璃风格一致 */
-      background-color: rgba(255, 255, 255, 0.12);
-      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28) inset;
+      /* ★ 输入改浅色玻璃底 + 墨色字 */
+      background-color: rgba(255, 255, 255, 0.62);
+      box-shadow: 0 0 0 1px rgba(38, 51, 84, 0.16) inset;
+
+      /* 聚焦态：主色描边（覆盖 Element 默认的 focus 阴影） */
+      &.is-focus {
+        box-shadow: 0 0 0 1px var(--el-color-primary-light-3) inset;
+      }
 
       .el-input__inner {
-        color: #fff;
+        color: var(--erp-aurora-ink);
 
         &::placeholder {
-          color: rgba(255, 255, 255, 0.5);
+          color: rgba(38, 51, 84, 0.42);
         }
       }
     }
 
     :deep(.el-input__prefix) {
-      color: rgba(255, 255, 255, 0.7);
+      color: rgba(38, 51, 84, 0.55);
       font-size: 18px;
     }
   }
@@ -438,7 +443,7 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
     right: 15px;
     top: 14px;
     font-size: 16px;
-    color: rgba(255, 255, 255, 0.75);
+    color: rgba(38, 51, 84, 0.6);
     cursor: pointer;
     user-select: none;
   }
@@ -448,15 +453,15 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   display: flex;
   justify-content: space-between;
   margin-bottom: 20px;
-  /* ★ 记住我文案改浅色 */
-  color: rgba(255, 255, 255, 0.82);
+  /* ★ 记住我文案改墨色 */
+  color: rgba(29, 36, 54, 0.72);
 
   :deep(.el-checkbox__label) {
-    color: rgba(255, 255, 255, 0.82);
+    color: rgba(29, 36, 54, 0.72);
   }
 
   .forgot-password {
-    color: #7ee0c0;
+    color: var(--el-color-primary);
     text-decoration: none;
     /* ★ 不许折行：flex 项的 min-content 只有最后一个字符（「?」），
        容器一窄整句话就被压成两行（探针报 wrap）。
@@ -490,10 +495,10 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   margin-top: 20px;
   text-align: center;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(29, 36, 54, 0.7);
 
   .create-account {
-    color: #7ee0c0;
+    color: var(--el-color-primary);
     text-decoration: none;
     margin-left: 5px;
 
@@ -506,11 +511,12 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 .login-image {
   width: 50%;
   position: relative;
-  z-index: 1; /* 文案浮在整卡流体画布之上 */
+  z-index: 1; /* 文案浮在整卡玻璃之上 */
   overflow: hidden;
-  /* ★ 容器透明：流体画布已在整卡层级，这里只承载右侧文案；
-     两层 WebGL 都不可用时露出 .login-container 的墨绿降级底色 */
-  background: transparent;
+  /* ★ 右栏不加任何玻璃层（不要 background-color / backdrop-filter）：
+     这一块的主角就是卡片里的流体动效，
+     加了底色和模糊，动效就被糊成一片死白（用户反馈"看着模糊了"）。
+     完全透出来，流体的粉彩晕才够鲜艳。 */
 
   .overlay {
     position: absolute;
@@ -519,8 +525,12 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
     right: 0;
     bottom: 0;
     z-index: 1;
-    /* 轻纱只压暗到文案够读，不遮住丝绸的褶皱 */
-    background: linear-gradient(180deg, rgba(4, 20, 15, 0.1), rgba(4, 20, 15, 0.32));
+    /* ★ 浅色玻璃渐变：压白到文案够读，不遮住极光色场 */
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.14),
+      rgba(255, 255, 255, 0.32)
+    );
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -528,7 +538,7 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
     padding: 40px;
 
     .slogan {
-      color: #fff;
+      color: var(--erp-aurora-ink);
       font-size: 32px;
       font-weight: 600;
       margin-bottom: 20px;
@@ -536,7 +546,7 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
     }
 
     .description {
-      color: rgba(255, 255, 255, 0.9);
+      color: rgba(29, 36, 54, 0.7);
       font-size: 16px;
       text-align: center;
     }
@@ -604,8 +614,8 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   .login-container {
     padding: 16px;
     min-height: 100vh;
-    // ★ 与 PC / 平板保持一致：墨绿底（丝绸着色器降级色），card 才有对比
-    background: #04140f;
+    // ★ 与 PC / 平板保持一致：透明，露出 html 上的浅色极光
+    background: transparent !important;
     align-items: center;
     justify-content: center;
   }
@@ -616,8 +626,8 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
     height: auto;
     min-height: 0;
     // ★ 保留 card：圆角 + 阴影（原来这里清成 0 / none，手机端就看不到卡片了）
-    border-radius: 16px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    border-radius: var(--erp-glass-card-radius);
+    box-shadow: var(--erp-glass-card-shadow);
     overflow: hidden;
   }
 
@@ -721,14 +731,14 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   height: 40px;
   flex: 0 0 110px;
   border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background-color: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(38, 51, 84, 0.16);
+  background-color: rgba(255, 255, 255, 0.5);
   cursor: pointer;
   object-fit: cover;
 
   &--placeholder {
     font-size: 13px;
-    color: rgba(255, 255, 255, 0.7);
+    color: rgba(38, 51, 84, 0.6);
   }
 }
 
@@ -774,13 +784,14 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
     margin-bottom: auto;
   }
 
-  // ★ 表单底色压实：丝绸动效在后面晃，字必须压得住
+  // ★ 表单底色压实：WebGL 动效在后面晃，字必须压得住（浅色玻璃）
+  //   但模糊保持小值 —— 手机上这块面积大，糊狠了整页看着是张静态图
   .login-form-container {
     padding: 24px 16px 20px;
     min-width: 0;
-    background-color: rgba(4, 20, 15, 0.72);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background-color: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
   }
 
   // 品牌区缩小
@@ -900,8 +911,9 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
     // 平板那档是 order:-1（横幅在顶），手机上放到卡片底部
     order: 0;
     padding: 0 16px 16px;
-    // 跟表单同一层压暗的底，别让流体画布在卡片底部露出一条亮带
-    background-color: rgba(4, 20, 15, 0.72);
+    // 跟表单同一层的浅色玻璃底，别让动效在卡片底部露出一条亮带
+    // （别压太实 —— 这条是纯文字，压太实等于把动效切掉）
+    background-color: rgba(255, 255, 255, 0.58);
 
     .overlay {
       position: static;

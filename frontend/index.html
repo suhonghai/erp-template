@@ -3,6 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta content="IE=edge" http-equiv="X-UA-Compatible" />
+    <!--
+      ★ 首屏关键样式（critical CSS）：样式表还没加载完的那一两帧里，
+        浏览器默认是纯白，加载完才变成 aurora 的浅色极光 —— 中间会闪一下白。
+        这里先给 html 铺上极光的基色，首帧就接得上。
+
+        ★ 为什么用 var() 带兜底、而不是写死 #f1f3fa：
+          主题切换时 theme.ts 会把 --erp-aurora-base 写到 documentElement 上，
+          aurora.scss 的 html 规则用的是同一个变量 → 底色跟着主题走。
+          本条与 aurora 的规则同名同特异性，aurora 后加载 → 由 aurora 接管，
+          本条只在它还没加载的那一瞬间起作用，不会把主题钉死。
+        ★ 只能写 background-color：写 background 简写会把 background-image
+          一起重置成 none，aurora 那十几层极光渐变会整个消失（首页变成纯色）。
+    -->
+    <style>
+      html {
+        background-color: var(--erp-aurora-base, #f1f3fa);
+      }
+    </style>
     <meta
       content="width=device-width,initial-scale=1.0"
       name="viewport"

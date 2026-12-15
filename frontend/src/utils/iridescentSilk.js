@@ -37,18 +37,23 @@ void main(){
   vec3 base = uBase;
   float occ = smoothstep(-1.0, 0.8, h);
   float dif = max(dot(n, L1), 0.0);
-  vec3 col = base * (0.08 + 0.9 * dif * dif + 0.2 * max(dot(n, L2), 0.0)) * mix(0.3, 1.0, occ);
+  // \u2605 \u8679\u5F69\uFF1A\u540C\u4E00\u4E2A film() \u53C2\u6570\u5728\u5927\u8303\u56F4\u4E0A\u53D6\u8272\uFF0C\u94FA\u51FA\u6DE1\u7C89/\u6DE1\u91D1/\u6DE1\u9752\u7684\u5927\u8272\u6655
+  vec3 irid = film(h * 0.5 + dot(n, v) * 0.8 + uv.y * 1.15 + uTime * 0.02);
+  // \u2605 \u6D45\u5E95\u4E1D\u7EF8\uFF1A\u628A"\u6697\u5E95"\u7684\u4E58\u7B97\u6539\u6210\u660E\u6697\u52A8\u6001\u8303\u56F4\u538B\u7F29\u3002
+  //   \u65E7\u5F0F base*(0.08 + ...) \u5728\u6D45\u5E95\u4E0A\u4F1A\u4E58\u51FA\u8FD1\u9ED1\u7684\u8936\u76B1\uFF1B
+  //   \u73B0\u5728\u6574\u5E45\u843D\u5728 ~0.45~1.45 \u7684\u6D45\u5E95\u533A\u95F4\uFF0C\u8936\u76B1\u9760\u660E\u6697\u5DEE\u800C\u4E0D\u662F\u9760\u53D8\u6697\u6765\u4F53\u73B0\u3002
+  vec3 col = base * (mix(0.42, 1.0, occ) + 0.38 * dif * dif + 0.16 * max(dot(n, L2), 0.0));
+  col *= mix(vec3(1.0), irid, 0.85);   // \u5927\u9762\u79EF\u6DE1\u8679\u5F69\u6655
   for (int i = 0; i < 2; i++) {
     vec3 L = i == 0 ? L1 : L2; vec3 Hh = normalize(L + v);
     float th = dot(T, Hh); float sinth = sqrt(max(1.0 - th*th, 0.0));
     float s = pow(sinth, 140.0), s2 = pow(sinth, 18.0);
-    vec3 irid = film(h * 0.35 + dot(n, v) * 0.8 + uv.y * 0.25 + uTime * 0.02);
     float k = (i == 0 ? 1.0 : 0.45) * max(dot(n, L), 0.0);
-    col += k * (s * 0.95 * mix(vec3(1.0, 0.95, 0.85), irid, 0.9)   // \u9510\u5229\u7684\u4E1D\u5149\u538B\u4F4E\uFF0C\u4E0D\u51FA\u767D\u6761
-                + s2 * 0.42 * irid * mix(vec3(1.0), base * 2.5, 0.25));
+    // \u2605 \u7EAF\u8679\u5F69\u9AD8\u5149\u3001\u5F3A\u5EA6\u8C03\u4F4E\uFF1A\u767D\u4E1D\u5149\u5728\u6D45\u5E95\u4E0A\u4F1A\u70E7\u6210\u6B7B\u767D\u6761
+    col += k * (s * 0.30 * irid + s2 * 0.18 * irid);
   }
   float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-  col += fr * film(h * 0.3 + 0.2) * 0.25;
+  col += fr * film(h * 0.3 + 0.2) * 0.10;   // \u8FB9\u7F18\u5F69\u5149\u538B\u4F4E\uFF0C\u6D45\u5E95\u4E0A\u4E0D\u810F
   o = vec4(col, 1.0);
 }`;
 const VS = `#version 300 es
@@ -94,7 +99,7 @@ void main(){
   vec3 g = s(vUv + t*vec2(-2, -2)), h = s(vUv + t*vec2(0, -2)), i = s(vUv + t*vec2(2, -2));
   vec3 j = s(vUv + t*vec2(-1, 1)), k = s(vUv + t*vec2(1, 1)), l = s(vUv + t*vec2(-1, -1)), m = s(vUv + t*vec2(1, -1));
   vec3 col = e*0.125 + (a+c+g+i)*0.03125 + (b+d+f+h)*0.0625 + (j+k+l+m)*0.125;
-  if (uFirst > 0.5) { float br = max(col.r, max(col.g, col.b)); col *= max(br - uThreshold, 0.0) / max(br, 1e-4); col = min(col, vec3(60.0)); }
+  if (uFirst > 0.5) { float br = max(col.r, max(col.g, col.b)); col *= max(br - uThreshold, 0.0) / max(br, 1e-4); col = min(col, vec3(2.0)); }
   o = vec4(col, 1.0);
 }`;
 const UP = `#version 300 es
@@ -290,10 +295,11 @@ function animate(host, fit, frame, still) {
 }
 
 /* ------------------------------------------------------------------
- * ★ 主题联动：丝绸配色跟随 ERP 的 CSS 变量色场。
- *   ERP 主题是浅色底 + 白字，不能直接套到深色丝绸上（文案会看不清），
- *   所以从主题色派生：底色 = base 与 primary 混合后压暗，
- *   虹彩三色 = rose / amber / teal 提亮，保持珠光的明度。
+ * ★ 主题联动：丝绸配色跟随 ERP 的 CSS 变量色场（浅色极光系）。
+ *   底色 = --erp-aurora-base（淡紫白）按 primary 轻微染色，
+ *   虹彩三色 = rose / amber / teal 冲淡成淡粉 / 淡金 / 淡青。
+ *   ★ 浅底上不能再压暗：所有"压暗/提亮"的旧逻辑都要反过来，
+ *     否则丝绸会重新掉回暗底珠光，和主界面极光对不上。
  * ---------------------------------------------------------------- */
 function parseCssColor(text) {
   const s = (text || "").trim();
@@ -314,27 +320,33 @@ function readThemeSilk() {
   const rose = get("--erp-aurora-rose", "rgb(238,150,181)");
   const amber = get("--erp-aurora-amber", "rgb(250,200,143)");
   const teal = get("--erp-aurora-teal", "rgb(140,213,226)");
-  // ★ 底色：不用 base（各主题从淡紫白到米白差异极大，压暗后会从灰白跳到纯黑）。
-  //   改用固定深色锚点，再按 primary 的色相轻微染色：
-  //   靛蓝主题→深靛蓝、绿主题→深墨绿、金主题→深褐金，三套都稳定在暗部。
-  const ANCHOR = [10, 22, 20];            // 深色锚点（压到很暗，留空间给主题染色）
-  const shade = (a, b, w) => a.map((v, i) => v * (1 - w) + b[i] * w);
-  const dark = shade(ANCHOR, primary, 0.55).map((v) => Math.min(v, 96));
-  // 虹彩：主题色斑已带 alpha 混过底，提亮到珠光需要的明度
-  const lift = (c) => c.map((v) => Math.min(255, v * 0.72 + 70));
+  // ★ 底色：以 --erp-aurora-base（淡紫白）为准，按 primary 轻微染色，
+  //   保持"浅色极光"的观感；不再压暗成深色锚点。
+  const mixc = (a, b, w) => a.map((v, i) => v * (1 - w) + b[i] * w);
+  const light = mixc(base, primary, 0.07).map((v) => Math.min(v, 250));
+  // ★ 虹彩：主题色斑是半透明叠在白底上的，这里要的是"淡"而不是"亮"，
+  //   所以往白色冲淡（v*0.5 + 122）→ 淡粉 / 淡金 / 淡青。
+  const pastel = (c) => c.map((v) => Math.min(255, v * 0.5 + 122));
   const vec = (c) => c.map((v) => v / 255);
   return {
-    base: vec(dark),
-    a: vec(lift(rose)),
-    b: vec(lift(amber)),
-    c: vec(lift(teal)),
+    base: vec(light),
+    a: vec(pastel(rose)),
+    b: vec(pastel(amber)),
+    c: vec(pastel(teal)),
   };
 }
 
 const ZOOM = 8.5;
 function mountIridescentSilk(host) {
   const canvas = document.createElement("canvas");
-  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
+  /*
+   * ★ 淡入：alpha:false 的 WebGL 画布在第一帧渲染前是**全黑**的，
+   *   直接显示会出现「闪一下黑」。
+   *   这里先 opacity:0（画布不显示，透出页面底色），
+   *   第一帧画完再淡入 —— 刷新时只有一个颜色，不会黑白跳。
+   */
+  canvas.style.cssText =
+    "position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .55s ease";
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" });
   if (!gl) return () => {
   };
@@ -368,7 +380,7 @@ function mountIridescentSilk(host) {
     );
     if (changed) { palette = next; applyFallback(); }
   }, 600);
-  let amt = 0, idle = 0;
+  let amt = 0, idle = 0, revealed = false;
   const fit = () => {
     const r = host.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 1.5);
     canvas.width = Math.max(2, Math.round(r.width * dpr));
@@ -397,7 +409,14 @@ function mountIridescentSilk(host) {
     gl.uniform2f(scene.u.uPtr, (ptr.x - 0.5) * asp * ZOOM, (ptr.y - 0.5) * ZOOM);
     gl.uniform1f(scene.u.uPtrAmt, amt);
     draw();
-    post.end({ bloom: 0.25, threshold: 1, exposure: 0.88, vignette: 0.28, grain: 0.01, time: t, sat: 1.25, tone: "agx" });
+    post.end({ bloom: 1.0, threshold: 0.92, exposure: 0.9, vignette: 0.18, grain: 0.01, time: t, sat: 1.42, tone: "agx" });
+    // ★ 第一帧画完才把画布淡入（见上面 canvas.style 那段注释）
+    if (!revealed) {
+      revealed = true;
+      requestAnimationFrame(() => {
+        canvas.style.opacity = "1";
+      });
+    }
   }, 5);
   return () => {
     stop();

@@ -229,24 +229,35 @@ const { form, registerRules } = toRefs(state);
   align-items: center;
   box-sizing: border-box;
   overflow: hidden;
-  /* ★ 墨绿底色：WebGL2 不可用时的降级，正常时由丝绸着色器铺满 */
-  background: #04140f;
+  /* ★ 透明：让 html 上的浅色极光渐变透上来（与 ERP 主界面同一套底板）。
+     ⚠️ 必须 !important：iridescentSilk.js 会往宿主的 inline style 上写
+     一行暗色 backgroundColor（降级底色），inline 样式压不过普通 CSS 规则，
+     只有 !important 能把容器真正变透明。 */
+  background: transparent !important;
 }
 
 .register-box {
-  /* ★ 盖在丝绸画布之上（画布由 mountIridescentSilk 注入，z-index 默认 0） */
+  /* ★ 浅色玻璃卡片：与主界面 .erp-glass-card 同一套令牌 */
   position: relative;
   z-index: 1;
   width: 80%;
   max-width: 1000px;
   /* ★ 用 min() 限高：矮屏下 700px 固定高度会把内容顶出视口 */
   height: min(700px, 92vh);
-  border-radius: 16px;
+  border-radius: var(--erp-glass-card-radius);
   overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--erp-glass-card-shadow);
   display: flex;
-  /* ★ 整体透明：左右两栏都让整卡流体/全屏丝绸透出来 */
-  background-color: transparent;
+  border: 1px solid var(--erp-glass-card-border);
+  /*
+   * ★ 卡片自身的玻璃比主界面「薄」很多（主界面 blur 22px，这里 4px）：
+   *   登录页卡片后面就是全屏丝绸画布，22px 会把丝光整个磨平，
+   *   页面看着像一张静态图（用户反馈"这块怎么模糊了"）。
+   *   白底也从 0.58 调透到 0.34 —— 里面两栏自己还有各自的玻璃层。
+   */
+  background-color: rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(4px) saturate(160%);
+  -webkit-backdrop-filter: blur(4px) saturate(160%);
 
   /* 注入的流体 canvas 铺满整卡、压在两栏内容之下 */
   > canvas {
@@ -262,9 +273,13 @@ const { form, registerRules } = toRefs(state);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  /* ★ 与右侧一样透出流体：半透明冷色玻璃，不再是不透明白底 */
-  background-color: rgba(4, 20, 15, 0.28);
-  backdrop-filter: blur(4px);
+  /* ★ 浅色玻璃：半透明白 + 轻微模糊。
+     背后是 WebGL 丝绸/流体画布 —— 这层不能糊死：
+     模糊半径一大，动效的丝光就被磨平了，看着像一张静态图。
+     白底 0.52 保住墨色字的可读性，blur 3px 只做柔化不做磨平。 */
+  background-color: rgba(255, 255, 255, 0.52);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
 }
 
 .logo-container {
@@ -273,14 +288,14 @@ const { form, registerRules } = toRefs(state);
 
   .welcome-text {
     font-size: 28px;
-    color: #fff;
+    color: var(--erp-aurora-ink);
     margin-bottom: 10px;
     font-weight: 600;
   }
 
   .system-title {
     font-size: 18px;
-    color: rgba(255, 255, 255, 0.78);
+    color: var(--erp-aurora-ink-soft);
     font-weight: 400;
   }
 }
@@ -297,21 +312,26 @@ const { form, registerRules } = toRefs(state);
 
     :deep(.el-input__wrapper) {
       padding-left: 15px;
-      /* ★ 输入改玻璃底 + 白字：与左侧玻璃风格一致 */
-      background-color: rgba(255, 255, 255, 0.12);
-      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28) inset;
+      /* ★ 输入改浅色玻璃底 + 墨色字 */
+      background-color: rgba(255, 255, 255, 0.62);
+      box-shadow: 0 0 0 1px rgba(38, 51, 84, 0.16) inset;
+
+      /* 聚焦态：主色描边（覆盖 Element 默认的 focus 阴影） */
+      &.is-focus {
+        box-shadow: 0 0 0 1px var(--el-color-primary-light-3) inset;
+      }
 
       .el-input__inner {
-        color: #fff;
+        color: var(--erp-aurora-ink);
 
         &::placeholder {
-          color: rgba(255, 255, 255, 0.5);
+          color: rgba(38, 51, 84, 0.42);
         }
       }
     }
 
     :deep(.el-input__prefix) {
-      color: rgba(255, 255, 255, 0.7);
+      color: rgba(38, 51, 84, 0.55);
       font-size: 18px;
     }
   }
@@ -341,15 +361,15 @@ const { form, registerRules } = toRefs(state);
   align-items: center;
   margin-bottom: 20px;
   font-size: 14px;
-  /* ★ 协议文案改浅色，压在玻璃上可读 */
-  color: rgba(255, 255, 255, 0.82);
+  /* ★ 协议文案改墨色，压在浅色玻璃上可读 */
+  color: rgba(29, 36, 54, 0.72);
 
   :deep(.el-checkbox__label) {
-    color: rgba(255, 255, 255, 0.82);
+    color: rgba(29, 36, 54, 0.72);
   }
 
   .terms-link {
-    color: #7ee0c0;
+    color: var(--el-color-primary);
     text-decoration: none;
     margin-left: 5px;
 
@@ -382,10 +402,10 @@ const { form, registerRules } = toRefs(state);
   margin-top: 20px;
   text-align: center;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(29, 36, 54, 0.7);
 
   .back-to-login {
-    color: #7ee0c0;
+    color: var(--el-color-primary);
     text-decoration: none;
     margin-left: 5px;
 
@@ -400,8 +420,10 @@ const { form, registerRules } = toRefs(state);
   position: relative;
   z-index: 1; /* 文案浮在整卡流体画布之上 */
   overflow: hidden;
-  /* ★ 容器透明：流体画布已在整卡层级，这里只承载右侧文案 */
-  background: transparent;
+  /* ★ 右栏不加任何玻璃层（不要 background-color / backdrop-filter）：
+     这一块的主角就是卡片里的流体动效，
+     加了底色和模糊，动效就被糊成一片死白（用户反馈"看着模糊了"）。
+     完全透出来，流体的粉彩晕才够鲜艳。 */
 
   .overlay {
     position: absolute;
@@ -410,8 +432,12 @@ const { form, registerRules } = toRefs(state);
     right: 0;
     bottom: 0;
     z-index: 1;
-    /* 轻纱只压暗到文案够读，不遮住丝绸的褶皱 */
-    background: linear-gradient(180deg, rgba(4, 20, 15, 0.1), rgba(4, 20, 15, 0.32));
+    /* ★ 浅色玻璃渐变：压白到文案够读，不遮住动效纹理 */
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.14),
+      rgba(255, 255, 255, 0.32)
+    );
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -419,7 +445,7 @@ const { form, registerRules } = toRefs(state);
     padding: 40px;
 
     .slogan {
-      color: #fff;
+      color: var(--erp-aurora-ink);
       font-size: 32px;
       font-weight: 600;
       margin-bottom: 20px;
@@ -427,7 +453,7 @@ const { form, registerRules } = toRefs(state);
     }
 
     .description {
-      color: rgba(255, 255, 255, 0.9);
+      color: rgba(29, 36, 54, 0.7);
       font-size: 16px;
       text-align: center;
     }
@@ -487,8 +513,8 @@ const { form, registerRules } = toRefs(state);
   .register-container {
     padding: 16px;
     min-height: 100vh;
-    /* ★ 与 PC / 平板、登录页保持一致：墨绿底（丝绸着色器降级色） */
-    background: #04140f;
+    /* ★ 与 PC / 平板、登录页保持一致：透明，露出 html 上的浅色极光 */
+    background: transparent !important;
     align-items: center;
     justify-content: center;
   }
@@ -501,8 +527,8 @@ const { form, registerRules } = toRefs(state);
     max-width: 420px;
     height: auto;
     min-height: 0;
-    border-radius: 16px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    border-radius: var(--erp-glass-card-radius);
+    box-shadow: var(--erp-glass-card-shadow);
     overflow: hidden;
   }
 
@@ -618,13 +644,14 @@ const { form, registerRules } = toRefs(state);
     margin-bottom: auto;
   }
 
-  // ★ 表单底色压实：丝绸动效在后面晃，字必须压得住
+  // ★ 表单底色压实：WebGL 动效在后面晃，字必须压得住（浅色玻璃）
+  //   但模糊保持小值 —— 手机上这块面积大，糊狠了整页看着是张静态图
   .register-form-container {
     padding: 24px 16px 20px;
     min-width: 0;
-    background-color: rgba(4, 20, 15, 0.72);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background-color: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
   }
 
   // 品牌区缩小
@@ -721,8 +748,8 @@ const { form, registerRules } = toRefs(state);
     // 平板那档是 order:-1（横幅在顶），手机上放到卡片底部
     order: 0;
     padding: 0 16px 16px;
-    // 跟表单同一层压暗的底，别让流体画布在卡片底部露出一条亮带
-    background-color: rgba(4, 20, 15, 0.72);
+    // 跟表单同一层的浅色玻璃底，别让动效在卡片底部露出一条亮带
+    background-color: rgba(255, 255, 255, 0.86);
 
     .overlay {
       position: static;
