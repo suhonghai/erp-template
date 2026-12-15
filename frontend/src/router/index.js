@@ -6,6 +6,19 @@ import { createRouter, createWebHashHistory } from "vue-router";
 import Layout from "@/layouts/index.vue";
 import EmptyLayout from "@/layouts/EmptyLayout.vue";
 import { publicPath } from "@/config";
+import { resolveKeepAliveName } from "@/utils/keepAlive";
+
+/**
+ * ★ 标签页缓存的 meta 片段
+ *
+ *   keep-alive 的 include 名单靠**组件名**匹配（见 utils/keepAlive.ts），
+ *   而「哪个页面要缓存」是**按需配置**的：那里 enabled 为 true 的页面
+ *   才会出现在这里；一个都没开时，meta 里就不会有 keepAliveName 这个键。
+ */
+const keepAliveMeta = (componentPath) => {
+  const name = resolveKeepAliveName(componentPath);
+  return name ? { keepAliveName: name } : {};
+};
 
 export const constantRoutes = [
   {
@@ -72,8 +85,7 @@ export const asyncRoutes = [
           title: "首页",
           icon: "home",
           affix: true,
-          // ★ keep-alive 缓存名单靠**组件名**匹配（见 utils/keepAlive.ts）
-          keepAliveName: "HomeIndex",
+          ...keepAliveMeta("index/index"),
         },
       },
     ],
@@ -96,7 +108,7 @@ export const asyncRoutes = [
           permissions: ["system:user:list"],
           title: "用户管理",
           icon: "user",
-          keepAliveName: "SystemUser",
+          ...keepAliveMeta("system/user/index"),
         },
       },
       {
@@ -107,7 +119,7 @@ export const asyncRoutes = [
           permissions: ["system:role:list"],
           title: "角色权限",
           icon: "shield",
-          keepAliveName: "SystemRole",
+          ...keepAliveMeta("system/role/index"),
         },
       },
       {
@@ -122,7 +134,7 @@ export const asyncRoutes = [
           permissions: ["system:menu:list"],
           title: "菜单管理",
           icon: "list-ul",
-          keepAliveName: "SystemMenu",
+          ...keepAliveMeta("system/menu/index"),
         },
       },
     ],
@@ -148,7 +160,7 @@ export const asyncRoutes = [
         meta: {
           title: "个人中心",
           icon: "user",
-          keepAliveName: "ProfileIndex",
+          ...keepAliveMeta("profile/index"),
         },
       },
     ],
