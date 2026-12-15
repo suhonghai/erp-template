@@ -3,7 +3,6 @@ import "./support";
 import "@/styles/erp.scss";
 import "@/config/permission";
 // 不再导入erp-icon
-import ErpPermissions from "layouts/Permissions";
 import Erp from "@/utils/icons";
 import ElementPlus from "element-plus";
 import "element-plus/dist/index.css";
@@ -58,5 +57,7 @@ export default (app: App) => {
 
   // 注册自定义插件
   app.use(Erp);
-  app.use(ErpPermissions);
+  // ⚠️ v-permissions 指令（layouts/Permissions）**不在这里注册**：
+  //   它在 src/main.ts 里 app.use(permissions) —— 同一个插件对象注册两次，
+  //   Vue 会告警「Plugin has already been applied to target app.」。
 };

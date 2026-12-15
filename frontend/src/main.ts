@@ -36,6 +36,28 @@ import { restorePrimaryColor } from "@/utils/theme";
 // 创建应用实例
 const app = createApp(App);
 
+/**
+ * ★ 清掉 vue-router 写坏的滚动位置（必须在 app.use(router) 之前）
+ *
+ *   vue-router 保存滚动位置时用的是 JSON.stringify(position)，
+ *   而 position 可能是 undefined —— JSON.stringify(undefined) 返回 undefined，
+ *   sessionStorage.setItem(key, undefined) 就把**字符串 "undefined"** 存了进去。
+ *   下次它读回来看见 "undefined"，JSON.parse("undefined") 直接抛
+ *   SyntaxError: "undefined" is not valid JSON（控制台一条红字）。
+ *
+ *   这里在路由初始化前把这种脏值清掉，读的时候就是干净的。
+ */
+try {
+  for (let i = sessionStorage.length - 1; i >= 0; i--) {
+    const key = sessionStorage.key(i);
+    if (key && sessionStorage.getItem(key) === "undefined") {
+      sessionStorage.removeItem(key);
+    }
+  }
+} catch {
+  // 隐私模式下 sessionStorage 可能不可用，忽略
+}
+
 // ★ 恢复上次选择的主题色（必须在挂载前设置 CSS 变量，避免首屏闪一下默认蓝）
 restorePrimaryColor();
 
@@ -58,6 +80,11 @@ registerLayoutComponents(app);
 //   指令未注册 → 用了 v-permissions 的页面会报「Failed to resolve directive: permissions」，
 //   而且按钮**不会按权限码隐藏**（权限形同虚设）。
 //   全项目有 15 处 v-permissions 用法（views/system/{user,role,menu} + views/profile），必须在这里注册。
+//
+//   ⚠️ 这里**只能注册一次**：同一个插件对象被 app.use 两次，Vue 会报
+//   「[Vue warn]: Plugin has already been applied to target app.」
+//   （app.use 内部用 installedPlugins 集合去重，第二次直接告警并跳过安装）。
+//   src/plugins/index.ts 里原来的 app.use(ErpPermissions) 就是那第二次，已删除。
 app.use(permissions);
 
 // 添加事件总线到全局属性

@@ -2,11 +2,27 @@
   <div v-if="routerView" class="app-main-container">
     <!-- ★ ERP 模板改造点：删掉了 GitHub 角标组件（ErpGithubCorner）——
          那是原作者的推广入口，ERP 交付物里不该带别人的 GitHub 链接 -->
-    <transition mode="out-in" name="fade-transform">
-      <keep-alive :include="cachedRoutes" :max="keepAliveMaxNum">
-        <router-view :key="key" class="app-main-height" />
-      </keep-alive>
-    </transition>
+    <!--
+      ★ Vue Router 5 不允许 <router-view> 直接放在 <keep-alive> 里
+        （控制台报 [VUE_ROUTER_R0060]），
+        官方要求改成「router-view 的 v-slot + keep-alive + component」三段式：
+          <router-view v-slot="{ Component }">
+            <keep-alive>
+              <component :is="Component" />
+            </keep-alive>
+          </router-view>
+
+        ★ include（cachedRoutes，标签页缓存名单）与 max（keepAliveMaxNum）
+          保持原样 —— 标签页缓存逻辑完全依赖这两个参数。
+          ★ :key="key"（当前路由 path）也照旧，缓存粒度还是「一个 path 一个实例」。
+    -->
+    <router-view v-slot="{ Component }">
+      <transition mode="out-in" name="fade-transform">
+        <keep-alive :include="cachedRoutes" :max="keepAliveMaxNum">
+          <component :is="Component" :key="key" class="app-main-height" />
+        </keep-alive>
+      </transition>
+    </router-view>
     <footer v-show="footerCopyright" class="footer-copyright">
       Copyright
       <el-icon><CopyDocument /></el-icon>

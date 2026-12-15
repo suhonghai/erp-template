@@ -30,6 +30,32 @@ export const constantRoutes = [
     component: () => import("@/views/404.vue"),
     hidden: true,
   },
+  /**
+   * ★ 兜底路由（404 页）必须放在**常量路由**里，不能等动态路由注册完再补。
+   *
+   *   原因：vue-router 的**首次解析**发生在 app.use(router) 的那一刻，
+   *   而业务路由（后端菜单驱动）是登录之后才 addRoute 进去的 ——
+   *   首次解析 "/system/user" 这类路径时路由表里一条都匹配不上，
+   *   vue-router 就会报 [VUE_ROUTER_R0004] No match found for location。
+   *   （守卫里的 next({...to}) 是守卫**执行完**才触发的补救，来不及消除这条警告。）
+   *
+   *   这里用一条「不带 redirect 的兜底路由」占位：
+   *     · 首次解析一定能匹配上 → 不再报 R0004；
+   *     · 守卫拿到权限后 addRoute 补上真正的业务路由，再 return {...to} 重新导航，
+   *       最终渲染的仍然是目标页面（不是 404）。
+   *
+   *   ⚠️ 两个坑：
+   *     1) **不能写 redirect**（redirect: "/404"）：重定向发生在守卫之前，
+   *        守卫拿到的 to.path 会变成 "/404"，用户直接被甩到 404 页；
+   *     2) **不能写 name**：守卫里 return { ...to } 会带上 to.name，
+   *        有 name 的话 vue-router 按名字重新解析 → 又回到这条兜底路由 → 死循环。
+   *        （没有 name 才会按 path 解析，addRoute 之后就能命中真正的页面路由。）
+   */
+  {
+    path: "/:pathMatch(.*)*",
+    component: () => import("@/views/404.vue"),
+    hidden: true,
+  },
 ];
 
 export const asyncRoutes = [

@@ -42,10 +42,14 @@ const isSilentApi = (url: any) =>
  * @param url 请求地址
  */
 const handleCode = (code: any, msg: any, url: any) => {
+  // ★ 登录接口的失败提示统一交给登录页给（见 views/login/index.vue）：
+  //   一来避免同一个失败弹两次，二来登录页的提示是「最后一道」，
+  //   即使这里的 ElMessage 被浏览器扩展打断，登录页也还能补一条。
+  const isLogin = isLoginApi(url);
   switch (code) {
     case invalidCode:
-      ElMessage.error(msg || `后端接口${code}异常`);
-      if (isLoginApi(url)) break;
+      if (!isLogin) ElMessage.error(msg || `后端接口${code}异常`);
+      if (isLogin) break;
       // ★ ERP 模板改造点：后端是 Session 鉴权，401 表示会话已失效，
       // 清掉本地登录标记并回到登录页（原来是整页 reload）
       // ★ Pinia 迁移改造点：`store.dispatch("user/resetAccessToken")` → Pinia action
@@ -58,10 +62,46 @@ const handleCode = (code: any, msg: any, url: any) => {
       router.push({ path: "/401" }).catch(() => {});
       break;
     default:
-      ElMessage.error(msg || `后端接口${code}异常`);
+      if (!isLogin) ElMessage.error(msg || `后端接口${code}异常`);
       break;
   }
 };
+
+/**
+ * ★ 登录失败原因快照（**只存原始值**：number / string）。
+ *
+ *   登录接口失败时，拦截器会在做任何「可能抛异常」的事之前（弹提示、打日志）
+ *   先把 HTTP 状态码和后端 msg 记到这里，登录页再取走展示。
+ *   这样即使后面某一步被浏览器扩展（React Devtools 的 installHook.js、
+ *   Vue Devtools）打断，用户看到的仍然是「为什么登录失败」，
+ *   而不是一句没有信息量的 "Maximum call stack size exceeded"。
+ */
+export interface LoginFailure {
+  status: number;
+  code: number;
+  msg: string;
+}
+
+let loginFailure: LoginFailure = { status: 0, code: 0, msg: "" };
+
+/** 读取最近一次登录失败的原因（副本，调用方改不到内部状态） */
+export function getLoginFailure(): LoginFailure {
+  return { ...loginFailure };
+}
+
+/** 清空登录失败原因（每次发起登录前调用，避免上一次的原因串味） */
+export function clearLoginFailure(): void {
+  loginFailure = { status: 0, code: 0, msg: "" };
+}
+
+/** 把后端返回体里的 code/msg 收敛成原始值（对象一律不要） */
+const plainCode = (value: any): number => {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+};
+const plainMsg = (value: any): string =>
+  typeof value === "string" ? value : "";
+
 
 // 请求重试配置
 const retryConfig = {
@@ -171,6 +211,14 @@ instance.interceptors.response.use(
     if (code !== null && codeVerificationArray.includes(code)) {
       return data;
     } else {
+      // ★ 登录接口：先把失败原因存成纯字符串，再交给 handleCode
+      if (isLoginApi(config && config.url)) {
+        loginFailure = {
+          status: 0,
+          code: plainCode(code),
+          msg: plainMsg(msg),
+        };
+      }
       handleCode(code, msg, config && config.url);
       return Promise.reject(
         `请求异常拦截:${JSON.stringify({
@@ -230,6 +278,16 @@ instance.interceptors.response.use(
     const { response, message } = error;
     if (response && response.data) {
       const { status, data } = response;
+      // ★ 登录接口：先把失败原因存成纯字符串（状态码 + 后端 msg），
+      //   再走 handleCode —— 这样即使弹提示那一步被浏览器扩展打断，
+      //   登录页也还能拿到「为什么失败」。
+      if (isLoginApi(config && config.url)) {
+        loginFailure = {
+          status: plainCode(status),
+          code: plainCode(data?.code),
+          msg: plainMsg(data?.msg),
+        };
+      }
       if (!isSilentApi(config && config.url)) {
         handleCode(status, data.msg || message || "未知错误", config && config.url);
       }
@@ -249,6 +307,10 @@ instance.interceptors.response.use(
       }
 
       ElMessage.error(errorMsg);
+      // ★ 登录接口：网络层失败（超时/断网）也要留一条原因给登录页
+      if (isLoginApi(config && config.url)) {
+        loginFailure = { status: 0, code: 0, msg: errorMsg };
+      }
       return Promise.reject(error);
     }
   }

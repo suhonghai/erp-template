@@ -1,5 +1,6 @@
 <template>
-  <!-- ★ 虹彩丝绸背景铺满整个登录页；表单浮在其上。WebGL2 不可用时回退到底色 -->
+  <!-- ★ 虹彩丝绸背景铺满整个登录页（WebGL 动效保留）；表单浮在其上。
+       容器底色透明，让 html 上的浅色极光渐变透上来 -->
   <div ref="silkHost" class="login-container">
     <!-- ★ 一张流体画布铺满整卡，左右两栏共用（比两个 WebGL 实例省一半开销） -->
     <div ref="fluidHost" class="login-box">
@@ -138,20 +139,76 @@ import { isPassword } from "@/utils/validate";
 import { ElMessage } from "element-plus";
 import { Hide, View, User, Lock, Key } from "@element-plus/icons-vue";
 import { getCaptcha } from "@/api/user";
+import { getLoginFailure, clearLoginFailure } from "@/utils/request";
 
 /**
- * ★ 把 error 收敛成纯字符串摘要。
- * axios 的 error 对象上挂着 request(XMLHttpRequest)/response 等互相引用的字段，
- * 直接 console.error(error) 时，Vue Devtools 的 hook 会递归遍历整个对象图，
- * 触发 "Maximum call stack size exceeded @ installHook.js"。这里只取可读字段。
+ * ★ 把登录失败整理成「纯原始值」的诊断信息（只允许 string / number 出去）。
+ *
+ *   为什么要这么较真：axios 的 error 对象上挂着 request(XMLHttpRequest) /
+ *   response 等互相引用的字段，浏览器扩展（React Devtools 的 installHook.js、
+ *   Vue Devtools）重写 console.* 之后会顺手把参数深展开，循环引用直接把调用栈
+ *   打爆 —— 报出来的是一句没法排查的 "Maximum call stack size exceeded"。
+ *   所以这里绝不把任何对象交给 console，只给字符串。
+ *
+ *   另外失败原因优先取「拦截器记下的快照」（HTTP 状态码 + 后端 msg）：
+ *   那是后端给的权威结论，比从 error 对象里刨要稳，也不会被扩展打断。
  */
-const safeErrorText = (error) => {
-  if (typeof error === "string") return error;
-  const data = error?.response?.data;
-  if (data?.msg) return String(data.msg);
-  if (error?.message) return String(error.message);
-  return "未知错误";
+const describeLoginError = (error) => {
+  let name = "";
+  let message = "";
+  let stack = "";
+  try {
+    if (error && typeof error === "object") {
+      if (typeof error.name === "string") name = error.name;
+      if (typeof error.message === "string") message = error.message;
+      if (typeof error.stack === "string") {
+        stack = error.stack.split("\n").slice(0, 4).join(" | ");
+      }
+    } else if (typeof error === "string") {
+      message = error;
+    }
+  } catch {
+    // 连取值都可能抛（代理/自定义 getter），忽略，拿下面的兜底
+  }
+
+  const failure = getLoginFailure();
+  const reason = failure.msg || message || "未知错误";
+  const parts = [];
+  if (failure.status) parts.push(`HTTP ${failure.status}`);
+  if (failure.code) parts.push(`业务码 ${failure.code}`);
+  if (name) parts.push(name);
+  // stack 第一行已经带了 message，带了栈就不重复贴 message
+  if (!stack && message && message !== reason) parts.push(message);
+  if (stack) parts.push(stack);
+
+  // 「Maximum call stack size exceeded」= 栈被打爆，通常是浏览器扩展
+  // 的 hook 在展开对象时炸了；这种要明确告诉用户，而不是只丢一句英文。
+  const isStackOverflow = /call stack/i.test(message);
+
+  return { reason, detail: parts.join(" · "), isStackOverflow };
 };
+
+/**
+ * ★ 元素组件本身也炸了（扩展把渲染打断了）时的兜底提示：
+ *   用原生 DOM 弹一条，保证「登录失败」在界面上一定看得见。
+ */
+const showPlainToast = (text) => {
+  try {
+    const el = document.createElement("div");
+    el.textContent = text;
+    el.setAttribute(
+      "style",
+      "position:fixed;top:24px;left:50%;transform:translateX(-50%);z-index:4000;" +
+        "padding:10px 18px;border-radius:6px;background:#f56c6c;color:#fff;" +
+        "font-size:14px;line-height:1.5;box-shadow:0 4px 16px rgba(0,0,0,.25);"
+    );
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  } catch {
+    // 连 DOM 都动不了，那就只能靠控制台了
+  }
+};
+
 
 // 创建路由实例
 const router = useRouter();
@@ -262,6 +319,8 @@ const handleLogin = () => {
       }
 
       try {
+        // ★ 每次登录前清掉上一次失败原因，避免串味
+        clearLoginFailure();
         // 调用 Pinia 的 login action
         // ★ 带上验证码（captchaId + captcha）；后端对缺省验证码是放行的，
         //   所以拿不到验证码图片时不会阻塞登录
@@ -285,14 +344,38 @@ const handleLogin = () => {
 
         // 不再手动处理后续逻辑，让导航守卫处理
       } catch (error) {
-        // 失败提示由 request 拦截器统一弹出（用后端返回的 msg，更友好），这里只做收尾
-        // ★ 只打字符串摘要，不把 axios error 对象直接交给 console：
-        //   error.request/response 里含 XHR 循环引用，装了 Vue Devtools 时
-        //   其 hook 会递归序列化该对象，触发 "Maximum call stack size exceeded"。
-        console.error("登录失败:", safeErrorText(error));
+        // ★ 收尾顺序很重要：先复位状态、先换验证码，
+        //   最后才打日志/弹提示。
+        //   打日志和弹提示都可能被浏览器扩展（React Devtools / Vue Devtools）
+        //   的 hook 打断并抛出异常 —— 一旦它们把状态复位挡住，
+        //   登录按钮会永久停在 loading，用户看着就像「登录失败且再也点不了」。
         state.loading = false;
         // ★ 验证码是一次性的，登录失败后必须换一张
         refreshCaptcha();
+
+        const info = describeLoginError(error);
+
+        // 只打字符串：任何对象都可能被扩展的 console hook 深展开而爆栈
+        try {
+          const lines = [`[登录失败] ${info.reason}`];
+          if (info.detail) lines.push(info.detail);
+          if (info.isStackOverflow) {
+            lines.push(
+              "提示：Maximum call stack size exceeded 多半来自浏览器开发者工具扩展" +
+                "（React Devtools / Vue Devtools 等）的 hook，关闭扩展后重试"
+            );
+          }
+          console.error(...lines);
+        } catch {
+          // 控制台被扩展搞挂了也不能影响流程
+        }
+
+        // 界面提示：登录失败的原因由登录页统一给出（拦截器已不再为登录接口弹提示）
+        try {
+          ElMessage.error(info.reason);
+        } catch {
+          showPlainToast(info.reason);
+        }
       }
     } else {
       // ★ 表单校验没过：把同步锁放开，否则按钮永久禁用
@@ -344,24 +427,35 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
   align-items: center;
   box-sizing: border-box;
   overflow: hidden;
-  /* ★ 墨绿底色：WebGL2 不可用时的降级，正常时由丝绸着色器铺满 */
-  background: #04140f;
+  /* ★ 透明：让 html 上的浅色极光渐变透上来（与 ERP 主界面同一套底板）。
+     ⚠️ 必须 !important：iridescentSilk.js 会往宿主的 inline style 上写
+     一行暗色 backgroundColor（降级底色），inline 样式压不过普通 CSS 规则，
+     只有 !important 能把容器真正变透明。 */
+  background: transparent !important;
 }
 
 .login-box {
-  /* ★ 盖在丝绸画布之上（画布由 mountIridescentSilk 注入，z-index 默认 0） */
+  /* ★ 浅色玻璃卡片：与主界面 .erp-glass-card 同一套令牌 */
   position: relative;
   z-index: 1;
   width: 80%;
   max-width: 1000px;
   /* ★ 用 min() 限高：矮屏（如 1440×700）下 700px 固定高度会把内容顶出视口 */
   height: min(700px, 92vh);
-  border-radius: 16px;
+  border-radius: var(--erp-glass-card-radius);
   overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--erp-glass-card-shadow);
   display: flex;
-  /* ★ 整体透明：左右两栏都让整卡流体/全屏丝绸透出来 */
-  background-color: transparent;
+  border: 1px solid var(--erp-glass-card-border);
+  /*
+   * ★ 卡片自身的玻璃比主界面「薄」很多（主界面 blur 22px，这里 4px）：
+   *   登录页卡片后面就是全屏丝绸画布，22px 会把丝光整个磨平，
+   *   页面看着像一张静态图（用户反馈"这块怎么模糊了"）。
+   *   白底也从 0.58 调透到 0.34 —— 里面两栏自己还有各自的玻璃层。
+   */
+  background-color: rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(4px) saturate(160%);
+  -webkit-backdrop-filter: blur(4px) saturate(160%);
 
   /* ★ 注入的流体 canvas 铺满整卡，压在两栏内容之下（内容是 z-index:1） */
   > canvas {
@@ -373,15 +467,19 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 
 .login-form-container {
   position: relative;
-  z-index: 1; /* 浮在整卡流体画布之上 */
+  z-index: 1; /* 浮在整卡玻璃之上 */
   width: 50%;
   padding: 50px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  /* ★ 与右侧一样透出流体：半透明冷色玻璃，不再是不透明白底 */
-  background-color: rgba(4, 20, 15, 0.28);
-  backdrop-filter: blur(4px);
+  /* ★ 浅色玻璃：半透明白 + 轻微模糊。
+     背后是 WebGL 丝绸/流体画布 —— 这层不能糊死：
+     模糊半径一大，动效的丝光就被磨平了，看着像一张静态图。
+     白底 0.52 保住墨色字的可读性，blur 3px 只做柔化不做磨平。 */
+  background-color: rgba(255, 255, 255, 0.52);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
 }
 
 .logo-container {

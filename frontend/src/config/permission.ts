@@ -34,6 +34,25 @@ ErpProgress.configure({
 });
 
 /**
+ * ★ 把 error 收敛成纯字符串再交给 console。
+ *   axios 的 error 上挂着 request(XMLHttpRequest)/response 等互相引用的字段，
+ *   浏览器扩展（React Devtools 的 installHook.js、Vue Devtools）重写 console.*
+ *   之后会顺手深展开参数，循环引用直接把调用栈打爆。
+ *   这里只给字符串，console 就炸不了。
+ */
+const safeErrorText = (error: any): string => {
+  try {
+    if (typeof error === "string") return error;
+    const msg = error?.response?.data?.msg;
+    if (typeof msg === "string" && msg) return msg;
+    if (typeof error?.message === "string" && error.message) return error.message;
+    return "未知错误";
+  } catch {
+    return "未知错误";
+  }
+};
+
+/**
  * ★ 后端驱动路由：拉取当前登录用户可访问的菜单树。
  *   失败（接口还没上线 / 网络异常 / 返回非数组）一律返回 null，
  *   由调用方回退到前端静态路由 —— 保证「数据库里还没配菜单」时系统照常可用。
@@ -45,13 +64,37 @@ async function fetchUserMenuTree(): Promise<any[] | null> {
     const data = res && res.data;
     return Array.isArray(data) ? data : null;
   } catch (error) {
-    console.warn("后端菜单接口不可用，将回退到前端静态路由:", error);
+    console.warn(
+      "后端菜单接口不可用，将回退到前端静态路由:",
+      safeErrorText(error)
+    );
     return null;
   }
 }
 
-router.beforeEach(async (to, from, next) => {
+/**
+ * ★ 全局前置守卫（Vue Router 5）
+ *
+ *   这里**不再声明 next 回调**：Vue Router 4 起 next() 已废弃
+ *   （控制台报 [VUE_ROUTER_R0025]），必须改成「返回值」写法：
+ *     next()            → return true
+ *     next(false)       → return false
+ *     next("/path")     → return "/path"
+ *     next({ ... })     → return { ... }
+ *
+ *   ⚠️ 守卫函数**必须少于 3 个形参**（这里只有 to / from）：
+ *      vue-router 只有在 guard.length < 3 时才把返回值当成 next 的参数处理；
+ *      形参里留着 next 的话，返回值会被忽略，并报 R0023「next 从未被调用」。
+ */
+router.beforeEach(async (to, from) => {
   if (progressBar) ErpProgress.start();
+
+  // ★ 页面标题跟着当前路由走。
+  //   原来这行在守卫的最后 —— 守卫改成 return 写法后每个分支都会 return，
+  //   放最后就永远执行不到了，所以挪到最前面（取值一样，都是当前 to 的标题）。
+  document.title = getPageTitle(
+    typeof to.meta.title === "string" ? to.meta.title : undefined
+  );
 
   const userStore = useUserStore();
   const routesStore = useRoutesStore();
@@ -64,13 +107,15 @@ router.beforeEach(async (to, from, next) => {
 
   if (hasToken) {
     if (to.path === "/login") {
-      next({ path: "/" });
+      // 已登录还去登录页 → 送回首页（原来 next({ path: "/" })）
       if (progressBar) ErpProgress.done();
+      return { path: "/" };
     } else {
       const hasPermissions =
         userStore.permissions && userStore.permissions.length > 0;
       if (hasPermissions) {
-        next();
+        // 权限已就绪 → 放行（原来 next()）
+        return true;
       } else {
         try {
           let permissions: string[] | false;
@@ -116,63 +161,48 @@ router.beforeEach(async (to, from, next) => {
           });
 
           // 确保路由添加完成后，跳转到目标页面
-          next({ ...to, replace: true });
+          // ★ 这里必须是 return（而不是 next）—— 动态路由是运行时 addRoute 加进去的，
+          //   目标路径在守卫执行前还没注册，return 会让 vue-router 重新解析一次，
+          //   这次就能匹配到真正的页面路由了。
+          return { ...to, replace: true };
         } catch (error: any) {
-          console.error("路由守卫错误:", error);
-          ElMessage.error(error.message || "发生错误，请重新登录");
+          // ★ 只打字符串：守卫失败时还要继续做「提示 + 清登录态 + 回登录页」，
+          //   绝不能让一条 console 调用（可能被浏览器扩展打断）把这段收尾吃掉。
+          console.error("路由守卫错误:", safeErrorText(error));
+          ElMessage.error(error?.message || "发生错误，请重新登录");
           userStore.resetAccessToken();
-          next(`/login?redirect=${to.path}`);
           if (progressBar) ErpProgress.done();
+          return `/login?redirect=${to.path}`;
         }
       }
     }
   } else {
     // 检查是否有保存的路由信息（页面刷新场景）
     const savedRoute = sessionStorage.getItem('currentRoute');
+    // 目标路由在白名单里 → 放行；否则跳登录页
+    //   （原来三条分支各写一遍 next()，这里合并成一处，行为完全一致）
+    let pass = false;
     if (savedRoute) {
       try {
-        const routeInfo = JSON.parse(savedRoute);
+        // 只做一次解析校验：解析失败（catch 分支）也要继续走白名单判断
+        void JSON.parse(savedRoute);
         // 如果目标路由不在白名单中，仍然需要登录
-        if (routesWhiteList.indexOf(to.path) !== -1) {
-          next();
-        } else {
-          // 检查当前路径是否需要登录
-          if (recordRoute) {
-            next(`/login?redirect=${to.path}`);
-          } else {
-            next("/login");
-          }
-        }
+        pass = routesWhiteList.indexOf(to.path) !== -1;
       } catch (e) {
-        console.error('解析保存的路由信息失败:', e);
+        // ★ 只打字符串摘要：把异常对象丢给 console，浏览器扩展的 hook
+        //   可能递归序列化它并抛错，把这条 catch 后面的流程一起带崩。
+        console.error('解析保存的路由信息失败:', safeErrorText(e));
         // 继续正常的登录检查流程
-        if (routesWhiteList.indexOf(to.path) !== -1) {
-          next();
-        } else {
-          if (recordRoute) {
-            next(`/login?redirect=${to.path}`);
-          } else {
-            next("/login");
-          }
-        }
+        pass = routesWhiteList.indexOf(to.path) !== -1;
       }
     } else {
-      if (routesWhiteList.indexOf(to.path) !== -1) {
-        next();
-      } else {
-        if (recordRoute) {
-          next(`/login?redirect=${to.path}`);
-        } else {
-          next("/login");
-        }
-      }
+      pass = routesWhiteList.indexOf(to.path) !== -1;
     }
 
     if (progressBar) ErpProgress.done();
+    if (pass) return true;
+    return recordRoute ? `/login?redirect=${to.path}` : "/login";
   }
-  document.title = getPageTitle(
-    typeof to.meta.title === "string" ? to.meta.title : undefined
-  );
 });
 
 router.afterEach(() => {
