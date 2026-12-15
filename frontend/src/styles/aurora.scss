@@ -375,3 +375,265 @@ body .erp-layout-wrapper .layout-container-horizontal .main-padding .app-main-co
     color: var(--erp-aurora-ink-soft);
   }
 }
+
+/* ============================================================
+ * 4.1 浮层遮罩：Element 默认是 rgba(0,0,0,0.5) —— 半黑遮罩会把玻璃
+ *     透出来的底色压成灰紫，整块看着脏。改成淡墨色：仍然有「聚焦」
+ *     的效果（背景被压暗一点），但极光色场还在。
+ * ============================================================ */
+html body .el-overlay {
+  background-color: rgba(38, 51, 84, 0.18) !important;
+}
+
+/* ============================================================
+ * 4. 玻璃材质统一到 Element 组件
+ *    --------------------------------------------------------
+ *    页面卡片（el-card）、弹窗（el-dialog）、下拉浮层
+ *    （el-select / el-dropdown）、确认框（el-message-box）
+ *    —— 全部换成同一套玻璃令牌。
+ *
+ *    ★ 为什么要统一：
+ *      同一屏里如果卡片是玻璃、弹窗和下拉却是 Element 默认的
+ *      不透明白底，看起来就像两个应用拼在一起（用户反馈：
+ *      「页面上的这 2 块怎么没跟着风格设置的一样」）。
+ *
+ *    ★ 弹窗只在 >767px 做玻璃：
+ *      手机端（≤767px）的弹窗是**铺满整屏**的（见 styles/mobile.scss），
+ *      那种形态不需要玻璃边框；平板和桌面才是居中的卡片形态。
+ * ============================================================ */
+
+/* ---- 页面卡片：el-card ---- */
+html body .el-card {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  background-color: var(--erp-glass-card-bg) !important;
+  /* ★ 边框用半透明墨色而不是玻璃卡的白色边框：
+     白色边框落在浅色背景上等于没有边（浮层、下拉尤其明显）。 */
+  border: 1px solid rgba(38, 51, 84, 0.12) !important;
+  border-radius: var(--erp-glass-card-radius) !important;
+  box-shadow: var(--erp-glass-card-shadow) !important;
+  backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+
+  /* 环境光：与 .erp-glass-card 同款（径向主题辉光 + 一道斜向高光） */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image:
+      radial-gradient(86% 116% at 0% 0%, var(--erp-card-glow), transparent 48%),
+      linear-gradient(
+        138deg,
+        rgba(255, 255, 255, 0.5) 0%,
+        rgba(255, 255, 255, 0.06) 46%,
+        transparent 74%
+      );
+  }
+
+  /* 卡片头部：分隔线柔化成半透明墨色 */
+  .el-card__header {
+    border-bottom-color: rgba(38, 51, 84, 0.1);
+  }
+}
+
+/* ---- 弹窗 / 确认框：桌面与平板是居中卡片形态，做玻璃 ---- */
+@media (min-width: 768px) {
+  html body .el-dialog {
+    background-color: var(--erp-glass-card-bg) !important;
+    border: 1px solid rgba(38, 51, 84, 0.12) !important;
+    border-radius: var(--erp-glass-card-radius) !important;
+    box-shadow: var(--erp-glass-card-shadow) !important;
+    backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+
+    .el-dialog__header {
+      border-bottom-color: rgba(38, 51, 84, 0.1);
+    }
+
+    /*
+     * ★ 去掉内容区顶部那条分隔线。
+     *   它来自 erp.scss 里 `.el-dialog__body { border-top: 1px solid … }`
+     *   （老式对话框的「标题栏 + 分隔线」设计）。
+     *   玻璃弹窗里标题和内容是一体的，这条线既多余又割裂。
+     */
+    .el-dialog__body {
+      border-top-color: transparent !important;
+    }
+
+    .el-dialog__footer {
+      border-top-color: rgba(38, 51, 84, 0.1);
+    }
+  }
+}
+
+/* 确认框（MessageBox）本身就是居中卡片，各宽度都做玻璃 */
+html body .el-message-box {
+  background-color: rgba(255, 255, 255, 0.72) !important;
+  border: 1px solid rgba(38, 51, 84, 0.12) !important;
+  border-radius: var(--erp-glass-card-radius) !important;
+  box-shadow: var(--erp-glass-card-shadow) !important;
+  backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+}
+
+/* ---- 下拉浮层：下拉框 / 下拉菜单 ----
+ *   用 --erp-popover-bg（比页面卡片更实一档）：浮层可能压在深色内容上，
+ *   0.58 的透明度会把底透成灰暗、文字发虚。
+ */
+html body .el-select-dropdown,
+html body .el-dropdown-menu {
+  position: relative;
+  isolation: isolate;
+  /* ★ 0.82 太实 —— 浮层后面就是浅色页面，透出来还是白板，
+     看着跟改之前一模一样。降到 0.62 才看得出是玻璃。 */
+  background-color: rgba(255, 255, 255, 0.62) !important;
+  border: 1px solid rgba(38, 51, 84, 0.12) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--erp-glass-card-shadow) !important;
+  /*
+   * ★ 这里**不用 backdrop-filter**：
+   *   Chromium 的 backdrop 是按元素的**方形** border-box 绘制的，
+   *   不跟着 border-radius 走 → 卡片四个角外侧会露出一圈方形的模糊底色
+   *   （clip-path 也裁不到，那是合成层的事）。
+   *   小浮层压在纯色区域上，方块和周围的对比最明显。
+   *   改用「半透明白 + 斜向高光」模拟玻璃 —— 观感接近，没有方块。
+   */
+
+  /* 环境光：跟卡片同款，让浮层有被照亮的层次 */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image:
+      radial-gradient(86% 116% at 0% 0%, var(--erp-card-glow), transparent 48%),
+      linear-gradient(
+        138deg,
+        rgba(255, 255, 255, 0.5) 0%,
+        rgba(255, 255, 255, 0.06) 46%,
+        transparent 74%
+      );
+  }
+}
+
+/* 不支持 backdrop-filter 的浏览器 → 回落成实心白底（绝不留透明） */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html body .el-card,
+  html body .el-select-dropdown,
+  html body .el-dropdown-menu,
+  html body .el-message-box {
+    background-color: var(--erp-glass-card-bg-strong) !important;
+  }
+  @media (min-width: 768px) {
+    html body .el-dialog {
+      background-color: var(--erp-glass-card-bg-strong) !important;
+    }
+  }
+}
+
+/* 系统开启「减弱透明度」→ 同样回落实心 */
+@media (prefers-reduced-transparency: reduce) {
+  html body .el-card,
+  html body .el-select-dropdown,
+  html body .el-dropdown-menu,
+  html body .el-message-box {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: var(--erp-glass-card-bg-strong) !important;
+  }
+  @media (min-width: 768px) {
+    html body .el-dialog {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      background-color: var(--erp-glass-card-bg-strong) !important;
+    }
+  }
+}
+
+/* ---- 表格：让玻璃卡片透出来 ----
+ *   Element 的表格行 / 表头默认是**实心白**（--el-table-tr-bg-color、
+ *   --el-table-header-bg-color），套在玻璃卡片里就是一块白板 ——
+ *   卡片是玻璃的、表格是实心的，看着像两张卡片叠在一起。
+ *   这里把行背景改成透明、表头改成半透明白，玻璃才连成一片。
+ */
+html body .el-table {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: rgba(255, 255, 255, 0.45);
+  --el-table-border-color: rgba(38, 51, 84, 0.09);
+  background-color: transparent !important;
+
+  /* 表头：覆盖 erp.scss 里的实心 #f5f7fa */
+  th {
+    background-color: rgba(255, 255, 255, 0.45) !important;
+  }
+
+  td,
+  th {
+    border-bottom-color: rgba(38, 51, 84, 0.09) !important;
+  }
+
+  /* 表格自身那圈描边（EP 用 inner-wrapper 的伪元素画）*/
+  .el-table__inner-wrapper::before {
+    background-color: transparent !important;
+  }
+}
+
+/* 斑马纹：实心白底时看不出来，玻璃上会显出一道道隔行色带 —— 去掉，
+   行与行之间靠那条淡淡的边框线区分就够了。 */
+html body .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background-color: transparent !important;
+}
+
+/* ---- 下拉浮层的外壳：抹平 ----
+ *   Element 的 .el-popper.is-pure 自带 1px 边框 + 4px padding + 圆角，
+ *   里面那张玻璃卡片又是自己的一圈边框和圆角 → 套出「两层圆角」。
+ *   外壳只留定位和箭头，形状由里面的卡片决定。
+ *   （side-menu 的浮层早就是这么处理的，见 styles/glass-popover.scss）
+ */
+html body .el-select__popper,
+html body .el-dropdown__popper {
+  padding: 0 !important;
+  border: 0 !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* 箭头跟着卡片走：边框和底色都用同一套 */
+html body .el-select__popper .el-popper__arrow::before,
+html body .el-dropdown__popper .el-popper__arrow::before {
+  border-color: rgba(38, 51, 84, 0.12) !important;
+  background-color: rgba(255, 255, 255, 0.62) !important;
+}
+
+/* 圆角要真的把内容裁成圆角：
+ *   border-radius 只改形状，**不会裁剪子元素** ——
+ *   下拉项的 hover 背景是直角长方形，会直接盖到圆角外面去
+ *   （用户反馈「选中态是一个长方形，都超出弹窗了」）。
+ *   overflow: hidden 才会把 hover 背景裁在圆角里。 */
+html body .el-select-dropdown,
+html body .el-dropdown-menu {
+  overflow: hidden;
+}
+
+/* 选中态：Element 默认是浅蓝实底，在玻璃上很跳 —— 换成半透明墨色，
+ *   跟卡片里的行 hover 一个语言。 */
+html body .el-select-dropdown__item:hover,
+html body .el-dropdown-menu__item:hover {
+  background-color: rgba(38, 51, 84, 0.06) !important;
+}
+
+/* 选中态：跟头像菜单（.avatar-container）保持一致 ——
+   主色实心 + 白字，而不是 Element 默认的浅灰 / 我上一版改的半透明墨色。
+   图标用 currentColor，会跟着变白。 */
+html body .el-select-dropdown__item:hover,
+html body .el-dropdown-menu__item:hover {
+  background-color: var(--el-color-primary) !important;
+  color: #ffffff !important;
+}
