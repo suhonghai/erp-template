@@ -73,8 +73,19 @@ export default {
     cachedRoutes() {
       const cachedRoutesArr = [];
       this.visitedRoutes.forEach((item) => {
-        if (!item.meta.noKeepAlive) {
-          cachedRoutesArr.push(item.name);
+        /*
+         * ★ keep-alive 的 include 匹配的是**组件名**（SFC defineOptions 的 name），
+         *   不是路由名。
+         *   原来这里 push 的是 item.name（路由名，后端菜单生成的 Menu11/Menu12…），
+         *   跟组件名永远对不上 → include 名单命中不到任何组件 → 缓存从未生效，
+         *   切走标签页再切回页面就重建，表单内容/查询条件全丢。
+         *   现在改用路由 meta 里带的组件名（meta.keepAliveName，
+         *   由 utils/keepAlive.ts 的映射表在生成路由时写入）。
+         *   没有 keepAliveName 的页面 = 不缓存（不写进名单）。
+         */
+        const keepAliveName = item.meta && item.meta.keepAliveName;
+        if (!item.meta?.noKeepAlive && keepAliveName) {
+          cachedRoutesArr.push(keepAliveName);
         }
       });
       return cachedRoutesArr;

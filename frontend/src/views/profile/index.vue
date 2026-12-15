@@ -155,8 +155,14 @@ import { useUserStore } from "@/stores/user";
 import { changePassword } from "@/api/profile";
 import { useViewport } from "@/components/erp/useViewport";
 
+/*
+ * ★ 组件名 = keep-alive 缓存名单的依据。
+ *   必须与 src/utils/keepAlive.ts 的 COMPONENT_NAMES 保持一致
+ *   （一致性由 src/utils/keepAlive.test.ts 守住）。
+ *   注意：这里改的是**组件名**，与路由名（router/index.js 里的 "Profile"）无关。
+ */
 defineOptions({
-  name: "Profile",
+  name: "ProfileIndex",
 });
 
 const router = useRouter();

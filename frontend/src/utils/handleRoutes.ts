@@ -8,6 +8,7 @@
  *   既能被 Vite 静态分析（每个视图成为独立 chunk），又支持运行时按字符串路径取组件。
  */
 import { h } from 'vue'
+import { resolveKeepAliveName } from '@/utils/keepAlive'
 
 /** 路由条目：后端下发的结构千差万别，这里统一放宽 */
 type RouteItem = any
@@ -215,6 +216,15 @@ function buildMenuMeta(node: any): RouteItem {
   const meta: RouteItem = {
     title: node.menuName,
     icon: node.icon || '',
+  }
+  // ★ keepAliveName：标签页缓存（keep-alive）名单的依据。
+  //   `<keep-alive :include>` 匹配的是**组件名**，不是路由名 ——
+  //   所以这里必须写组件自己的 name（来自 utils/keepAlive.ts 的映射表），
+  //   写路由名（Menu11 之类）永远命中不了，缓存等于没开。
+  //   映射表里没有的页面 → 不写这个字段 → 该页面不进缓存名单。
+  const keepAliveName = resolveKeepAliveName(node.component)
+  if (keepAliveName) {
+    meta.keepAliveName = keepAliveName
   }
   // ★ 没有权限标识时**不要**放空数组：
   //   filterAsyncRoutes 里 `route.meta.permissions` 为真值（空数组也是真值）

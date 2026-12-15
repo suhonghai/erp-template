@@ -72,6 +72,8 @@ export const asyncRoutes = [
           title: "首页",
           icon: "home",
           affix: true,
+          // ★ keep-alive 缓存名单靠**组件名**匹配（见 utils/keepAlive.ts）
+          keepAliveName: "HomeIndex",
         },
       },
     ],
@@ -94,6 +96,7 @@ export const asyncRoutes = [
           permissions: ["system:user:list"],
           title: "用户管理",
           icon: "user",
+          keepAliveName: "SystemUser",
         },
       },
       {
@@ -104,6 +107,7 @@ export const asyncRoutes = [
           permissions: ["system:role:list"],
           title: "角色权限",
           icon: "shield",
+          keepAliveName: "SystemRole",
         },
       },
       {
@@ -118,6 +122,7 @@ export const asyncRoutes = [
           permissions: ["system:menu:list"],
           title: "菜单管理",
           icon: "list-ul",
+          keepAliveName: "SystemMenu",
         },
       },
     ],
@@ -143,6 +148,7 @@ export const asyncRoutes = [
         meta: {
           title: "个人中心",
           icon: "user",
+          keepAliveName: "ProfileIndex",
         },
       },
     ],

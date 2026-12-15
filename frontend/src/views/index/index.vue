@@ -131,6 +131,15 @@ import {
 import { useUserStore } from '@/stores/user'
 import pkg from '../../../package.json'
 
+/*
+ * ★ 组件名 = keep-alive 缓存名单的依据。
+ *   必须与 src/utils/keepAlive.ts 的 COMPONENT_NAMES 保持一致
+ *   （一致性由 src/utils/keepAlive.test.ts 守住）。
+ */
+defineOptions({
+  name: "HomeIndex",
+})
+
 const router = useRouter()
 const userStore = useUserStore()
 
