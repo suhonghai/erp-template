@@ -410,6 +410,13 @@
     flex-direction: column;
     border-radius: 0;
     overflow: hidden;
+    /*
+     * ★ 去掉 Element Plus 默认的 16px 内边距
+     *   滚动容器是 .el-dialog__body，它被弹窗这层 padding 推进去 16px，
+     *   滚动条就离屏幕最右边还差 16px —— 看着像「滚动条没在最右边」。
+     *   头部/内容/底部都有各自的 padding，去掉这层不影响排版。
+     */
+    padding: 0;
   }
 
   .el-overlay-dialog {
@@ -445,6 +452,20 @@
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     padding: 16px;
+  }
+
+  /*
+   * ★ 表单右侧不再额外留 30px
+   *   桌面版给弹窗里的 .el-form 加了 padding-right: 30px
+   *   （给弹窗自己的滚动条留位置，见 styles/erp.scss）。
+   *   手机上弹窗铺满整屏，滚动容器（.el-dialog__body）已经有 padding，
+   *   这 30px 叠上去，输入框右边就空出一大块、左右明显不对称。
+   *   选择器跟 erp.scss 里那条完全一致（html body .el-dialog__body .el-form），
+   *   同一特异性下靠「mobile.scss 后加载」压过它 ——
+   *   加 !important 是怕以后有人调整样式表的引入顺序就悄悄失效。
+   */
+  html body .el-dialog__body .el-form {
+    padding-right: 0 !important;
   }
 
   /* 底部按钮条固定 */
