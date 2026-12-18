@@ -22,7 +22,7 @@
       </el-tab-pane>
     </el-tabs>
 
-    <el-dropdown @command="handleCommand">
+    <erp-dropdown @command="handleCommand">
       <!--
         ★ 触发器不能折行：
           窄屏（393px）下标签栏本来就挤，「更多操作」被折成两行
@@ -52,7 +52,7 @@
           </el-dropdown-item>
         </el-dropdown-menu>
       </template>
-    </el-dropdown>
+    </erp-dropdown>
   </div>
 </template>
 
@@ -78,6 +78,7 @@ import {
   List,
   Odometer,
 } from "@element-plus/icons-vue";
+import ErpDropdown from "@/components/erp/ErpDropdown.vue";
 
 export default {
   name: "ErpTabs",
@@ -87,6 +88,7 @@ export default {
     return { tabsBarStore, routesStore };
   },
   components: {
+    ErpDropdown,
     ArrowDown,
     CircleClose,
     Back,

@@ -65,6 +65,24 @@
   /* ---- 玻璃上的墨色（正文对比度 ≥ 4.5:1）---- */
   --erp-aurora-ink: #1d2436;
   --erp-aurora-ink-soft: #5a6379;
+
+  /* ---- 浮层（下拉框 / 下拉菜单）专用令牌 ----
+     ★ 语义化 + 跟主题走：换主题时浮层的选中态 / hover 淡染自动跟着主色变
+       （--el-color-primary-rgb 由 src/utils/theme.ts 在运行期改写，
+        这里用 var() 组合 → 一处切换，处处生效）。
+     ★ 面板圆角（--erp-popover-radius）与选项胶囊圆角
+       （--erp-popover-item-radius）是**两个不同的值**，别混：
+       面板是整块浮层的圆角，选项是内缩的小胶囊。
+     ★ 这一组是「令牌层」；消费方在 src/styles/erp-popover.scss
+       （公共组件 ErpSelect / ErpDropdown 的唯一样式来源）。 */
+  --erp-popover-ink: var(--erp-aurora-ink);
+  --erp-popover-ink-strong: #141a29;
+  --erp-popover-item-hover: rgba(var(--el-color-primary-rgb), 0.16);
+  --erp-popover-item-selected: rgba(var(--el-color-primary-rgb), 0.16);
+  --erp-popover-radius: 12px;
+  --erp-popover-item-radius: 10px;
+  --erp-popover-border: rgba(38, 51, 84, 0.12);
+  --erp-popover-danger: #d43a3a;
 }
 
 /* ============================================================
@@ -481,52 +499,15 @@ html body .el-message-box {
 }
 
 /* ---- 下拉浮层：下拉框 / 下拉菜单 ----
- *   用 --erp-popover-bg（比页面卡片更实一档）：浮层可能压在深色内容上，
- *   0.58 的透明度会把底透成灰暗、文字发虚。
- */
-html body .el-select-dropdown,
-html body .el-dropdown-menu {
-  position: relative;
-  isolation: isolate;
-  /* ★ 0.82 太实 —— 浮层后面就是浅色页面，透出来还是白板，
-     看着跟改之前一模一样。降到 0.62 才看得出是玻璃。 */
-  background-color: rgba(255, 255, 255, 0.62) !important;
-  border: 1px solid rgba(38, 51, 84, 0.12) !important;
-  border-radius: 12px !important;
-  box-shadow: var(--erp-glass-card-shadow) !important;
-  /*
-   * ★ 这里**不用 backdrop-filter**：
-   *   Chromium 的 backdrop 是按元素的**方形** border-box 绘制的，
-   *   不跟着 border-radius 走 → 卡片四个角外侧会露出一圈方形的模糊底色
-   *   （clip-path 也裁不到，那是合成层的事）。
-   *   小浮层压在纯色区域上，方块和周围的对比最明显。
-   *   改用「半透明白 + 斜向高光」模拟玻璃 —— 观感接近，没有方块。
-   */
-
-  /* 环境光：跟卡片同款，让浮层有被照亮的层次 */
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    background-image:
-      radial-gradient(86% 116% at 0% 0%, var(--erp-card-glow), transparent 48%),
-      linear-gradient(
-        138deg,
-        rgba(255, 255, 255, 0.5) 0%,
-        rgba(255, 255, 255, 0.06) 46%,
-        transparent 74%
-      );
-  }
-}
+ *   ★ 已搬走 → src/styles/erp-popover.scss
+ *     以前是「全局覆写 html body .el-select-dropdown / .el-dropdown-menu」，
+ *     现在收敛成公共组件 ErpSelect / ErpDropdown 自带的 popper-class
+ *     「.erp-popover」下的样式 —— 组件以外的地方不再被副作用波及。
+ *     材质、令牌、踩坑说明全部搬过去了，这里只留一张指路牌。 */
 
 /* 不支持 backdrop-filter 的浏览器 → 回落成实心白底（绝不留透明） */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   html body .el-card,
-  html body .el-select-dropdown,
-  html body .el-dropdown-menu,
   html body .el-message-box {
     background-color: var(--erp-glass-card-bg-strong) !important;
   }
@@ -540,8 +521,6 @@ html body .el-dropdown-menu {
 /* 系统开启「减弱透明度」→ 同样回落实心 */
 @media (prefers-reduced-transparency: reduce) {
   html body .el-card,
-  html body .el-select-dropdown,
-  html body .el-dropdown-menu,
   html body .el-message-box {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
@@ -591,49 +570,10 @@ html body .el-table--striped .el-table__body tr.el-table__row--striped td.el-tab
   background-color: transparent !important;
 }
 
-/* ---- 下拉浮层的外壳：抹平 ----
- *   Element 的 .el-popper.is-pure 自带 1px 边框 + 4px padding + 圆角，
- *   里面那张玻璃卡片又是自己的一圈边框和圆角 → 套出「两层圆角」。
- *   外壳只留定位和箭头，形状由里面的卡片决定。
- *   （side-menu 的浮层早就是这么处理的，见 styles/glass-popover.scss）
- */
-html body .el-select__popper,
-html body .el-dropdown__popper {
-  padding: 0 !important;
-  border: 0 !important;
-  background-color: transparent !important;
-  box-shadow: none !important;
-}
-
-/* 箭头跟着卡片走：边框和底色都用同一套 */
-html body .el-select__popper .el-popper__arrow::before,
-html body .el-dropdown__popper .el-popper__arrow::before {
-  border-color: rgba(38, 51, 84, 0.12) !important;
-  background-color: rgba(255, 255, 255, 0.62) !important;
-}
-
-/* 圆角要真的把内容裁成圆角：
- *   border-radius 只改形状，**不会裁剪子元素** ——
- *   下拉项的 hover 背景是直角长方形，会直接盖到圆角外面去
- *   （用户反馈「选中态是一个长方形，都超出弹窗了」）。
- *   overflow: hidden 才会把 hover 背景裁在圆角里。 */
-html body .el-select-dropdown,
-html body .el-dropdown-menu {
-  overflow: hidden;
-}
-
-/* 选中态：Element 默认是浅蓝实底，在玻璃上很跳 —— 换成半透明墨色，
- *   跟卡片里的行 hover 一个语言。 */
-html body .el-select-dropdown__item:hover,
-html body .el-dropdown-menu__item:hover {
-  background-color: rgba(38, 51, 84, 0.06) !important;
-}
-
-/* 选中态：跟头像菜单（.avatar-container）保持一致 ——
-   主色实心 + 白字，而不是 Element 默认的浅灰 / 我上一版改的半透明墨色。
-   图标用 currentColor，会跟着变白。 */
-html body .el-select-dropdown__item:hover,
-html body .el-dropdown-menu__item:hover {
-  background-color: var(--el-color-primary) !important;
-  color: #ffffff !important;
-}
+/* ---- 下拉浮层的外壳 / 箭头 / 选项胶囊 ----
+ *   ★ 已搬走 → src/styles/erp-popover.scss
+ *     这一段以前是 `html body .el-select__popper` / `.el-dropdown-menu__item`
+ *     这种**全局覆写**，谁写一个原生 el-select 都会被波及。
+ *     现在收敛到公共组件 ErpSelect / ErpDropdown 自带的 popper-class
+ *     「.erp-popover」下面 —— 组件以外的地方不再有副作用。
+ *     材质、令牌、踩坑说明全部搬过去了。 */

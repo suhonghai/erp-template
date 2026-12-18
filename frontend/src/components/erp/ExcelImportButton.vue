@@ -65,7 +65,7 @@
         </el-table-column>
         <el-table-column label="目标字段" min-width="260">
           <template #default="scope">
-            <el-select
+            <erp-select
               v-model="mapping[scope.row.index]"
               placeholder="不导入该列"
               clearable
@@ -78,7 +78,7 @@
                 :label="columnLabel(column)"
                 :value="column.prop"
               />
-            </el-select>
+            </erp-select>
           </template>
         </el-table-column>
       </el-table>
@@ -166,6 +166,7 @@ import {
   rowsToObjects,
   type ExcelImportColumn,
 } from "@/utils/xlsx";
+import ErpSelect from "./ErpSelect.vue";
 
 defineOptions({
   name: "ExcelImportButton",

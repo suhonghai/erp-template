@@ -7,6 +7,7 @@
  *
  *   ★ 纯类型文件，不含任何运行时逻辑。
  */
+import type { Component } from "vue";
 
 /** el-tag 的 type 取值（Element Plus 不接受空串） */
 export type TagType = "success" | "info" | "warning" | "danger" | "primary";
@@ -78,4 +79,40 @@ export interface SearchField {
   placeholder?: string;
   /** tree 控件的树数据 */
   data?: any[];
+}
+
+/**
+ * ★ ErpSelect（公共下拉框）的候选项
+ *   放在这里而不是组件文件里 —— `<script setup>` 不允许 export，
+ *   而类型是「组件契约」的一部分，页面侧也要用同一份。
+ */
+export interface ErpSelectOption {
+  /** 选项值 */
+  value: string | number | boolean | Record<string, unknown>;
+  /** 显示文本 */
+  label: string;
+  /** 左侧图标（Element Plus 图标组件或全局注册的组件名） */
+  icon?: Component | string;
+  /** 禁用 */
+  disabled?: boolean;
+}
+
+/**
+ * ★ ErpDropdown（公共下拉菜单）的候选项
+ */
+export interface ErpDropdownOption {
+  /** 选项值（默认用作 command；也可以用 command 单独指定） */
+  value?: string | number;
+  /** 显示文本 */
+  label?: string;
+  /** 左侧图标（Element Plus 图标组件或全局注册的组件名） */
+  icon?: Component | string;
+  /** 传给 command 事件的命令值（不传就用 value） */
+  command?: string | number;
+  /** 危险项（删除 / 退出等，用危险色） */
+  danger?: boolean;
+  /** 禁用 */
+  disabled?: boolean;
+  /** 渲染成分隔线（不是菜单项） */
+  divider?: boolean;
 }

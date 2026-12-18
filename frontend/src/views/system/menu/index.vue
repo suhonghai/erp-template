@@ -144,7 +144,7 @@
           :fixed="isCompact ? false : 'right'"
         >
           <template #default="{ row }">
-            <el-dropdown
+            <erp-dropdown
               v-if="isCompact"
               trigger="click"
               @command="(command: string) => handleRowCommand(command, row)"
@@ -166,7 +166,7 @@
                   </el-dropdown-item>
                 </el-dropdown-menu>
               </template>
-            </el-dropdown>
+            </erp-dropdown>
             <template v-else>
               <el-button
                 v-permissions="'system:menu:create'"
@@ -343,6 +343,7 @@
             :check-strictly="true"
             clearable
             placeholder="不选则为顶级菜单"
+            popper-class="erp-popover"
             style="width: 100%"
           />
         </el-form-item>
@@ -410,6 +411,7 @@ import {
 } from "@/api/menu";
 import { useUserStore } from "@/stores/user";
 import { useViewport } from "@/components/erp/useViewport";
+import ErpDropdown from "@/components/erp/ErpDropdown.vue";
 import { STATUS_OPTIONS } from "../constants";
 import MobileActionSheet from "../MobileActionSheet.vue";
 

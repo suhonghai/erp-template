@@ -91,7 +91,7 @@
                   clearable
                   @update:model-value="setValue(field.prop, $event)"
                 />
-                <el-select
+                <erp-select
                   v-else-if="field.type === 'select'"
                   :model-value="form[field.prop]"
                   :placeholder="field.placeholder || `请选择${field.label}`"
@@ -105,7 +105,7 @@
                     :label="option.label"
                     :value="option.value"
                   />
-                </el-select>
+                </erp-select>
                 <el-date-picker
                   v-else-if="field.type === 'date'"
                   :model-value="form[field.prop]"
@@ -173,7 +173,7 @@
         clearable
         @update:model-value="setValue(field.prop, $event)"
       />
-      <el-select
+      <erp-select
         v-else-if="field.type === 'select'"
         :model-value="form[field.prop]"
         :placeholder="field.placeholder || `请选择${field.label}`"
@@ -187,7 +187,7 @@
           :label="option.label"
           :value="option.value"
         />
-      </el-select>
+      </erp-select>
       <el-date-picker
         v-else-if="field.type === 'date'"
         :model-value="form[field.prop]"
@@ -243,6 +243,7 @@
 import { computed, reactive, ref, watch, type PropType } from "vue";
 import { Close, Filter } from "@element-plus/icons-vue";
 import TreeSelect from "./TreeSelect.vue";
+import ErpSelect from "./ErpSelect.vue";
 import { useViewport } from "./useViewport";
 import type { SearchField, SearchFieldOption } from "./types";
 

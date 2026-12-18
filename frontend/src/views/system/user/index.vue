@@ -121,7 +121,7 @@
             更多
             <el-icon><ArrowDown /></el-icon>
           </el-button>
-          <el-dropdown
+          <erp-dropdown
             v-else-if="isCompact"
             trigger="click"
             @command="(command: string) => handleRowCommand(command, row)"
@@ -146,7 +146,7 @@
                 </el-dropdown-item>
               </el-dropdown-menu>
             </template>
-          </el-dropdown>
+          </erp-dropdown>
           <template v-else>
             <el-button
               v-permissions="'system:user:update'"
@@ -228,14 +228,24 @@
           <span v-if="!(form.platformRoles || []).length">-</span>
         </el-form-item>
         <el-form-item label="分配角色" prop="role">
-          <el-select v-model="form.role" placeholder="请选择角色" class="erp-page__full">
+          <!--
+            ★ :clearable="false" —— 迁移前这个 el-select 没写 clearable，
+              也就是**不能清空**（角色是必填项，清了只能提交失败）。
+              ErpSelect 的默认值是 clearable，这里显式关掉，保持原行为不变。
+          -->
+          <erp-select
+            v-model="form.role"
+            placeholder="请选择角色"
+            :clearable="false"
+            class="erp-page__full"
+          >
             <el-option
               v-for="option in roleOptions"
               :key="option.value"
               :label="option.label"
               :value="option.value"
             />
-          </el-select>
+          </erp-select>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -264,6 +274,8 @@ import { ArrowDown, CircleCheck, CircleClose } from "@element-plus/icons-vue";
 import CrudTable from "@/components/erp/CrudTable.vue";
 import SearchForm from "@/components/erp/SearchForm.vue";
 import ExcelExportButton from "@/components/erp/ExcelExportButton.vue";
+import ErpDropdown from "@/components/erp/ErpDropdown.vue";
+import ErpSelect from "@/components/erp/ErpSelect.vue";
 import MobileActionSheet from "../MobileActionSheet.vue";
 import { getUserPage, updateUserRole, updateUserStatus } from "@/api/system";
 import { getRolePage } from "@/api/role";

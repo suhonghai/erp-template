@@ -1,4 +1,9 @@
 <template>
+  <!--
+    ★ popper-class="erp-popover" —— 树的展开面板跟下拉框共用同一套玻璃材质
+      （见 src/styles/erp-popover.scss）。
+      el-tree-select 继承 el-select，支持 popper-class 这个 prop。
+  -->
   <el-tree-select
     class="tree-select"
     :model-value="innerValue"
@@ -11,6 +16,7 @@
     :clearable="clearable"
     :multiple="multiple"
     filterable
+    popper-class="erp-popover"
     style="width: 100%"
     @update:model-value="handleChange"
   />

@@ -10,6 +10,7 @@
 @import "./motion.scss"; // 动效令牌与工具类（详见 ../docs/motion.md）
 @import "./glass.scss"; // 液态玻璃材质层（详见 ../docs/motion.md）
 @import "./tooltip.scss"; // 浮层提示（tooltip）的视觉与动效（详见 ../docs/motion.md）
+@import "./erp-popover.scss"; // 公共浮层（下拉框 / 下拉菜单）的视觉层 —— ErpSelect / ErpDropdown 的样式来源
 @import "./nav-icons.scss"; // 导入导航图标样式
 
 $base: ".erp";

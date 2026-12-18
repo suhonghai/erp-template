@@ -124,7 +124,7 @@
             更多
             <el-icon><ArrowDown /></el-icon>
           </el-button>
-          <el-dropdown
+          <erp-dropdown
             v-else-if="isCompact"
             trigger="click"
             @command="(command: string) => handleRowCommand(command, row)"
@@ -153,7 +153,7 @@
                 </el-dropdown-item>
               </el-dropdown-menu>
             </template>
-          </el-dropdown>
+          </erp-dropdown>
           <template v-else>
             <el-button
               v-permissions="'system:role:update'"
@@ -374,6 +374,7 @@ import { ArrowDown, Delete, MoreFilled, Plus } from "@element-plus/icons-vue";
 import CrudTable from "@/components/erp/CrudTable.vue";
 import SearchForm from "@/components/erp/SearchForm.vue";
 import ExcelExportButton from "@/components/erp/ExcelExportButton.vue";
+import ErpDropdown from "@/components/erp/ErpDropdown.vue";
 import MobileActionSheet from "../MobileActionSheet.vue";
 import {
   createRole,
