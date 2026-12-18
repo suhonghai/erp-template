@@ -19,6 +19,7 @@ import com.suesea.erp.dto.AdminUserMutationResponse;
 import com.suesea.erp.dto.AdminUserSummaryResponse;
 import com.suesea.erp.dto.PageResponse;
 import com.suesea.erp.repository.AdminUserSearchRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -56,6 +57,7 @@ public class AdminUserAppService {
     private final PasswordPolicyValidator passwordPolicyValidator;
     private final PasswordEncoder passwordEncoder;
     private final GlobalNamespaceMembershipService globalNamespaceMembershipService;
+    private final PlatformSessionInvalidationService sessionInvalidationService;
 
     public AdminUserAppService(
             AdminUserSearchRepository adminUserSearchRepository,
@@ -66,6 +68,28 @@ public class AdminUserAppService {
             PasswordPolicyValidator passwordPolicyValidator,
             PasswordEncoder passwordEncoder,
             GlobalNamespaceMembershipService globalNamespaceMembershipService) {
+        this(adminUserSearchRepository,
+                userAccountRepository,
+                userRoleBindingRepository,
+                roleRepository,
+                localCredentialRepository,
+                passwordPolicyValidator,
+                passwordEncoder,
+                globalNamespaceMembershipService,
+                new PlatformSessionInvalidationService());
+    }
+
+    @Autowired
+    public AdminUserAppService(
+            AdminUserSearchRepository adminUserSearchRepository,
+            UserAccountRepository userAccountRepository,
+            UserRoleBindingRepository userRoleBindingRepository,
+            RoleRepository roleRepository,
+            LocalCredentialRepository localCredentialRepository,
+            PasswordPolicyValidator passwordPolicyValidator,
+            PasswordEncoder passwordEncoder,
+            GlobalNamespaceMembershipService globalNamespaceMembershipService,
+            PlatformSessionInvalidationService sessionInvalidationService) {
         this.adminUserSearchRepository = adminUserSearchRepository;
         this.userAccountRepository = userAccountRepository;
         this.userRoleBindingRepository = userRoleBindingRepository;
@@ -74,6 +98,7 @@ public class AdminUserAppService {
         this.passwordPolicyValidator = passwordPolicyValidator;
         this.passwordEncoder = passwordEncoder;
         this.globalNamespaceMembershipService = globalNamespaceMembershipService;
+        this.sessionInvalidationService = sessionInvalidationService;
     }
 
     @Transactional(readOnly = true)
@@ -188,6 +213,15 @@ public class AdminUserAppService {
                     .orElseThrow(() -> new DomainBadRequestException("error.admin.user.role.invalid", roleCode));
             userRoleBindingRepository.save(new UserRoleBinding(user.getId(), role));
         }
+
+        /*
+         * ★ 角色变了 → 该用户的旧会话必须作废。
+         *   会话里存的是**登录那一刻**的角色与权限码快照，角色改动不会自动同步过去；
+         *   不作废的话，被降权的人会拿着旧权限继续用（该拒的没拒），
+         *   被提权的人要等重新登录才生效 —— 表现就是「权限改了却没反应」或者
+         *   莫名其妙的 403 / 401。
+         */
+        sessionInvalidationService.invalidateSessionsOf(user.getId());
 
         return new AdminUserMutationResponse(user.getId(), normalizedRoleCode, user.getStatus().name());
     }
