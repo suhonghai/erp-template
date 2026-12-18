@@ -177,6 +177,9 @@ bash scripts/coverage-diff.sh --report     # 只看数不判定
 - 阈值 **0.80**，写在 `backend/erp-app/pom.xml` 的 `<jacoco.diff.line.minimum>`（只许升不许降）
 - 实现：`scripts/coverage_diff.py` —— 读各模块 jacoco XML 的**行级 mi/ci 数据**
   + git diff 的改动行号 → 算覆盖率
+- ★ 只统计**可执行的生产代码行**：测试文件（`/src/test/`）不进 JaCoCo 报告，跳过；
+  注释 / import / 空行 / 多行参数列表在 JaCoCo 行表里没有条目，也跳过。
+  新增文件在报告里完全没有数据（没编译 / 没执行）仍按未覆盖计
 - ★ **自己写而不用 diff-cover**：它靠「jacoco 的 package/class 路径」与
   「git 的文件路径」精确匹配，而本仓库是多模块 Maven 结构
   （`backend/<模块>/src/main/java/...`），两者对不上 ——

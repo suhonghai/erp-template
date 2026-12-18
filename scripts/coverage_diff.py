@@ -13,6 +13,12 @@
     2. git diff（基线 ref → 当前工作区）
 输出：
     新增/改动行的覆盖率 + 明细
+
+★ 只统计「可执行的生产代码行」：
+    - 测试文件（`/src/test/`）不进 JaCoCo 报告 → 跳过（否则写测试反而拉低覆盖率）；
+    - 注释 / import / 空行 / 多行参数列表在 JaCoCo 行表里没有条目 → 跳过
+      （没有字节码就无所谓覆盖；把它们算未覆盖会逼着大家不写注释、把签名挤成一行）。
+    新增文件若在报告里完全没有数据（没编译 / 没被执行）仍按未覆盖计。
 """
 
 import argparse
@@ -131,16 +137,24 @@ def main():
     for path, line_numbers in sorted(changed.items()):
         if not path.endswith(".java"):
             continue
+        # ★ 测试代码不在 JaCoCo 报告里（它只插桩 src/main 的类）——
+        #   把测试文件算成「未覆盖的生产代码」等于惩罚写测试，直接跳过。
+        if "/src/test/" in path:
+            continue
         lines = jacoco.get(path)
         if lines is None:
-            # 这个文件在报告里没有数据 —— 可能是新增文件（没被覆盖到）
+            # 这个文件在报告里没有数据 —— 可能是新增文件（没被编译/没被覆盖到）
             uncovered += len(line_numbers)
             details.append((path, line_numbers, "无覆盖率数据（新增文件？）"))
             continue
         file_cov = 0
         file_unc = 0
         for nr in line_numbers:
-            mi, ci = lines.get(nr, (0, 0))
+            if nr not in lines:
+                # ★ 注释 / import / 空行 / 多行参数列表：没有字节码，JaCoCo 不记录，
+                #   也就无所谓「覆盖」。只统计 JaCoCo 认定为可执行的行。
+                continue
+            mi, ci = lines[nr]
             if ci > 0:
                 file_cov += 1
             else:
