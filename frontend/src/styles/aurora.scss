@@ -62,6 +62,47 @@
     0 6px 16px rgba(38, 51, 84, 0.06),
     0 1px 2px rgba(38, 51, 84, 0.04);
 
+  /* ---- 表格固定列（左右 sticky 列）专用令牌 ----
+   *   Element Plus 的固定列是 `position: sticky`，**靠单元格自己的背景色**
+   *   遮挡横向滚动过来的内容（EP 给的是 `background: inherit` → 继承 tr 行底色）。
+   *   表格被玻璃化成透明行之后，固定列也跟着透明 → 底下的字直接透上来（重影）。
+   *
+   *   ★ 踩坑一：backdrop-filter 在这里**没用**。
+   *     实测把底色降到 0.5 + blur 拉到 30px，底下「正常」标签的「常」字
+   *     依然清清楚楚 —— Chromium 的 backdrop 抓不到 sticky 单元格下面
+   *     横向滚过来的内容（它不在该元素的 backdrop 取样范围内）。
+   *     → **遮字只能靠不透明度**，底色必须高（≥0.95），模糊只是锦上添花。
+   *
+   *   ★ 踩坑二：不能把色调直接 color-mix 进底色。
+   *     那样色层自身的 alpha 会被算进合成 → 实际不透明度只剩 0.85，
+   *     底下的字又有淡影。所以改成**两层**：
+   *       ① background-color —— 负责「挡字」，高不透明度；
+   *       ② background-image —— 负责「上色」，是叠在①之上的半透明色层
+   *          （环境光 + 主题底色），加色不影响挡字。
+   *
+   *   ★ 固定列为什么不能是纯白？
+   *     它必须不透明，但周围是**玻璃卡片 + 极光色场**（淡紫淡青），
+   *     纯白会和整页打架。所以给它叠一层**主题底色**（--erp-aurora-base，
+   *     随主题切换：靛蓝主题淡紫、绿荫薄荷、典藏米色），
+   *     让它看起来是「一块被打磨过的玻璃」，而不是一张白纸。
+   *     ★ 用 base 而不是 aurora-teal：teal 是固定强调色，绿色主题下会和底色打架。
+   */
+  --erp-table-fixed-bg: rgba(255, 255, 255, 0.97);
+  --erp-table-fixed-bg-hover: rgba(255, 255, 255, 0.99);
+  --erp-table-fixed-header-bg: rgba(255, 255, 255, 0.95);
+  /* 固定列的环境光：与 .erp-glass-card / .el-card 同款（径向主题辉光 + 斜向高光），
+     再叠一层主题底色，让固定列的色调落在它所处的色场里。 */
+  --erp-table-fixed-light:
+    radial-gradient(86% 116% at 0% 0%, var(--erp-card-glow), transparent 48%),
+    linear-gradient(138deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.06) 46%, transparent 74%),
+    linear-gradient(168deg,
+      color-mix(in srgb, var(--erp-aurora-base) 92%, transparent) 0%,
+      color-mix(in srgb, var(--erp-aurora-base) 62%, transparent) 58%,
+      color-mix(in srgb, var(--erp-aurora-base) 48%, transparent) 100%);
+  --erp-table-fixed-blur: 30px;
+  /* 表头固定列背后的字更粗大，糊得更狠一点才不留残影 */
+  --erp-table-fixed-header-blur: 28px;
+
   /* ---- 玻璃上的墨色（正文对比度 ≥ 4.5:1）---- */
   --erp-aurora-ink: #1d2436;
   --erp-aurora-ink-soft: #5a6379;
@@ -562,6 +603,56 @@ html body .el-table {
   .el-table__inner-wrapper::before {
     background-color: transparent !important;
   }
+
+  /* ---- 固定列（左右 sticky 列）：必须挡住横向滚动过来的内容 ----
+   *   EP 2.x 的固定列是 `position: sticky`（类名 .el-table-fixed-column--left /
+   *   --right，末列再加 .is-last-column / .is-first-column 画分隔阴影）。
+   *   EP 给 sticky 单元格的是 `background: inherit`（继承 tr 的行底色），
+   *   而上面把行底色玻璃成了 transparent → 固定列透明 → 底下的字透上来重影。
+   *   这里给固定单元格一块「两层」的磨砂玻璃：高不透明底色负责挡字，
+   *   半透明色层（环境光 + 主题底色）负责上色。
+   *   ⚠️ 选择器必须比下面那条「斑马纹」规则更specific（多带 .el-table__cell）
+   *      —— 斑马纹那条带 !important，会把固定列的底色也抹成透明。
+   */
+  .el-table__header-wrapper thead tr th.el-table__cell.el-table-fixed-column--left,
+  .el-table__header-wrapper thead tr th.el-table__cell.el-table-fixed-column--right {
+    background-color: var(--erp-table-fixed-header-bg) !important;
+    /* ★ 环境光：与玻璃卡片同款（径向主题辉光 + 斜向高光）。
+       纯白底 + 玻璃渐变 = 一块死白；掺了主题底色的淡紫白 + 渐变 = 一块玻璃。 */
+    background-image: var(--erp-table-fixed-light) !important;
+  }
+
+  .el-table__body-wrapper tbody tr td.el-table__cell.el-table-fixed-column--left,
+  .el-table__body-wrapper tbody tr td.el-table__cell.el-table-fixed-column--right,
+  .el-table__footer-wrapper tfoot tr td.el-table__cell.el-table-fixed-column--left,
+  .el-table__footer-wrapper tfoot tr td.el-table__cell.el-table-fixed-column--right {
+    background-color: var(--erp-table-fixed-bg) !important;
+    background-image: var(--erp-table-fixed-light) !important;
+  }
+
+  /* 磨砂：把固定列背后（横向滚过来的）内容糊掉，避免半透明残留的字影 */
+  .el-table__header-wrapper thead tr th.el-table__cell.el-table-fixed-column--left,
+  .el-table__header-wrapper thead tr th.el-table__cell.el-table-fixed-column--right {
+    backdrop-filter: blur(var(--erp-table-fixed-header-blur));
+    -webkit-backdrop-filter: blur(var(--erp-table-fixed-header-blur));
+  }
+
+  .el-table__body-wrapper tbody tr td.el-table__cell.el-table-fixed-column--left,
+  .el-table__body-wrapper tbody tr td.el-table__cell.el-table-fixed-column--right {
+    backdrop-filter: blur(var(--erp-table-fixed-blur));
+    -webkit-backdrop-filter: blur(var(--erp-table-fixed-blur));
+  }
+
+  /* 行 hover：普通单元格用 EP 的高亮底色，固定列不能跟着变透明，
+     否则 hover 时底下的字又透上来 → 固定列单独用一档更实的磨砂底 */
+  .el-table__body-wrapper tbody tr:hover > td.el-table__cell.el-table-fixed-column--left,
+  .el-table__body-wrapper tbody tr:hover > td.el-table__cell.el-table-fixed-column--right {
+    background-color: var(--erp-table-fixed-bg-hover) !important;
+  }
+
+  /* 固定列与滚动区之间的分隔阴影（EP 默认 15% 黑，玻璃底上偏弱 → 加深一档）*/
+  --el-table-fixed-left-column: inset 10px 0 10px -10px rgb(38 51 84 / 22%);
+  --el-table-fixed-right-column: inset -10px 0 10px -10px rgb(38 51 84 / 22%);
 }
 
 /* 斑马纹：实心白底时看不出来，玻璃上会显出一道道隔行色带 —— 去掉，
