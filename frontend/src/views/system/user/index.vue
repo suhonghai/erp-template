@@ -53,6 +53,7 @@
         v-model:page="page"
         v-model:size="size"
         card-title-prop="displayName"
+        row-key="userId"
         :columns="columns"
         :data="list"
         :total="total"

@@ -350,3 +350,69 @@ describe("CrudTable —— 分页与刷新", () => {
     expect(wrapper.emitted("update:page")).toBeTruthy();
   });
 });
+
+/**
+ * ★ 多选防回归（用户反馈：勾一个用户，整页全部选中）
+ *
+ *   根因：el-table 的 row-key 直接传了字符串 "id"，而用户列表每行只有 `userId`
+ *   （没有 id）→ 所有行的 key 都是 undefined → Element Plus 把整页当成同一行。
+ */
+describe("CrudTable —— 多选（勾一行不会全选）", () => {
+  const plainColumns = [{ prop: "name", label: "姓名" }];
+  const users = [
+    { userId: "usr_1", name: "张三" },
+    { userId: "usr_2", name: "李四" },
+    { userId: "usr_3", name: "王五" },
+  ];
+
+  const clickRowCheckbox = async (wrapper: VueWrapper<any>, index: number) => {
+    const rows = wrapper.findAll(ROW);
+    await rows[index].find(".el-checkbox__original").setValue(true);
+    await flushTable(wrapper);
+  };
+
+  it("★ 配了 row-key='userId' 时只选中被点的那一行", async () => {
+    const wrapper = mountTable({
+      columns: plainColumns,
+      data: users,
+      selection: true,
+      rowKey: "userId",
+    });
+    await flushTable(wrapper);
+    await clickRowCheckbox(wrapper, 0);
+
+    const events = wrapper.emitted("selection-change") as any[];
+    const last = events[events.length - 1][0];
+    expect(last).toHaveLength(1);
+    expect(last[0]).toEqual(users[0]);
+    expect(wrapper.findAll(`${ROW} .el-checkbox.is-checked`)).toHaveLength(1);
+  });
+
+  it("★ 行数据里没有 rowKey 字段时，兜底 key 也不能撞车（不会整页全选）", async () => {
+    const rowsWithoutId = [{ name: "甲" }, { name: "乙" }, { name: "丙" }];
+    const wrapper = mountTable({
+      columns: plainColumns,
+      data: rowsWithoutId,
+      selection: true,
+    });
+    await flushTable(wrapper);
+    await clickRowCheckbox(wrapper, 1);
+
+    const events = wrapper.emitted("selection-change") as any[];
+    const last = events[events.length - 1][0];
+    expect(last).toHaveLength(1);
+    expect(last[0]).toEqual(rowsWithoutId[1]);
+    expect(wrapper.findAll(`${ROW} .el-checkbox.is-checked`)).toHaveLength(1);
+  });
+
+  it("有 id 的行仍按 id 选中单行", async () => {
+    const wrapper = mountTable({ columns: plainColumns, selection: true });
+    await flushTable(wrapper);
+    await clickRowCheckbox(wrapper, 1);
+
+    const events = wrapper.emitted("selection-change") as any[];
+    const last = events[events.length - 1][0];
+    expect(last).toHaveLength(1);
+    expect(last[0]).toEqual(data[1]);
+  });
+});

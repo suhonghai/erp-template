@@ -24,7 +24,7 @@
       v-loading="loading"
       class="crud-table__table"
       :data="data"
-      :row-key="rowKey"
+      :row-key="resolveRowKey"
       :default-expand-all="defaultExpandAll"
       :tree-props="treeProps"
       border
@@ -118,7 +118,7 @@
     <div v-else class="crud-table__cards">
       <article
         v-for="(row, index) in data"
-        :key="rowKeyValue(row, index)"
+        :key="rowKeyValue(row)"
         class="crud-card"
       >
         <header class="crud-card__head">
@@ -526,11 +526,34 @@ const toggleSelect = (row: any) => {
   emit("selection-change", next);
 };
 
-/** 行 key：优先用 rowKey 字段，取不到就退回下标 */
-const rowKeyValue = (row: any, index: number) => {
+/**
+ * el-table 的 row-key 解析函数。
+ *
+ * ★ 必须保证每行 key 唯一：如果直接把字符串传给 `:row-key`（例如默认的 "id"），
+ *   而行数据里没有这个字段（用户列表返回的是 `userId`），所有行的 key 都是
+ *   undefined —— Element Plus 会把它们当成同一行：**勾选任意一行，整页全选**。
+ *   所以取不到字段时，按行对象分配一个内部 id 兜底，绝不让 key 撞车。
+ */
+const fallbackRowKeys = new WeakMap<object, number>();
+let fallbackRowKeySeed = 0;
+const resolveRowKey = (row: any): string => {
   const key = row && row[props.rowKey];
-  return key === undefined || key === null ? `row-${index}` : key;
+  if (key !== undefined && key !== null && key !== "") {
+    return String(key);
+  }
+  if (row && typeof row === "object") {
+    let fallback = fallbackRowKeys.get(row);
+    if (fallback === undefined) {
+      fallback = ++fallbackRowKeySeed;
+      fallbackRowKeys.set(row, fallback);
+    }
+    return `__row-${fallback}`;
+  }
+  return `__row-${++fallbackRowKeySeed}`;
 };
+
+/** 行 key：优先用 rowKey 字段，取不到就退回按行对象分配的内部 id */
+const rowKeyValue = (row: any) => resolveRowKey(row);
 
 /** 总页数 */
 const pageCount = computed(() =>
