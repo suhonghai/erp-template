@@ -32,4 +32,3 @@ dist-check-*/
 
 # 手机适配检查产物（mobile-fit skill）
 mobile-check-output/
-mobile-check.json

@@ -176,7 +176,7 @@ props 契约见 `../README.md` 的组件表，用法示例看 `src/views/system/
 |---|---|
 | 表格操作列 | `fixed="right"`，宽度 ≤120px；多余操作收进「更多」下拉 |
 | 表格次要列 | 用 `min-width`，**别用 `width`**（固定宽就没法压缩） |
-| 查询表单 | 用 `el-row` + `el-col`（`:xs="24" :md="12"`），**别用 inline**（inline 窄屏会挤成一团） |
+| 查询表单 | 直接用 `<search-form>` 组件，**别自己再套 `el-row/el-col`**（组件内部已处理窄屏换行；再套一层会跟组件的断点打架） |
 | 弹窗宽度 | `min(560px, 92vw)`；窄屏优先用 `el-drawer` |
 | 工具条 | 容器加 `flex-wrap: wrap` |
 
@@ -186,6 +186,18 @@ props 契约见 `../README.md` 的组件表，用法示例看 `src/views/system/
 ★ 别再写「固定 px 宽 + `fixed="right"`」的老写法 —— 那是 390px 下表格崩掉的根因。
 
 ★ 写完在 390px 视口自检：**数据列看得见、按钮点得到、弹窗不溢出、查询表单没挤成一团**。
+
+★ **也可以让脚本自动查**（仓库自带，不用装任何东西）：
+
+```bash
+bash frontend/mobile-check.sh          # 全量：所有页面 × 375/390/768/1440
+bash frontend/mobile-check.sh --quick  # 迭代用：只查 375 和 1440，快一半
+```
+
+页面是**自动发现**的 —— 后端 `sys_menu` 里 `menuType=C` 的记录就是被检查的页面，
+**新页面插了菜单记录就自动纳入检查**，不用改脚本。
+报告在 `frontend/mobile-check-output/<页面名>/report.md`。
+★ 用法细节（前置条件、底图、配置格式）见 [`../docs/responsive.md`](../docs/responsive.md) 第八节。
 
 ---
 

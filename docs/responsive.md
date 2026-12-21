@@ -221,12 +221,94 @@ console.log('视口', vw, '溢出元素', bad.length, bad);
 
 > 新页面要能同时在手机（390）、平板（820）、桌面（1440）上用。
 > 表格：操作列 `fixed="right"` 且宽度 ≤120px，多余操作收进「更多」下拉；
-> 次要列用 `min-width`；查询区用 `el-row/el-col`（`:xs="24" :md="12"`）而不是 inline；
+> 次要列用 `min-width`；查询区直接用 `<search-form>` 组件（**别自己套 `el-row/el-col`**）；
 > 弹窗宽度写 `min(560px, 92vw)`；工具条加 `flex-wrap: wrap`。
-> 写完用 390px 视口自检：数据列看得见、按钮点得到、弹窗不溢出。
+> 写完跑一次自检：`bash frontend/mobile-check.sh`（页面自动发现，新页面不用改脚本）——
+> 数据列看得见、按钮点得到、弹窗不溢出。
 
 ★ **别照抄 `views/system/{user,role,menu}` 这三个页面的宽度写法**——
 它们当时是 PC 优先写的，在手机上实测会崩（见本文第零节）；**现在这三个页面已经改成三端适配了，可以照抄它们的写法**。
+
+---
+
+## 八、手机适配自动自检（脚本）
+
+上面第六节是手动查。仓库里还带了一套**自动自检**：无头 Chrome 打开每个页面截图，
+查出横向溢出、点不到的小按钮、字太小、文字被截断、电脑上有手机上却找不到的内容等量化问题。
+
+### 怎么跑
+
+```bash
+bash frontend/mobile-check.sh                  # 全量：所有页面 × 375/390/768/1440
+bash frontend/mobile-check.sh --quick          # 迭代用：只查 375 和 1440，快一半
+bash frontend/mobile-check.sh --save-baseline  # 先存电脑版底图（见下）
+```
+
+结果在 `frontend/mobile-check-output/<页面名>/`：`report.md`（结论 + 问题明细）、`report.json`、各宽度截图。
+脚本最后会打一份汇总（每页一行），并写到 `frontend/mobile-check-output/report.md`。
+
+### 前置条件
+
+- **后端 8090** 和 **前端 9527** 都要起着：
+  - 后端：`cd backend && ./mvnw spring-boot:run`
+  - 前端：`cd frontend && pnpm dev`
+- 脚本会自动登录后端拿登录态（Cookie + localStorage）注入浏览器 —— 所以**不用手动登录**。
+  账号默认 `admin` / `LocalDev@12345`（本地开发凭证），可用环境变量 `ERP_USER` / `ERP_PASSWORD` 覆盖。
+- 后端或前端没起来时，脚本会直接提示「请先启动后端 8090 / 前端 9527」并退出，不会打一堆堆栈。
+
+### 页面是**自动发现**的
+
+要检查哪些页面不用维护清单：脚本登录后调 `GET /api/v1/auth/menu`，
+把菜单树里 `menuType=C`（菜单/页面）的节点全部收进来，
+再补上不在菜单里的 `login` / `register` 两个公开页。
+
+> **新页面只要在后端 `sys_menu` 插了记录，就会自动纳入检查** —— 不用改脚本、也不用改清单。
+> 页面名由路径推导（`/system/user` → `system-user`），路由是 hash 模式，
+> 实际打开的是 `http://localhost:9527/#/system/user`。
+
+### 首次跑没有底图
+
+第一次跑没有「电脑版底图」，**「电脑版有没有被改坏」这一项会跳过**（报告里写「没有底图，没法比」）。
+注意：这时整页的结论仍然是「不合格」，但原因只有「没有底图」这一条 —— 手机端的问题数是 0。
+想开这项检查，先跑一次：
+
+```bash
+bash frontend/mobile-check.sh --save-baseline   # 存底图
+bash frontend/mobile-check.sh                    # 之后每次都会跟底图逐像素对比
+```
+
+底图存在每个页面的 `mobile-check-output/<页面名>/baseline/`。**改版式之前先存底图**，
+否则改完再存底图就等于「拿新的跟新的比」，永远查不出改动。
+
+### `frontend/mobile-check.json`：要检查哪些交互
+
+这个文件描述「除了页面本身，还要点开哪些菜单/弹窗再截图检查」：
+
+```jsonc
+{
+  "name": "打开菜单抽屉",       // 状态名
+  "page": ["*"],                 // "*" = 所有页面都跑；也可以写 ["system-user"] 只查某个页面
+  "optional": true,              // 该页面没有这个元素就跳过，不算缺陷
+  "widths": [375, 390, 768],     // 在哪些宽度下查
+  "steps": [{ "wait": 1200 }, { "click": ".erp-drawer-toggle" }]
+}
+```
+
+- `page: ["*"]` = 通用交互，所有页面都跑（**通用交互状态都建议这么写**）。
+- `optional: true` = 这个页面上**没有**对应按钮时跳过，**不算缺陷**。
+  不写 `optional` 时，找不到元素会记成「打不开「xxx」」的缺陷。
+- 通用交互（打开菜单抽屉 / 头像菜单 / 更多操作 / 筛选面板 / 批量操作条 / 行内更多菜单），
+  元素类名照抄 `frontend/src/views/system/user/index.vue` 那一套（`.erp-drawer-toggle`、`.avatar-container`、
+  `.erp-filter-toggle`、`.crud-card__check`、`.erp-page__more-btn`）。
+
+### 脚本在哪
+
+| 文件 | 作用 |
+|---|---|
+| `scripts/mobile-check/prepare.mjs` | 登录后端 → 写登录态 → 从菜单里发现页面 → 输出页面清单 |
+| `scripts/mobile-check/check.mjs` | 无头 Chrome 逐宽度截图 + 量化检查 + 出报告（零依赖，只需 Node 18+ 和本机 Chrome） |
+
+两个脚本都零依赖，只用 Node 内置模块（`check.mjs` 另外要本机装了 Chrome / Edge / Chromium）。
 
 ---
 

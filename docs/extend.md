@@ -387,9 +387,21 @@ GET /api/v1/auth/menu（当前用户可见的 M/C 菜单树）
 ★ 前端侧对应要做的：接口封装 `frontend/src/api/<模块>.ts` + 页面
 `frontend/src/views/<模块>/index.vue` + 在 `frontend/src/views/index/index.vue` 加快捷入口。
 
-★ **新页面还要能在手机上用** —— 表格操作列别写太宽、查询表单别用 inline、
-弹窗宽度写 `min(560px, 92vw)`。具体写法见
-[`responsive.md`](responsive.md)（**建议，不是门禁**，写坏了 CI 不会拦）。
+★ **新页面还要能在手机上用** —— 表格操作列别写太宽、用 `<search-form>` 组件
+（别自己套 `el-row/el-col`）、弹窗宽度写 `min(560px, 92vw)`。具体写法见
+[`responsive.md`](responsive.md)。
+
+★ **写完跑一遍自检**（仓库自带，不用装任何东西）：
+
+```bash
+bash frontend/mobile-check.sh          # 全量：所有页面 × 375/390/768/1440
+bash frontend/mobile-check.sh --quick  # 迭代用：只查 375 和 1440，快一半
+```
+
+页面是**自动发现**的 —— 第 5 条插进 `sys_menu` 的菜单记录（`menuType=C`）就是被检查的页面，
+**新页面不用改任何脚本或清单**。报告在 `frontend/mobile-check-output/<页面名>/report.md`。
+
+⚠️ 自检是**手动跑的，不是门禁** —— CI 不会替你拦，跑不跑是你自己的事。
 
 ---
 

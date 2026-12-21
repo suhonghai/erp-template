@@ -1,0 +1,65 @@
+{
+  "states": [
+    {
+      "name": "打开菜单抽屉",
+      "page": ["*"],
+      "optional": true,
+      "widths": [375, 390, 768],
+      "steps": [{ "wait": 1200 }, { "click": ".erp-drawer-toggle" }]
+    },
+    {
+      "name": "打开头像菜单",
+      "page": ["*"],
+      "optional": true,
+      "widths": [375, 390, 768],
+      "steps": [{ "wait": 800 }, { "click": ".avatar-container" }]
+    },
+    {
+      "name": "标签页更多操作",
+      "page": ["*"],
+      "optional": true,
+      "widths": [375, 390, 768],
+      "steps": [{ "wait": 800 }, { "click": "text=更多操作" }]
+    },
+    {
+      "name": "筛选面板",
+      "page": ["*"],
+      "optional": true,
+      "widths": [375, 390],
+      "steps": [{ "wait": 1000 }, { "click": ".erp-filter-toggle" }]
+    },
+    {
+      "name": "批量操作条",
+      "page": ["*"],
+      "optional": true,
+      "widths": [375, 390],
+      "steps": [{ "wait": 1500 }, { "click": ".crud-card__check" }]
+    },
+    {
+      "name": "行内更多菜单",
+      "page": ["*"],
+      "optional": true,
+      "widths": [375, 390, 768],
+      "steps": [{ "wait": 1200 }, { "click": "text=更多" }]
+    },
+    {
+      "name": "手机端更多面板",
+      "page": ["*"],
+      "optional": true,
+      "widths": [375, 390],
+      "steps": [{ "wait": 1200 }, { "click": ".erp-page__more-btn" }]
+    },
+    {
+      "name": "分配角色弹窗（手机）",
+      "page": ["system-user"],
+      "widths": [375, 390, 768],
+      "steps": [{ "wait": 1200 }, { "click": "text=更多" }, { "click": "text=分配角色" }]
+    },
+    {
+      "name": "分配角色弹窗（电脑）",
+      "page": ["system-user"],
+      "widths": [1440],
+      "steps": [{ "wait": 1200 }, { "click": "text=分配角色" }]
+    }
+  ]
+}
