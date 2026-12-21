@@ -1,0 +1,27 @@
+package com.suesea.erp.infra.jpa;
+
+import com.suesea.erp.domain.namespace.NamespaceMember;
+import com.suesea.erp.domain.namespace.NamespaceMemberRepository;
+import com.suesea.erp.domain.namespace.NamespaceRole;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * JPA-backed repository for namespace membership records and paged member listings.
+ */
+@Repository
+public interface NamespaceMemberJpaRepository
+        extends JpaRepository<NamespaceMember, Long>, NamespaceMemberRepository {
+    Optional<NamespaceMember> findByNamespaceIdAndUserId(Long namespaceId, String userId);
+    List<NamespaceMember> findByUserId(String userId);
+    Page<NamespaceMember> findByNamespaceId(Long namespaceId, Pageable pageable);
+    List<NamespaceMember> findByNamespaceIdAndRoleIn(Long namespaceId, Collection<NamespaceRole> roles);
+    void deleteByNamespaceId(Long namespaceId);
+    void deleteByNamespaceIdAndUserId(Long namespaceId, String userId);
+}

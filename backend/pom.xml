@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.16</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.suesea.erp</groupId>
+    <artifactId>erp-parent</artifactId>
+    <version>0.1.0</version>
+    <packaging>pom</packaging>
+
+    <properties>
+        <java.version>21</java.version>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- ============ 质量闸门：覆盖率 / 变异测试 ============ -->
+        <!-- JaCoCo 0.8.12 支持 Java 21（同时兼容 Spring Boot 3.2.3） -->
+        <jacoco.version>0.8.12</jacoco.version>
+        <!--
+          覆盖率门禁阈值（LINE COVEREDRATIO，0.00 ~ 1.00 之间的小数）。
+
+          ★ 默认值 0.0 = 不设门禁，仅出报告。
+          ★ 真正的门禁阈值写在 erp-app/pom.xml 里（那里是唯一有业务测试的模块），
+            这里只提供默认值，子模块可覆盖。
+          ★ 规则：阈值只许升不许降。每次提测提升覆盖率时，同步上调这里的数字。
+        -->
+        <jacoco.line.minimum>0.0</jacoco.line.minimum>
+        <!-- 只有 erp-app 会把 jacoco.check.skip 改成 false，其余模块只出报告 -->
+        <jacoco.check.skip>true</jacoco.check.skip>
+
+        <!-- PIT 变异测试 -->
+        <pitest.version>1.16.1</pitest.version>
+        <!-- JUnit5 适配插件（独立版本线；1.2.3 对应 pitest 1.15.x+） -->
+        <pitest.junit5.plugin.version>1.2.3</pitest.junit5.plugin.version>
+
+        <!--
+          ★ CVE 补丁版本覆盖（2026-12-08，Spring Boot 3.2.3 → 3.5.16 升级时加的）
+
+          Spring Boot 3.5.16 锁定的几个传递依赖版本本身带 HIGH/CRITICAL 漏洞，
+          但修复它们的补丁版本比 3.5.16 管理的新（3.5.16 已是 3.5.x 线上最新，
+          再等新 Boot 版本太慢）。所以在同一条 minor 线内往上打补丁：
+
+            tomcat 10.1.55 → 10.1.62   (CVE-2026-53404/55276/65182/65637/65905/68525)
+            netty  4.1.135 → 4.1.142  (CVE-2026-55831/55833/56745/56819/59901/75595)
+            jackson 2.21.4 → 2.21.9    (CVE-2026-68497/89407/89425/91776/91777)
+            postgresql 42.7.11 → 42.7.15 (CVE-2026-54291)
+
+          ★ 全部是同一 minor 线内的 patch 升级，不跨 minor、不改 API。
+          ★ spring-webmvc / spring-webflux 的 3 个 CRITICAL（CVE-2026-47884
+            XsltView RCE、CVE-2026-47890 SSE 数据损坏、CVE-2026-47892 Header
+            Predicate 绕过）**只在 Spring Framework 7.0.9 修**，也就是 Spring Boot 4.x
+            ——3.5.x 线上没有任何版本能修，这 3 个必须留着（见升级报告）。
+
+          ★ 升级这些覆盖版本后，请重跑全量测试确认没回归。
+        -->
+        <tomcat.version>10.1.62</tomcat.version>
+        <netty.version>4.1.142.Final</netty.version>
+        <jackson-bom.version>2.21.9</jackson-bom.version>
+        <postgresql.version>42.7.15</postgresql.version>
+    </properties>
+
+    <modules>
+        <module>erp-app</module>
+        <module>erp-domain</module>
+        <module>erp-auth</module>
+        <module>erp-search</module>
+        <module>erp-storage</module>
+        <module>erp-infra</module>
+        <module>erp-notification</module>
+    </modules>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.suesea.erp</groupId>
+                <artifactId>erp-domain</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.suesea.erp</groupId>
+                <artifactId>erp-auth</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.suesea.erp</groupId>
+                <artifactId>erp-search</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.suesea.erp</groupId>
+                <artifactId>erp-storage</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.suesea.erp</groupId>
+                <artifactId>erp-infra</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.suesea.erp</groupId>
+                <artifactId>erp-notification</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!--
+                  JaCoCo 覆盖率插件。
+                  - prepare-agent：在 test 阶段前注入 javaagent，产出 target/jacoco.exec
+                  - report：在 verify 阶段生成 HTML + XML 报告（每个模块各自一份）
+                  - check：在 verify 阶段做阈值判定，不达标直接让 mvn verify 失败
+                -->
+                <plugin>
+                    <groupId>org.jacoco</groupId>
+                    <artifactId>jacoco-maven-plugin</artifactId>
+                    <version>${jacoco.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>jacoco-prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>jacoco-report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                        <configuration>
+                            <formats>
+                                <format>HTML</format>
+                                <format>XML</format>
+                                <format>CSV</format>
+                            </formats>
+                            <!-- 每个模块只统计自己的类，报告落在 <module>/target/site/jacoco/ -->
+                            <outputDirectory>${project.reporting.outputDirectory}/jacoco</outputDirectory>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>jacoco-check</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <!-- 默认跳过；erp-app 把它打开并设置真实阈值 -->
+                            <skip>${jacoco.check.skip}</skip>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${jacoco.line.minimum}</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -1,0 +1,106 @@
+/**
+ * @description 横向布局的顶栏（ErpTop）—— 浅色玻璃 + 深墨
+ *
+ * ★ 为什么要单独一个文件：
+ *   横向布局的顶栏**必须走浅色玻璃**（.erp-glass）——
+ *   深色玻璃（.erp-glass--dark，rgba(20,24,33,0.86)）压在浅色极光底板上
+ *   就是「贴了一条黑胶带」，跟纵向布局的顶栏
+ *   （.nav-container.erp-glass，浅色玻璃 + 深墨）
+ *   完全不像同一个产品的两套导航。
+ *
+ * ★ 作用域：所有规则都挂在 `.layout-container-horizontal .top-container` 下，
+ *   纵向布局（ErpNav / ErpSide）一行都不受影响。
+ *
+ * ★ 墨色全部走 CSS 变量：
+ *   --erp-top-ink         主墨色（菜单 / 图标 / 头像）
+ *   --erp-top-ink-soft    次级墨色（角色名、下拉箭头）
+ *   --erp-top-ink-strong  强调墨色（品牌标题 / hover）
+ *   --erp-top-active      选中色的**图形**部分（下划线）—— 复用主题的
+ *                         --erp-side-active-bg（主题切换时由 applyThemeField()
+ *                         一起改写，自动跟随）
+ *   --erp-top-active-ink  选中项的**文字色**（同色相但压暗到 ≥4.5:1）
+ */
+
+/* ============================================================
+ * 1. 墨色令牌
+ * ========================================================== */
+
+body .layout-container-horizontal .top-container {
+  --erp-top-ink: #232a3d;
+  --erp-top-ink-soft: #4a5166;
+  --erp-top-ink-strong: #141a29;
+  /* 选中色跟侧边栏的选中胶囊同色 —— 换主题时一起变。
+     这个色是主题作者按「胶囊底色」挑的（保证白字 ≥ 4.5:1），
+     拿来做**下划线**没问题（图形 3:1 就够）。 */
+  --erp-top-active: var(--erp-side-active-bg, #3a56d8);
+  /* 但直接拿它当**文字色**不够暗：实测绿荫草场 3.97:1、荣耀典藏 4.21:1，
+     都差一口气到 4.5:1（15px 正文下限）。
+     所以文字色往强调墨色里混 25% —— 还是同一个色相，但压到 ≥5:1。 */
+  --erp-top-active-ink: color-mix(
+    in srgb,
+    var(--erp-side-active-bg, #3a56d8) 75%,
+    #141a29
+  );
+}
+
+/* ============================================================
+ * 2. 品牌标题（ErpLogo）
+ *    ErpLogo 的标题色来自 $base-title-color（#fff，白色）——
+ *    那是给深色顶栏用的，浅色顶栏上必须换成深墨。
+ * ========================================================== */
+
+body .layout-container-horizontal .top-container .logo-container-horizontal {
+  .title {
+    color: var(--erp-top-ink-strong);
+  }
+}
+
+/* ============================================================
+ * 3. 头像区（ErpAvatar）
+ *    ErpAvatar 里有一组 `.horizontal-layout` 的白字规则（带 !important），
+ *    那是深色顶栏时代的写法。浅色顶栏上白字看不见 —— 这里用更高的
+ *    特异性 + !important 覆盖掉，只影响横向布局。
+ * ========================================================== */
+
+body .layout-container-horizontal .top-container {
+  .avatar-container.horizontal-layout {
+    .user-info {
+      .username {
+        color: var(--erp-top-ink) !important;
+      }
+
+      .user-role {
+        color: var(--erp-top-ink-soft) !important;
+      }
+    }
+
+    .avatar-dropdown-icon {
+      color: var(--erp-top-ink-soft) !important;
+      /* 尺寸跟纵向顶栏一致（纵向由 ErpNav 的 `svg { width: 1.2em }` 管）：
+         不给尺寸的话，svg 会按 intrinsic 尺寸撑成一个巨大的箭头。 */
+      width: 1.2em !important;
+      height: 1.2em !important;
+    }
+  }
+}
+
+/* ============================================================
+ * 4. 菜单的 hover / 选中态
+ *    Element 的 .el-menu-item:hover 用的是 --el-menu-hover-text-color，
+ *    el-menu 组件没给这个变量赋值 → 回落到 inherit。
+ *    这里显式补上：hover 时换成强调墨色，别让文字在 hover 时反而变淡。
+ * ========================================================== */
+
+body .layout-container-horizontal .top-container .el-menu--horizontal {
+  .el-menu-item:not(.is-disabled):hover,
+  .el-submenu__title:not(.is-disabled):hover {
+    color: var(--erp-top-ink-strong);
+  }
+
+  /* 选中态：文字用压暗后的同色相（≥4.5:1），下划线用主题原色 ——
+     不写死 $base-color-blue（换主题时那条蓝线会原地不动）。 */
+  .el-menu-item.is-active,
+  .el-submenu.is-active > .el-submenu__title {
+    color: var(--erp-top-active-ink);
+  }
+}

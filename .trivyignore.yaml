@@ -1,0 +1,71 @@
+# ★ Trivy 忽略清单 —— 每一条都要写明「为什么不可达」和「什么时候复查」
+#
+#   ★ 原则：ignore 一次 = 承认这个漏洞当前不可达。
+#     不是"扫描器误报所以忽略"，而是"我们看过代码，确认没有触发路径"。
+#     所以每条都必须写清依据，且带 expired_at —— 到期不处理就重新报。
+#
+#   ★ 升级 Spring Boot 到 4.x（Spring Framework 7.0.9+）后，
+#     这三条都会被真正修掉，届时**必须删掉本文件**。
+#
+#   本文件会被 Trivy 自动读取（v0.55+ 支持 YAML 格式）。
+
+vulnerabilities:
+  # ─────────────────────────────────────────────────────────────
+  # CVE-2026-47884 · Spring Framework · XsltView 远程代码执行 · CRITICAL
+  #
+  # 不可达依据：
+  #   触发条件是 Spring MVC 用 **XsltView** 渲染 XML 视图（.xsl 样式表）。
+  #   本项目是纯 JSON API：
+  #     · 没有配置任何 ViewResolver / InternalResourceViewResolver
+  #     · 没有 XSLT 样式表、没有 .xslt 文件
+  #     · 前端是 Vite 打包的 SPA，后端不渲染视图
+  #   搜索命令：grep -rn "XsltView|ViewResolver|xslt" backend/*/src/main
+  #
+  # 复查时间：升级 Spring Boot 4.x 时，或引入服务端视图渲染时。
+  # ─────────────────────────────────────────────────────────────
+  - id: CVE-2026-47884
+    statement: |
+      Spring Framework XsltView RCE —— 本项目无 XML 视图渲染（纯 JSON API，
+      无 ViewResolver / XSLT），不可达。修复版本 Spring Framework 7.0.9
+      对应 Spring Boot 4.x，升级后请删除本条。
+    expired_at: 2027-03-01
+
+  # ─────────────────────────────────────────────────────────────
+  # CVE-2026-47890 · Spring Framework · SSE 响应数据损坏 · CRITICAL
+  #
+  # 不可达依据：
+  #   触发条件是 **WebFlux** 的 SSE（ServerSentEvent）+ 视图 fragment。
+  #   本项目：
+  #     · 是 Servlet 应用（spring-boot-starter-web），WebFlux 自动配置不生效
+  #       —— @ConditionalOnWebApplication(type = REACTIVE) 不满足
+  #     · SSE 用的是 Servlet 的 org.springframework.web.servlet.mvc.method.
+  #       annotation.SseEmitter（见 NotificationController.sse），
+  #       不是 WebFlux 的 ServerSentEvent，也不带 view fragment
+  #
+  # 复查时间：升级 Spring Boot 4.x 时，或引入 WebFlux / 视图 fragment 时。
+  # ─────────────────────────────────────────────────────────────
+  - id: CVE-2026-47890
+    statement: |
+      Spring Framework SSE 数据损坏 —— 触发需要 WebFlux 的 SSE + 视图 fragment。
+      本项目是 Servlet 应用（SseEmitter，非 ServerSentEvent），不可达。
+      修复版本 7.0.9 对应 Spring Boot 4.x，升级后请删除本条。
+    expired_at: 2027-03-01
+
+  # ─────────────────────────────────────────────────────────────
+  # CVE-2026-47892 · Spring Framework · WebFlux functional endpoints · CRITICAL
+  #
+  # 不可达依据：
+  #   触发条件是 WebFlux 的 **functional endpoints**（RouterFunction 路由）。
+  #   本项目：
+  #     · 是 Servlet 应用，走 Spring MVC（@RestController），没有 RouterFunction
+  #     · 唯一的 WebFlux 痕迹是 erp-infra 引了 spring-boot-starter-webflux，
+  #       但那只是为了拿 WebClient 一个类 —— WebFlux 自动配置不生效
+  #
+  # 复查时间：升级 Spring Boot 4.x 时，或改用 WebFlux 时。
+  # ─────────────────────────────────────────────────────────────
+  - id: CVE-2026-47892
+    statement: |
+      Spring Framework WebFlux functional endpoints —— 本项目是 Servlet 应用
+      （Spring MVC，无 RouterFunction），不可达。修复版本 7.0.9 对应
+      Spring Boot 4.x，升级后请删除本条。
+    expired_at: 2027-03-01

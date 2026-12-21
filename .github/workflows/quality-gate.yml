@@ -1,0 +1,249 @@
+name: Quality Gate
+
+# ★ 权威质量门禁 —— 和本地 git pre-push hook 跑的是同一份 scripts/quality-gate.sh。
+#
+#   为什么门禁必须放在 CI：
+#     本地 hook 可以被 `git push --no-verify` 绕过，AI agent 也一定会绕过它。
+#     只有 GitHub 分支保护里的 required status check 是 agent 够不着的地方 ——
+#     门禁没绿，PR 就合不进去。
+#
+#   触发：
+#     push 到 main          —— 主干不允许带病
+#     pull_request          —— ★ AI agent 提 PR 时门禁必须跑
+#
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# 同一分支/同一 PR 的新提交取消旧的旧跑批，省 CI 时间
+concurrency:
+  group: quality-gate-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ------------------------------------------------------------------ 后端
+  backend:
+    name: 后端门禁（测试 + 契约 + 覆盖率）
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          # PR 用 merge commit（校验的是「合进去之后」的样子，也是分支保护检查的状态）；
+          # push 用触发该次构建的 SHA。
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          # ★ 必须拿**完整历史** —— 破坏性变更检测要把当前契约和基线（origin/main）
+          #   的契约比一遍，浅克隆拿不到基线文件。
+          fetch-depth: 0
+
+      - name: 安装 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+
+      - name: 拉取基线分支
+        # ★ actions/checkout 在 PR 场景下**不会**创建 refs/remotes/origin/main ——
+        #   而「增量覆盖率」和「契约破坏性变更检测」都要拿 main 当基线。
+        #   不显式 fetch 的话，脚本会找不到基线 → 静默跳过 →
+        #   门禁在根本没检查的情况下显示绿色。
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "${{ github.event.repository.default_branch }}"
+          git branch -f "origin/${{ github.event.repository.default_branch }}" "FETCH_HEAD"
+          echo "基线已就绪：origin/${{ github.event.repository.default_branch }}"
+
+      - name: 安装 oasdiff（契约破坏性变更检测）
+        run: |
+          set -euo pipefail
+          # 从 Releases 取最新版（不硬编码版本号）
+          tag=$(curl -sSfL -H "Authorization: Bearer ${{ github.token }}" \
+            https://api.github.com/repos/Tufin/oasdiff/releases/latest \
+            | grep -o '"tag_name": *"v[^"]*"' | head -1 | sed 's/.*"v\([^"]*\)"/\1/')
+          echo "oasdiff version: $tag"
+          curl -sSfL "https://github.com/Tufin/oasdiff/releases/download/v${tag}/oasdiff_${tag}_linux_amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin oasdiff
+          oasdiff --version
+
+      - name: 跑后端门禁
+        run: bash scripts/quality-gate.sh --backend
+
+  # ------------------------------------------------------------------ 变异测试
+  mutation:
+    name: 变异测试（核心档 · 硬门禁）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+      - name: 安装 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+
+      - name: 跑变异测试（核心档）
+        # ★ 只变异 3 个核心 service，实测约 2 分钟 —— 全量档（378 个变异、5~15 分钟）
+        #   进不了 CI，在本地用 `bash scripts/mutation.sh --full` 跑。
+        #   核心档设**硬门禁**：存活变异数超过阈值直接失败。
+        run: bash scripts/mutation.sh
+
+  # ------------------------------------------------------------------ 前端
+  frontend:
+    name: 前端门禁（单元测试 + 类型检查）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          # 与 frontend/pnpm-lock.yaml 的 lockfileVersion 9 对应
+          version: '9'
+
+      - name: 安装 Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          # ★ 必须在 pnpm 装好之后 —— setup-node 的 pnpm 缓存要知道 store 路径
+          cache: 'pnpm'
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: 安装依赖
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: 跑前端门禁
+        run: bash scripts/quality-gate.sh --frontend
+
+  # ------------------------------------------------------------------ 安全
+  security:
+    name: 安全扫描（SAST + 依赖 CVE + 密钥）
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          # gitleaks 要扫 git 历史，必须拿全量历史
+          fetch-depth: 0
+
+      - name: 安装 Semgrep（SAST）
+        run: |
+          set -euo pipefail
+          # 装进独立 venv —— ubuntu runner 的系统 Python 是 externally-managed，
+          # 直接 pip install 会被拒
+          python3 -m venv /opt/semgrep
+          /opt/semgrep/bin/pip install --quiet --upgrade pip
+          /opt/semgrep/bin/pip install --quiet semgrep
+          # ★ 这里必须用**绝对路径**调 semgrep ——
+          #   写进 $GITHUB_PATH 的 PATH 只在**下一个 step** 生效，
+          #   同一个 step 里调 semgrep 会报 "command not found"（踩过一次）。
+          /opt/semgrep/bin/semgrep --version
+          # 放进 PATH，供后续 step 使用
+          echo "/opt/semgrep/bin" >> "$GITHUB_PATH"
+
+      - name: 安装 Trivy（依赖 CVE）
+        uses: aquasecurity/setup-trivy@v0.2.6
+        with:
+          # 缓存漏洞库，避免每次重新下载
+          cache: 'true'
+
+      - name: 安装 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+
+      - name: 预填充 Maven 依赖缓存
+        # ★ Trivy 扫 pom.xml 时要去 Maven 仓库解析**传递依赖**。
+        #   GitHub 托管 runner 的出口 IP 常年被 Maven Central 限流（429），
+        #   扫描会直接失败（实测踩过）。先把依赖拉到本地 ~/.m2，扫描就能离线。
+        #
+        # ★ 用 install 而不是 dependency:resolve ——
+        #   dependency:resolve 是**单 goal**，不走 reactor 生命周期，
+        #   解析不到本项目的兄弟模块（erp-domain 依赖 erp-storage，
+        #   而那个 jar 只存在于 reactor 里、没被 install 到本地仓库），
+        #   会报 "Could not find artifact com.suesea.erp:erp-storage"。
+        #   install 能把外部依赖和兄弟模块一起放进 ~/.m2，trivy 才解析得完整。
+        #
+        # ★ 重试 3 次 —— Maven Central 对 runner 的出口 IP 限流（429），
+        #   实测 2026-12-10 直接把这一步打挂（整条流水线红）。
+        run: |
+          ok=0
+          for i in 1 2 3; do
+            if (cd backend && ./mvnw -q -B install -DskipTests -Dmaven.test.skip=true); then
+              ok=1
+              break
+            fi
+            echo "::warning::Maven 预填充第 $i 次失败（Maven Central 429 限流），20s 后重试"
+            sleep 20
+          done
+          [ "$ok" = "1" ]
+
+      - name: 缓存 OWASP 漏洞库
+        # Dependency-Check 的 NVD 库有几百 MB —— 缓存下来，不装 NVD_API_KEY 也能跑得动
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: owasp-dependency-check-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml') }}
+          restore-keys: owasp-dependency-check-${{ runner.os }}-
+
+      - name: 安装 Gitleaks（密钥扫描）
+        run: |
+          set -euo pipefail
+          # 从 GitHub Releases 取最新版（不硬编码版本号）
+          tag=$(curl -sSfL -H "Authorization: Bearer ${{ github.token }}" \
+            https://api.github.com/repos/gitleaks/gitleaks/releases/latest \
+            | grep -o '"tag_name": *"v[^"]*"' | head -1 | sed 's/.*"v\([^"]*\)"/\1/')
+          echo "gitleaks version: $tag"
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${tag}/gitleaks_${tag}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+
+      - name: 跑安全扫描
+        env:
+          # 依赖漏洞库需要 NVD API Key 才能跑得快；没有也能跑（慢一些）。
+          # ★ 这是仓库级 secret，不要硬编码；没配也不影响门禁通过。
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          # ★ 只跑 Trivy：它快、且能一次扫 Java + Node 两边的依赖。
+          #   OWASP Dependency-Check 更准，但首次要下几百 MB 的 NVD 库、
+          #   且依赖 Maven 仓库解析 —— 在 GitHub runner 上经常超时/被限流。
+          #   需要更深的扫描时本地跑：bash scripts/security-scan.sh --deps-scanner both
+          DEPS_SCANNER: trivy
+          # ★ 已有本地 Maven 缓存 → 走离线扫描，不再访问 Maven Central
+          TRIVY_OFFLINE_SCAN: '1'
+        run: bash scripts/quality-gate.sh --security
+
+      - name: 打印扫描详情
+        # ★ 扫描日志在 runner 的 /tmp 里，不打出来的话，CI 红了只看到
+        #   「详见 /tmp/security-trivy.log」——而那个文件随 runner 一起消失，
+        #   根本没法排查。这里无条件打印（if: always()），成功时也能留个底。
+        if: always()
+        run: |
+          for f in /tmp/security-*.log /tmp/gate-security.log; do
+            if [ -f "$f" ]; then
+              echo "===== $f ====="
+              cat "$f"
+            fi
+          done

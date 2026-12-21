@@ -1,0 +1,125 @@
+/* 全局导航图标样式 */
+body {
+  .nav-icon {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    /* ★ B2：18px → 20px。18px 的图标压在 40px 头像和右侧文字旁边显得
+     *   「缩了一号」，跟顶栏的整体体量不配。 */
+    width: 20px !important;
+    height: 20px !important;
+    margin: 0 4px !important;
+    /* ★ 图标的明暗由**所在容器**用变量声明，不靠类名猜：
+     *   **不要用 `body .erp-glass--dark .nav-icon`（后代选择器）判断深浅** ——
+     *   纵向顶栏只要祖先任意一层带这个类就会被误伤成白图标，
+     *   浮在浅色渐变上完全看不清。
+     *   两套顶栏都是浅色玻璃 → 默认就是深墨图标；
+     *   容器想覆盖时自己声明 --erp-nav-ink 等变量即可。 */
+    color: var(--erp-nav-ink, rgba(15, 23, 42, 0.72)) !important;
+    /* ★ 浅色上下文也是「无底图标」—— 和深色上下文的结构完全一致，
+     *   只有颜色随玻璃面明暗翻转。
+     *   浅色这边不要留白玻璃方块、深色那边是无底 ——
+     *   否则同一批按钮在纵向/横向两套布局下长得不一样
+     *   （用户连续两次反馈"跟纵向不一样了"）。
+     *   hover 时才浮起一层浅底 —— 由 --erp-nav-icon-hover-bg 决定。 */
+    background: var(--erp-nav-icon-bg, transparent) !important;
+    border: 1px solid var(--erp-nav-icon-border, transparent) !important;
+    border-radius: 9px !important;
+    cursor: pointer !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    /*
+     * ★ 这里不要加 backdrop-filter: blur(10px) + 一层投影 ——
+     *   在主题的极光渐变上，每个图标都会被「糊」出一块浅色圆角方块，
+     *   看着像一个个白按钮，跟主题色完全不是一套（用户反馈过）。
+     *   图标本来就该是「无底的字形」，玻璃感由顶栏那层材质负责，
+     *   所以模糊和投影都去掉。
+     */
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    font-size: 0.95em !important;
+    box-shadow: none !important;
+
+    &:hover {
+      background: var(--erp-nav-icon-hover-bg, rgba(255, 255, 255, 0.85)) !important;
+      border-color: var(--erp-nav-icon-hover-border, rgba(255, 255, 255, 0.95)) !important;
+      color: var(--erp-nav-ink-hover, rgba(15, 23, 42, 0.9)) !important;
+      transform: translateY(-1px) !important;
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.1) !important;
+    }
+
+    &:active {
+      transform: translateY(0) !important;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+    }
+  }
+
+  /* 头像组件下拉图标 */
+  .avatar-dropdown-icon {
+    margin-left: 8px !important;
+    color: #666 !important;
+    font-size: 12px !important;
+  }
+
+  /*
+   * ★ 手机 / 平板（≤1023）：图标按钮的可点范围撑到 44×44。
+   *
+   *   图标本身还是 20px（视觉大小不变），撑大的只是「能按到的范围」——
+   *   手机上 20×20 的按钮基本按不准。
+   *   电脑版（>1023）不受影响。
+   */
+  @media (max-width: 1023px) {
+    .nav-icon {
+      width: 44px !important;
+      height: 44px !important;
+      /* 不许被右边的图标挤扁（实测刷新按钮被压到 39px 宽） */
+      flex: 0 0 44px;
+      box-sizing: border-box !important;
+      /* 顶栏的图标 svg 自带 6px 内边距，会把 44px 的盒子撑到 58px */
+      padding: 0 !important;
+
+      /*
+       * ★ 有些图标（比如「重载路由」）的 .nav-icon 类直接挂在 <svg> 上，
+       *   svg 的 viewBox 会把路径铺满整个盒子 —— 盒子放大到 44px，
+       *   图标就跟着变成 44px，视觉上粗了一大圈。
+       *   这里把路径缩回 0.45（≈20px），保持图标大小不变。
+       */
+      > path {
+        transform: scale(0.45);
+        transform-origin: center;
+      }
+    }
+  }
+
+  /* 下拉菜单项图标 */
+  .dropdown-icon {
+    margin-right: 6px !important;
+    font-size: 14px !important;
+    width: 18px !important;
+    height: 18px !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+}
+
+/*
+ * ★ 横向布局的顶栏（ErpTop）自己声明图标明暗。
+ *
+ *   不用 `body .erp-glass--dark .nav-icon` 这类后代选择器去猜深浅 ——
+ *   祖先任意一层带这个类就会被误伤（纵向顶栏会被改成白图标，
+ *   结果白图标浮在浅色渐变上完全看不见）。
+ *
+ *   容器自己声明变量 → 只有它里面的图标跟着变，范围精确。
+ *
+ * ★ 顶栏现在是**浅色玻璃**（跟纵向顶栏同一套材质），
+ *   所以这里的墨色是**深墨**，取值与 .nav-icon 的默认值完全一致 ——
+ *   两个布局下的顶栏图标看起来才会是同一套。
+ *   结构也一样：都是「无底图标 + hover 才浮起一层底」。
+ */
+.top-container {
+  --erp-nav-ink: rgba(15, 23, 42, 0.72);
+  --erp-nav-ink-hover: rgba(15, 23, 42, 0.9);
+  --erp-nav-icon-bg: transparent;
+  --erp-nav-icon-border: transparent;
+  --erp-nav-icon-hover-bg: rgba(255, 255, 255, 0.85);
+  --erp-nav-icon-hover-border: rgba(255, 255, 255, 0.95);
+}

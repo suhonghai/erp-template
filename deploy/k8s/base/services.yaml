@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: erp-server
+  labels:
+    app.kubernetes.io/name: erp-server
+spec:
+  selector:
+    app.kubernetes.io/name: erp-server
+  ports:
+    - name: http
+      port: 8090
+      targetPort: http
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: erp-web
+  labels:
+    app.kubernetes.io/name: erp-web
+spec:
+  selector:
+    app.kubernetes.io/name: erp-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

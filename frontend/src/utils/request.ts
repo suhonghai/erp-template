@@ -1,0 +1,319 @@
+import axios from "axios";
+import {
+  baseURL,
+  contentType,
+  debounce,
+  invalidCode,
+  loginInterception,
+  noPermissionCode,
+  requestTimeout,
+  successCode,
+  tokenName,
+} from "@/config";
+import { useUserStore } from "@/stores/user";
+import qs from "qs";
+import router from "@/router";
+import { isArray } from "@/utils/validate";
+import { ElLoading, ElMessage } from "element-plus";
+// ★ 不引入 mockjs —— 仓库里没有 mock 目录，前端连真后端。
+//   「生产环境引入 mock 数据」那段在生产环境里会拦截所有请求。
+
+let loadingInstance: any;
+
+/**
+ * @description 是否是登录接口
+ * 登录失败属于「表单校验失败」，不应该清登录态、也不该刷新页面，
+ * 由登录页自己给出提示。
+ */
+const isLoginApi = (url: any) =>
+  typeof url === "string" && url.indexOf("/v1/auth/local/login") !== -1;
+
+/**
+ * @description 静默接口：后端登出是 302 跳回站点根路径，最终响应可能是 404/HTML，
+ * 这里不做业务码校验、不弹错误提示（登出失败也不影响前端清理登录态）。
+ */
+const isSilentApi = (url: any) =>
+  typeof url === "string" && url.indexOf("/v1/auth/logout") !== -1;
+
+/**
+ * @description 处理code异常
+ * @param code 业务状态码
+ * @param msg 提示信息
+ * @param url 请求地址
+ */
+const handleCode = (code: any, msg: any, url: any) => {
+  // ★ 登录接口的失败提示统一交给登录页给（见 views/login/index.vue）：
+  //   一来避免同一个失败弹两次，二来登录页的提示是「最后一道」，
+  //   即使这里的 ElMessage 被浏览器扩展打断，登录页也还能补一条。
+  const isLogin = isLoginApi(url);
+  switch (code) {
+    case invalidCode:
+      if (!isLogin) ElMessage.error(msg || `后端接口${code}异常`);
+      if (isLogin) break;
+      // ★ 后端是 Session 鉴权，401 表示会话已失效，
+      // 清掉本地登录标记并回到登录页（不要用整页 reload）
+      // ★ 清登录态走 Pinia action：useUserStore().resetAccessToken()
+      useUserStore().resetAccessToken();
+      if (loginInterception) {
+        router.replace({ path: "/login" }).catch(() => {});
+      }
+      break;
+    case noPermissionCode:
+      router.push({ path: "/401" }).catch(() => {});
+      break;
+    default:
+      if (!isLogin) ElMessage.error(msg || `后端接口${code}异常`);
+      break;
+  }
+};
+
+/**
+ * ★ 登录失败原因快照（**只存原始值**：number / string）。
+ *
+ *   登录接口失败时，拦截器会在做任何「可能抛异常」的事之前（弹提示、打日志）
+ *   先把 HTTP 状态码和后端 msg 记到这里，登录页再取走展示。
+ *   这样即使后面某一步被浏览器扩展（React Devtools 的 installHook.js、
+ *   Vue Devtools）打断，用户看到的仍然是「为什么登录失败」，
+ *   而不是一句没有信息量的 "Maximum call stack size exceeded"。
+ */
+export interface LoginFailure {
+  status: number;
+  code: number;
+  msg: string;
+}
+
+let loginFailure: LoginFailure = { status: 0, code: 0, msg: "" };
+
+/** 读取最近一次登录失败的原因（副本，调用方改不到内部状态） */
+export function getLoginFailure(): LoginFailure {
+  return { ...loginFailure };
+}
+
+/** 清空登录失败原因（每次发起登录前调用，避免上一次的原因串味） */
+export function clearLoginFailure(): void {
+  loginFailure = { status: 0, code: 0, msg: "" };
+}
+
+/** 把后端返回体里的 code/msg 收敛成原始值（对象一律不要） */
+const plainCode = (value: any): number => {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+};
+const plainMsg = (value: any): string =>
+  typeof value === "string" ? value : "";
+
+
+// 请求重试配置
+const retryConfig = {
+  retry: 3, // 重试次数
+  retryDelay: 1000, // 重试间隔时间
+};
+
+// 创建axios实例
+const instance = axios.create({
+  baseURL,
+  timeout: requestTimeout,
+  headers: {
+    "Content-Type": contentType,
+  },
+});
+
+// 请求重试方法
+(instance.defaults as any).retry = retryConfig.retry;
+(instance.defaults as any).retryDelay = retryConfig.retryDelay;
+
+// 请求拦截器
+instance.interceptors.request.use(
+  (config) => {
+    // ★ 登录态标记取自 useUserStore().accessToken
+    const userStore = useUserStore()
+    if (userStore.accessToken) {
+      config.headers[tokenName] = userStore.accessToken;
+    }
+
+    // ★ 后端靠 SESSION cookie 鉴权，同源请求必须带上 cookie；
+    // 跨域请求（演示用的外部接口）不能带 withCredentials，否则会被 CORS 拦掉
+    if (!/^https?:\/\//i.test(config.url || "")) {
+      config.withCredentials = true;
+    }
+
+    // ★★ 修复早期埋的数据丢失 bug：
+    //   原实现是 `pickBy(config.data, identity)`，lodash 的 identity 是
+    //   「返回第一个真值参数的函数」，所以值为 0 / false / "" 的字段会被**静默剔除**。
+    //   后果：表单提交 orderNum=0、parentId=0、status="0"、金额 0、enabled=false 时，
+    //   这些字段直接从请求体里消失，后端收到的是缺字段的请求。
+    //   现在只剔除 undefined 和 null，保留 0 / false / ""。
+    //   FormData 不能用 Object.entries 展开，原样保留。
+    if (config.data && !(config.data instanceof FormData)) {
+      config.data = Object.fromEntries(
+        Object.entries(config.data as Record<string, any>).filter(
+          ([, v]) => v !== undefined && v !== null
+        )
+      );
+    }
+    if (
+      config.data &&
+      config.headers["Content-Type"] ===
+        "application/x-www-form-urlencoded;charset=UTF-8"
+    )
+      config.data = qs.stringify(config.data);
+    if (debounce.some((item) => config.url!.includes(item)))
+      loadingInstance = ElLoading.service();
+
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// 响应拦截器
+instance.interceptors.response.use(
+  (response) => {
+    if (loadingInstance) loadingInstance.close();
+
+    const { data, config } = response;
+
+    // ★ 后端登出是 302 跳回前端首页，最终响应是 HTML 而非 JSON，
+    // 这类响应不做业务码校验
+    //   （response.headers 的取值类型是联合类型，这里统一收敛成字符串）
+    const rawContentType = response.headers?.["content-type"];
+    const contentType = Array.isArray(rawContentType)
+      ? rawContentType.join(";")
+      : typeof rawContentType === "string"
+        ? rawContentType
+        : "";
+    if (contentType.indexOf("application/json") === -1) {
+      return { code: 0, msg: "success", data: response.data };
+    }
+
+    // 判断data是否为undefined或null
+    if (data === undefined || data === null) {
+      ElMessage.error("后端接口返回数据为空");
+      return Promise.reject("后端接口返回数据为空");
+    }
+
+    // 登出接口不做业务码校验
+    if (isSilentApi(config && config.url)) {
+      return data;
+    }
+
+    // 安全地解构code和msg，避免undefined异常
+    const code = data.code !== undefined ? data.code : null;
+    const msg = data.msg !== undefined ? data.msg : "未知错误";
+
+    // 操作正常Code数组
+    const codeVerificationArray = isArray(successCode)
+      ? [...successCode]
+      : [...[successCode]];
+
+    // 是否操作正常
+    if (code !== null && codeVerificationArray.includes(code)) {
+      return data;
+    } else {
+      // ★ 登录接口：先把失败原因存成纯字符串，再交给 handleCode
+      if (isLoginApi(config && config.url)) {
+        loginFailure = {
+          status: 0,
+          code: plainCode(code),
+          msg: plainMsg(msg),
+        };
+      }
+      handleCode(code, msg, config && config.url);
+      return Promise.reject(
+        `请求异常拦截:${JSON.stringify({
+          url: config.url,
+          code,
+          msg,
+        })}` || "Error"
+      );
+    }
+  },
+  (error) => {
+    if (loadingInstance) loadingInstance.close();
+
+    // 处理请求重试
+    const { config } = error;
+    // ★ 鉴权失败(401)、无权限(403)、限流(429)以及登录接口都不重试，
+    // 否则一次密码错误会被放大成 4 次请求，容易触发后端的登录限流
+    const errorStatus = error.response && error.response.status;
+    // ★ 4xx 全部不重试 —— 它是「请求本身有问题」（参数错、格式错、鉴权失败…），
+    //   重发同样的请求结果不会变，只会把 1 次失败放大成 4 次。
+    //   只排除 401/403/429 是不够的：注册页密码只有 6 位（后端要求 8 位）时
+    //   一次点击会发 4 个请求，Network 面板里一片红。
+    //   只有 5xx（服务端错误）和网络中断才值得重试。
+    const noRetry =
+      (errorStatus >= 400 && errorStatus < 500) ||
+      isLoginApi(config && config.url);
+    if (config && (config as any).retry && !noRetry) {
+      // 设置当前重试次数
+      (config as any).__retryCount = (config as any).__retryCount || 0;
+
+      // 检查是否可以重试
+      if ((config as any).__retryCount < (config as any).retry) {
+        // 增加重试次数
+        (config as any).__retryCount += 1;
+
+        // 创建新的Promise进行重试
+        const backoff = new Promise((resolve) => {
+          setTimeout(() => {
+            console.log(
+              `重试请求: ${config.url}, 尝试次数: ${(config as any).__retryCount}`
+            );
+            resolve(null);
+          }, (config as any).retryDelay || 1000);
+        });
+
+        // 重新发起请求
+        return backoff.then(() => instance(config));
+      }
+    }
+
+    // 处理undefined或无法解析的错误情况
+    if (!error) {
+      ElMessage.error("发生未知错误");
+      return Promise.reject("发生未知错误");
+    }
+
+    const { response, message } = error;
+    if (response && response.data) {
+      const { status, data } = response;
+      // ★ 登录接口：先把失败原因存成纯字符串（状态码 + 后端 msg），
+      //   再走 handleCode —— 这样即使弹提示那一步被浏览器扩展打断，
+      //   登录页也还能拿到「为什么失败」。
+      if (isLoginApi(config && config.url)) {
+        loginFailure = {
+          status: plainCode(status),
+          code: plainCode(data?.code),
+          msg: plainMsg(data?.msg),
+        };
+      }
+      if (!isSilentApi(config && config.url)) {
+        handleCode(status, data.msg || message || "未知错误", config && config.url);
+      }
+      return Promise.reject(error);
+    } else {
+      let errorMsg = "后端接口未知异常";
+
+      if (message) {
+        if (message === "Network Error") {
+          errorMsg = "后端接口连接异常";
+        } else if (message.includes("timeout")) {
+          errorMsg = "后端接口请求超时";
+        } else if (message.includes("Request failed with status code")) {
+          const code = message.substr(message.length - 3);
+          errorMsg = `后端接口${code}异常`;
+        }
+      }
+
+      ElMessage.error(errorMsg);
+      // ★ 登录接口：网络层失败（超时/断网）也要留一条原因给登录页
+      if (isLoginApi(config && config.url)) {
+        loginFailure = { status: 0, code: 0, msg: errorMsg };
+      }
+      return Promise.reject(error);
+    }
+  }
+);
+
+export default instance;

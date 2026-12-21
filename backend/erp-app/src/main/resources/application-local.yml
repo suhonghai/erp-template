@@ -1,0 +1,45 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+  flyway:
+    enabled: true
+  datasource:
+    url: jdbc:postgresql://localhost:5432/erp
+    username: erp
+    password: erp_dev
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  session:
+    store-type: redis
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            client-id: ${OAUTH2_GITHUB_CLIENT_ID:local-placeholder}
+            client-secret: ${OAUTH2_GITHUB_CLIENT_SECRET:local-placeholder}
+
+erp:
+  auth:
+    mock:
+      enabled: true
+  notification:
+    cleanup:
+      read-retention-days: 30
+      unread-retention-days: 90
+  bootstrap:
+    admin:
+      enabled: ${BOOTSTRAP_ADMIN_ENABLED:true}
+  profile:
+    moderation:
+      machine-review: ${ERP_PROFILE_MACHINE_REVIEW_ENABLED:true}
+      human-review: ${ERP_PROFILE_HUMAN_REVIEW_ENABLED:true}
+
+logging:
+  level:
+    com.suesea.erp: INFO
+    org.springframework.security: WARN

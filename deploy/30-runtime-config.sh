@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+: "${ERP_WEB_API_BASE_URL:=}"
+: "${ERP_PUBLIC_BASE_URL:=}"
+: "${ERP_WEB_AUTH_DIRECT_ENABLED:=false}"
+: "${ERP_WEB_AUTH_DIRECT_PROVIDER:=}"
+
+# Session-bootstrap variables are defaulted here so envsubst writes
+# `authSessionBootstrapEnabled: "false"` into runtime-config.js instead of leaving
+# the literal `${...}` placeholder. They are intentionally NOT exposed in
+# compose.release.yml or .env.release.example: the matching server-side switch
+# does not exist yet, so surfacing the toggle would let the frontend hit
+# /api/v1/auth/session/bootstrap and receive 403. See PR #280 discussion.
+: "${ERP_WEB_AUTH_SESSION_BOOTSTRAP_ENABLED:=false}"
+: "${ERP_WEB_AUTH_SESSION_BOOTSTRAP_PROVIDER:=}"
+: "${ERP_WEB_AUTH_SESSION_BOOTSTRAP_AUTO:=false}"
+
+# Generate runtime-config.js
+envsubst '${ERP_WEB_API_BASE_URL} ${ERP_PUBLIC_BASE_URL} ${ERP_WEB_AUTH_DIRECT_ENABLED} ${ERP_WEB_AUTH_DIRECT_PROVIDER} ${ERP_WEB_AUTH_SESSION_BOOTSTRAP_ENABLED} ${ERP_WEB_AUTH_SESSION_BOOTSTRAP_PROVIDER} ${ERP_WEB_AUTH_SESSION_BOOTSTRAP_AUTO}' \
+  < /usr/share/nginx/html/runtime-config.js.template \
+  > /usr/share/nginx/html/runtime-config.js
+

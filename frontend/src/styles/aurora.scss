@@ -1,0 +1,670 @@
+/**
+ * @description 柔光环境层（Aurora / Ambient）
+ *
+ * ★ 这一层只管「材质与光线」，不管「版式」：
+ *   1. html 承载一层低饱和的四色弥散渐变（玫瑰 / 琥珀 / 青 / 薄荷），
+ *      body 保持透明 —— 否则 body 的底色会把渐变整块吃掉；
+ *   2. 内容面板（.app-main-container）透出这层渐变，
+ *      玻璃卡片才有东西可以「折射」，纯色背景下的 backdrop-filter 是不存在的；
+ *   3. 提供 .erp-glass-card —— 页面级毛玻璃卡片（首页用），
+ *      与 glass.scss 的 .erp-glass（顶栏 / 侧边栏用的深/浅玻璃）不冲突：
+ *      两套类名前缀不同（erp-glass vs erp-glass-card），互不覆盖。
+ *
+ * ⚠️ 导入顺序：必须在 element-plus/dist/index.css 之后，
+ *    否则 Element 的 .el-card 等同优先级规则会把这里的玻璃样式顶掉。
+ */
+
+/* ============================================================
+ * 1. 环境令牌
+ * ========================================================== */
+
+:root {
+  /* ---- 弥散渐变的四色（低饱和，专为「盯一整天」的后台调的）----
+     ★ 这些值是「默认值」；运行期由 src/utils/theme.ts 的 applyThemeField()
+       写进 documentElement 的 inline style —— 换主题时整层色场跟着换。 */
+  --erp-aurora-base: #f1f3fa;
+  --erp-aurora-rose: rgba(238, 150, 181, 0.62);
+  --erp-aurora-amber: rgba(250, 200, 143, 0.58);
+  --erp-aurora-teal: rgba(140, 213, 226, 0.6);
+  --erp-aurora-mint: rgba(165, 226, 190, 0.56);
+  /* 第二组更小更淡的色斑 —— 玻璃的 blur 需要「有结构」才能折射出层次，
+     纯大色块被模糊后还是纯色块，玻璃会退化成普通半透明面板。 */
+  --erp-aurora-rose-2: rgba(238, 150, 181, 0.34);
+  --erp-aurora-amber-2: rgba(250, 200, 143, 0.3);
+  --erp-aurora-teal-2: rgba(140, 213, 226, 0.32);
+  --erp-aurora-mint-2: rgba(165, 226, 190, 0.3);
+  /* 左侧边缘色斑 —— 侧边栏背后那一竖条。侧边栏现在是**浅色玻璃**，
+     背后没有颜色的话玻璃就退化成一块灰白板，玻璃感全无。 */
+  --erp-aurora-edge: rgba(150, 176, 255, 0.90);
+
+  /* ★ 整屏线性色场（wash）—— 铺满整个视口的一层「底色浸润」。
+     运行期由 theme.ts 的 applyThemeField() 按主题覆盖。 */
+  --erp-aurora-wash-1: rgba(238, 150, 181, 0.4);
+  --erp-aurora-wash-2: rgba(250, 200, 143, 0.36);
+  --erp-aurora-wash-3: rgba(168, 196, 255, 0.34);
+  --erp-aurora-wash-4: rgba(140, 214, 190, 0.38);
+
+  /* 卡片环境光（.erp-glass-card 的 ::before）—— 跟随主题色场 */
+  --erp-card-glow: rgba(var(--el-color-primary-rgb), 0.07);
+
+  /* ---- 玻璃卡片 ---- */
+  --erp-glass-card-bg: rgba(255, 255, 255, 0.58);
+  --erp-glass-card-bg-strong: rgba(255, 255, 255, 0.82);
+  /* 浮层（GlassPopover）专用底色：比页面卡片更实一档 ——
+   * 浮层可能压在深色内容上，0.58 会把底透成灰暗、文字发虚 */
+  --erp-popover-bg: rgba(255, 255, 255, 0.82);
+  --erp-glass-card-border: rgba(255, 255, 255, 0.78);
+  --erp-glass-card-edge: rgba(255, 255, 255, 0.92);
+  --erp-glass-card-radius: 20px;
+  --erp-glass-card-blur: 22px;
+  --erp-glass-card-shadow:
+    0 20px 44px rgba(38, 51, 84, 0.1),
+    0 6px 16px rgba(38, 51, 84, 0.06),
+    0 1px 2px rgba(38, 51, 84, 0.04);
+
+  /* ---- 表格固定列（左右 sticky 列）专用令牌 ----
+   *   Element Plus 的固定列是 `position: sticky`，**靠单元格自己的背景色**
+   *   遮挡横向滚动过来的内容（EP 给的是 `background: inherit` → 继承 tr 行底色）。
+   *   表格被玻璃化成透明行之后，固定列也跟着透明 → 底下的字直接透上来（重影）。
+   *
+   *   ★ 踩坑一：backdrop-filter 在这里**没用**。
+   *     实测把底色降到 0.5 + blur 拉到 30px，底下「正常」标签的「常」字
+   *     依然清清楚楚 —— Chromium 的 backdrop 抓不到 sticky 单元格下面
+   *     横向滚过来的内容（它不在该元素的 backdrop 取样范围内）。
+   *     → **遮字只能靠不透明度**，底色必须高（≥0.95），模糊只是锦上添花。
+   *
+   *   ★ 踩坑二：不能把色调直接 color-mix 进底色。
+   *     那样色层自身的 alpha 会被算进合成 → 实际不透明度只剩 0.85，
+   *     底下的字又有淡影。所以要用**两层**：
+   *       ① background-color —— 负责「挡字」，高不透明度；
+   *       ② background-image —— 负责「上色」，是叠在①之上的半透明色层
+   *          （环境光 + 主题底色），加色不影响挡字。
+   *
+   *   ★ 固定列为什么不能是纯白？
+   *     它必须不透明，但周围是**玻璃卡片 + 极光色场**（淡紫淡青），
+   *     纯白会和整页打架。所以给它叠一层**主题底色**（--erp-aurora-base，
+   *     随主题切换：靛蓝主题淡紫、绿荫薄荷、典藏米色），
+   *     让它看起来是「一块被打磨过的玻璃」，而不是一张白纸。
+   *     ★ 用 base 而不是 aurora-teal：teal 是固定强调色，绿色主题下会和底色打架。
+   */
+  --erp-table-fixed-bg: rgba(255, 255, 255, 0.97);
+  --erp-table-fixed-bg-hover: rgba(255, 255, 255, 0.99);
+  --erp-table-fixed-header-bg: rgba(255, 255, 255, 0.95);
+  /* 固定列的环境光：与 .erp-glass-card / .el-card 同款（径向主题辉光 + 斜向高光），
+     再叠一层主题底色，让固定列的色调落在它所处的色场里。 */
+  --erp-table-fixed-light:
+    radial-gradient(86% 116% at 0% 0%, var(--erp-card-glow), transparent 48%),
+    linear-gradient(138deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.06) 46%, transparent 74%),
+    linear-gradient(168deg,
+      color-mix(in srgb, var(--erp-aurora-base) 92%, transparent) 0%,
+      color-mix(in srgb, var(--erp-aurora-base) 62%, transparent) 58%,
+      color-mix(in srgb, var(--erp-aurora-base) 48%, transparent) 100%);
+  --erp-table-fixed-blur: 30px;
+  /* 表头固定列背后的字更粗大，糊得更狠一点才不留残影 */
+  --erp-table-fixed-header-blur: 28px;
+
+  /* ---- 玻璃上的墨色（正文对比度 ≥ 4.5:1）---- */
+  --erp-aurora-ink: #1d2436;
+  --erp-aurora-ink-soft: #5a6379;
+
+  /* ---- 浮层（下拉框 / 下拉菜单）专用令牌 ----
+     ★ 语义化 + 跟主题走：换主题时浮层的选中态 / hover 淡染自动跟着主色变
+       （--el-color-primary-rgb 由 src/utils/theme.ts 在运行期改写，
+        这里用 var() 组合 → 一处切换，处处生效）。
+     ★ 面板圆角（--erp-popover-radius）与选项胶囊圆角
+       （--erp-popover-item-radius）是**两个不同的值**，别混：
+       面板是整块浮层的圆角，选项是内缩的小胶囊。
+     ★ 这一组是「令牌层」；消费方在 src/styles/erp-popover.scss
+       （公共组件 ErpSelect / ErpDropdown 的唯一样式来源）。 */
+  --erp-popover-ink: var(--erp-aurora-ink);
+  --erp-popover-ink-strong: #141a29;
+  --erp-popover-item-hover: rgba(var(--el-color-primary-rgb), 0.16);
+  --erp-popover-item-selected: rgba(var(--el-color-primary-rgb), 0.16);
+  --erp-popover-radius: 12px;
+  --erp-popover-item-radius: 10px;
+  --erp-popover-border: rgba(38, 51, 84, 0.12);
+  --erp-popover-danger: #d43a3a;
+}
+
+/* ============================================================
+ * 2. 环境底板
+ * ========================================================== */
+
+/*
+ * ★ 背景层放在 html 上：
+ *   body / .erp-main / .app-main-container 都保持透明，
+ *   渐变才能从最底层一路透上来。
+ * ★ background-attachment: fixed —— 渐变锚在视口上，
+ *   内容滚动时玻璃背后的颜色分布保持稳定（macOS 壁纸的行为）。
+ */
+html {
+  background-color: var(--erp-aurora-base);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  /*
+   * ★ 四色色场：玫瑰 / 琥珀 / 青 / 薄荷。
+   *   每色两团（一大一淡）—— 大的定色调，淡的给 blur 提供结构。
+   * ★ 左侧 16% 是竖向布局的侧边栏：那里现在放**浅色玻璃**，
+   *   必须有颜色可折射（--erp-aurora-edge），否则玻璃会退化成一块灰白板。
+   *
+   * ★ A1：色斑半径整体放大一档 + 中间补 6 团结构斑 ——
+   *   目标是「任何位置都有颜色在流动」，而不是四角有颜色、正中一大片白。
+   * ★ 最底下一层是**整屏线性色场**（wash）：线性渐变天然铺满视口，
+   *   负责兜住「中间塌成基色」的问题；径向色斑负责层次感。
+   */
+  background-image:
+    /* —— 左侧边缘色斑：侧边栏玻璃的「被折射物」—— */
+    radial-gradient(34% 42% at 0% 16%, var(--erp-aurora-edge), transparent 76%),
+    radial-gradient(32% 40% at 1% 74%, var(--erp-aurora-edge), transparent 78%),
+    /* —— 四角主色斑 —— */
+    radial-gradient(50% 46% at 22% 0%, var(--erp-aurora-rose), transparent 74%),
+    radial-gradient(52% 48% at 86% 4%, var(--erp-aurora-amber), transparent 74%),
+    radial-gradient(58% 52% at 100% 72%, var(--erp-aurora-teal), transparent 76%),
+    radial-gradient(52% 48% at 18% 100%, var(--erp-aurora-mint), transparent 74%),
+    /* —— 中间结构斑：画面中心不能是一片白 —— */
+    radial-gradient(40% 42% at 56% 36%, var(--erp-aurora-rose-2), transparent 74%),
+    radial-gradient(42% 44% at 74% 56%, var(--erp-aurora-teal-2), transparent 74%),
+    radial-gradient(38% 38% at 42% 20%, var(--erp-aurora-amber-2), transparent 72%),
+    radial-gradient(38% 38% at 36% 68%, var(--erp-aurora-mint-2), transparent 72%),
+    radial-gradient(34% 34% at 10% 50%, var(--erp-aurora-mint-2), transparent 72%),
+    radial-gradient(34% 34% at 92% 34%, var(--erp-aurora-rose-2), transparent 72%),
+    radial-gradient(32% 30% at 60% 90%, var(--erp-aurora-teal-2), transparent 72%),
+    /* —— 整屏线性色场（最底层，铺满视口）—— */
+    linear-gradient(
+      122deg,
+      var(--erp-aurora-wash-1) 0%,
+      var(--erp-aurora-wash-2) 25%,
+      var(--erp-aurora-wash-3) 50%,
+      var(--erp-aurora-wash-4) 75%,
+      var(--erp-aurora-wash-1) 100%
+    );
+}
+
+/*
+ * ★ body 不吃背景。
+ *   ⚠️ 这里必须比 glass.scss / erp.scss 里的 body 底色规则更「晚」也「更重」：
+ *     - 晚：aurora.scss 在 erp.scss 之后引入；
+ *     - 重：带 html 前缀（元素选择器多一个）+ !important，
+ *       压掉 scoped 布局里写死的 #f6f8f9。
+ */
+html body {
+  background-color: transparent !important;
+  background-image: none !important;
+  background-attachment: scroll !important;
+}
+
+/* 纵向 / 横向布局的内容列：透出 html 的渐变 */
+body .erp-layout-wrapper .layout-container-vertical .erp-main,
+body .erp-layout-wrapper .layout-container-horizontal .erp-main {
+  background: transparent !important;
+}
+
+/* 内容白面板：透明，让底板露出来 */
+body .erp-layout-wrapper .layout-container-vertical .erp-main .app-main-container,
+body .erp-layout-wrapper .layout-container-horizontal .main-padding .app-main-container {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* ============================================================
+ * 3. 毛玻璃卡片（页面级）
+ * ========================================================== */
+
+/*
+ * ★ .erp-glass-card —— 内容卡片用的毛玻璃面板。
+ *   结构：
+ *     本体     半透明白底 + backdrop-filter 模糊/增饱和 + 1px 高光描边
+ *     ::before 环境光层（主色染色的径向渐变 + 斜向镜面光泽），z-index:-1
+ *     ::after  顶部一道折射高光（玻璃的「厚度」）
+ *
+ *   ⚠️ isolation: isolate —— 让 ::before 的 z-index:-1 只在本卡片内生效，
+ *      不会掉到页面背景层去。
+ */
+.erp-glass-card {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--erp-glass-card-border);
+  border-radius: var(--erp-glass-card-radius);
+  background-color: var(--erp-glass-card-bg);
+  box-shadow:
+    var(--erp-glass-card-shadow),
+    inset 0 1px 0 var(--erp-glass-card-edge),
+    inset 0 -1px 0 rgba(38, 51, 84, 0.04);
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  }
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image:
+      radial-gradient(86% 116% at 0% 0%, var(--erp-card-glow), transparent 48%),
+      linear-gradient(
+        138deg,
+        rgba(255, 255, 255, 0.5) 0%,
+        rgba(255, 255, 255, 0.06) 46%,
+        transparent 74%
+      );
+  }
+
+  /* 卡片头部：分隔线用半透明的墨色，跟玻璃融在一起但仍能看清层次 */
+  .el-card__header {
+    border-bottom-color: rgba(38, 51, 84, 0.1);
+  }
+
+  /* 描述表格（系统信息）：底下垫一层薄白，保证表格文字对比度 */
+  .el-descriptions {
+    border-radius: 12px;
+    background-color: rgba(255, 255, 255, 0.5);
+  }
+
+  /*
+   * ★ A3：卡片里的「生硬实线」全部柔化。
+   *   Element 的 el-descriptions（border 模式）默认给每一格画 1px 实线边框，
+   *   在玻璃上像贴了一张表格贴纸 —— 这里换成极淡的墨色，
+   *   **行分隔线仍然保留**（那是读表需要的，不是装饰）。
+   */
+  .el-descriptions {
+    .el-descriptions__cell {
+      border-color: rgba(38, 51, 84, 0.09) !important;
+    }
+
+    .el-descriptions__label {
+      background-color: rgba(255, 255, 255, 0.58) !important;
+      color: var(--erp-aurora-ink);
+      font-weight: 600;
+    }
+
+    .el-descriptions__content {
+      background-color: rgba(255, 255, 255, 0.42) !important;
+      color: var(--erp-aurora-ink);
+    }
+  }
+
+  /* 卡片内的 el-divider：实线换成一道渐隐的高光 */
+  .el-divider--horizontal {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(38, 51, 84, 0.12),
+      transparent
+    );
+
+    .el-divider__text {
+      background-color: transparent;
+    }
+  }
+}
+
+/*
+ * ★ 主色按钮：极轻渐变（135°，从 light-2 过渡到主色）。
+ *   ⚠️ 必须排除 plain / text / link 三种形态 ——
+ *      它们靠 --el-button-bg-color 铺浅色底，叠上渐变会变成「浅底 + 彩色块」。
+ */
+.el-button--primary:not(.is-plain):not(.is-text):not(.is-link) {
+  background-image: linear-gradient(
+    135deg,
+    var(--el-color-primary-light-2) 0%,
+    var(--el-color-primary) 100%
+  );
+}
+
+.el-button--primary:not(.is-plain):not(.is-text):not(.is-link):hover {
+  background-image: linear-gradient(
+    135deg,
+    var(--el-color-primary-light-1) 0%,
+    var(--el-color-primary-light-3) 100%
+  );
+}
+
+/* 不支持 backdrop-filter 的浏览器 → 回落成实心白底（绝不留透明） */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .erp-glass-card {
+    background-color: var(--erp-glass-card-bg-strong);
+  }
+}
+
+/* 系统开启「减弱透明度」→ 同样回落实心 */
+@media (prefers-reduced-transparency: reduce) {
+  .erp-glass-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: var(--erp-glass-card-bg-strong);
+  }
+}
+
+/* ============================================================
+ * 4. 首页大标题区（Hero）
+ * ========================================================== */
+
+.erp-hero {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  overflow: hidden;
+  margin-bottom: 20px;
+  padding: 28px 32px;
+  border: 1px solid var(--erp-glass-card-border);
+  border-radius: var(--erp-glass-card-radius);
+  background-color: rgba(255, 255, 255, 0.62);
+  box-shadow:
+    var(--erp-glass-card-shadow),
+    inset 0 1px 0 var(--erp-glass-card-edge);
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  }
+
+  /* 两团低透明度的柔光斑（装饰，不抢内容） */
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    border-radius: 50%;
+    pointer-events: none;
+    filter: blur(6px);
+  }
+
+  &::before {
+    top: -80px;
+    right: -40px;
+    width: 300px;
+    height: 300px;
+    background: radial-gradient(circle, rgba(var(--el-color-primary-rgb), 0.16), transparent 68%);
+  }
+
+  &::after {
+    bottom: -120px;
+    left: 24%;
+    width: 280px;
+    height: 280px;
+    background: radial-gradient(circle, var(--erp-aurora-mint), transparent 68%);
+  }
+
+  &__eyebrow {
+    margin: 0 0 10px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--erp-aurora-ink-soft);
+    text-transform: uppercase;
+  }
+
+  /* ★ 大标题：clamp 让它在 1280~1920 之间都保持合适的层级 */
+  &__title {
+    margin: 0;
+    font-size: clamp(26px, 2.6vw, 40px);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--erp-aurora-ink);
+  }
+
+  &__sub {
+    max-width: 62ch;
+    margin: 10px 0 0;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--erp-aurora-ink-soft);
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  &__chip {
+    padding: 3px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.6);
+    font-size: 12px;
+    color: var(--erp-aurora-ink-soft);
+  }
+}
+
+/* ============================================================
+ * 4.1 浮层遮罩：Element 默认是 rgba(0,0,0,0.5) —— 半黑遮罩会把玻璃
+ *     透出来的底色压成灰紫，整块看着脏。用淡墨色：仍然有「聚焦」
+ *     的效果（背景被压暗一点），但极光色场还在。
+ * ============================================================ */
+html body .el-overlay {
+  background-color: rgba(38, 51, 84, 0.18) !important;
+}
+
+/* ============================================================
+ * 4. 玻璃材质统一到 Element 组件
+ *    --------------------------------------------------------
+ *    页面卡片（el-card）、弹窗（el-dialog）、下拉浮层
+ *    （el-select / el-dropdown）、确认框（el-message-box）
+ *    —— 全部换成同一套玻璃令牌。
+ *
+ *    ★ 为什么要统一：
+ *      同一屏里如果卡片是玻璃、弹窗和下拉却是 Element 默认的
+ *      不透明白底，看起来就像两个应用拼在一起（用户反馈：
+ *      「页面上的这 2 块怎么没跟着风格设置的一样」）。
+ *
+ *    ★ 弹窗只在 >767px 做玻璃：
+ *      手机端（≤767px）的弹窗是**铺满整屏**的（见 styles/mobile.scss），
+ *      那种形态不需要玻璃边框；平板和桌面才是居中的卡片形态。
+ * ============================================================ */
+
+/* ---- 页面卡片：el-card ---- */
+html body .el-card {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  background-color: var(--erp-glass-card-bg) !important;
+  /* ★ 边框用半透明墨色而不是玻璃卡的白色边框：
+     白色边框落在浅色背景上等于没有边（浮层、下拉尤其明显）。 */
+  border: 1px solid rgba(38, 51, 84, 0.12) !important;
+  border-radius: var(--erp-glass-card-radius) !important;
+  box-shadow: var(--erp-glass-card-shadow) !important;
+  backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+
+  /* 环境光：与 .erp-glass-card 同款（径向主题辉光 + 一道斜向高光） */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image:
+      radial-gradient(86% 116% at 0% 0%, var(--erp-card-glow), transparent 48%),
+      linear-gradient(
+        138deg,
+        rgba(255, 255, 255, 0.5) 0%,
+        rgba(255, 255, 255, 0.06) 46%,
+        transparent 74%
+      );
+  }
+
+  /* 卡片头部：分隔线柔化成半透明墨色 */
+  .el-card__header {
+    border-bottom-color: rgba(38, 51, 84, 0.1);
+  }
+}
+
+/* ---- 弹窗 / 确认框：桌面与平板是居中卡片形态，做玻璃 ---- */
+@media (min-width: 768px) {
+  html body .el-dialog {
+    background-color: var(--erp-glass-card-bg) !important;
+    border: 1px solid rgba(38, 51, 84, 0.12) !important;
+    border-radius: var(--erp-glass-card-radius) !important;
+    box-shadow: var(--erp-glass-card-shadow) !important;
+    backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+
+    .el-dialog__header {
+      border-bottom-color: rgba(38, 51, 84, 0.1);
+    }
+
+    /*
+     * ★ 去掉内容区顶部那条分隔线。
+     *   它来自 erp.scss 里 `.el-dialog__body { border-top: 1px solid … }`
+     *   （老式对话框的「标题栏 + 分隔线」设计）。
+     *   玻璃弹窗里标题和内容是一体的，这条线既多余又割裂。
+     */
+    .el-dialog__body {
+      border-top-color: transparent !important;
+    }
+
+    .el-dialog__footer {
+      border-top-color: rgba(38, 51, 84, 0.1);
+    }
+  }
+}
+
+/* 确认框（MessageBox）本身就是居中卡片，各宽度都做玻璃 */
+html body .el-message-box {
+  background-color: rgba(255, 255, 255, 0.72) !important;
+  border: 1px solid rgba(38, 51, 84, 0.12) !important;
+  border-radius: var(--erp-glass-card-radius) !important;
+  box-shadow: var(--erp-glass-card-shadow) !important;
+  backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+}
+
+/* ---- 下拉浮层：下拉框 / 下拉菜单 ----
+ *   ★ 已搬走 → src/styles/erp-popover.scss
+ *     以前是「全局覆写 html body .el-select-dropdown / .el-dropdown-menu」，
+ *     现在收敛成公共组件 ErpSelect / ErpDropdown 自带的 popper-class
+ *     「.erp-popover」下的样式 —— 组件以外的地方不再被副作用波及。
+ *     材质、令牌、踩坑说明全部搬过去了，这里只留一张指路牌。 */
+
+/* 不支持 backdrop-filter 的浏览器 → 回落成实心白底（绝不留透明） */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html body .el-card,
+  html body .el-message-box {
+    background-color: var(--erp-glass-card-bg-strong) !important;
+  }
+  @media (min-width: 768px) {
+    html body .el-dialog {
+      background-color: var(--erp-glass-card-bg-strong) !important;
+    }
+  }
+}
+
+/* 系统开启「减弱透明度」→ 同样回落实心 */
+@media (prefers-reduced-transparency: reduce) {
+  html body .el-card,
+  html body .el-message-box {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: var(--erp-glass-card-bg-strong) !important;
+  }
+  @media (min-width: 768px) {
+    html body .el-dialog {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      background-color: var(--erp-glass-card-bg-strong) !important;
+    }
+  }
+}
+
+/* ---- 表格：让玻璃卡片透出来 ----
+ *   Element 的表格行 / 表头默认是**实心白**（--el-table-tr-bg-color、
+ *   --el-table-header-bg-color），套在玻璃卡片里就是一块白板 ——
+ *   卡片是玻璃的、表格是实心的，看着像两张卡片叠在一起。
+ *   这里行背景用透明、表头用半透明白，玻璃才连成一片。
+ */
+html body .el-table {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: rgba(255, 255, 255, 0.45);
+  --el-table-border-color: rgba(38, 51, 84, 0.09);
+  background-color: transparent !important;
+
+  /* 表头：覆盖 erp.scss 里的实心 #f5f7fa */
+  th {
+    background-color: rgba(255, 255, 255, 0.45) !important;
+  }
+
+  td,
+  th {
+    border-bottom-color: rgba(38, 51, 84, 0.09) !important;
+  }
+
+  /* 表格自身那圈描边（EP 用 inner-wrapper 的伪元素画）*/
+  .el-table__inner-wrapper::before {
+    background-color: transparent !important;
+  }
+
+  /* ---- 固定列（左右 sticky 列）：必须挡住横向滚动过来的内容 ----
+   *   EP 2.x 的固定列是 `position: sticky`（类名 .el-table-fixed-column--left /
+   *   --right，末列再加 .is-last-column / .is-first-column 画分隔阴影）。
+   *   EP 给 sticky 单元格的是 `background: inherit`（继承 tr 的行底色），
+   *   而上面把行底色玻璃成了 transparent → 固定列透明 → 底下的字透上来重影。
+   *   这里给固定单元格一块「两层」的磨砂玻璃：高不透明底色负责挡字，
+   *   半透明色层（环境光 + 主题底色）负责上色。
+   *   ⚠️ 选择器必须比下面那条「斑马纹」规则更specific（多带 .el-table__cell）
+   *      —— 斑马纹那条带 !important，会把固定列的底色也抹成透明。
+   */
+  .el-table__header-wrapper thead tr th.el-table__cell.el-table-fixed-column--left,
+  .el-table__header-wrapper thead tr th.el-table__cell.el-table-fixed-column--right {
+    background-color: var(--erp-table-fixed-header-bg) !important;
+    /* ★ 环境光：与玻璃卡片同款（径向主题辉光 + 斜向高光）。
+       纯白底 + 玻璃渐变 = 一块死白；掺了主题底色的淡紫白 + 渐变 = 一块玻璃。 */
+    background-image: var(--erp-table-fixed-light) !important;
+  }
+
+  .el-table__body-wrapper tbody tr td.el-table__cell.el-table-fixed-column--left,
+  .el-table__body-wrapper tbody tr td.el-table__cell.el-table-fixed-column--right,
+  .el-table__footer-wrapper tfoot tr td.el-table__cell.el-table-fixed-column--left,
+  .el-table__footer-wrapper tfoot tr td.el-table__cell.el-table-fixed-column--right {
+    background-color: var(--erp-table-fixed-bg) !important;
+    background-image: var(--erp-table-fixed-light) !important;
+  }
+
+  /* 磨砂：把固定列背后（横向滚过来的）内容糊掉，避免半透明残留的字影 */
+  .el-table__header-wrapper thead tr th.el-table__cell.el-table-fixed-column--left,
+  .el-table__header-wrapper thead tr th.el-table__cell.el-table-fixed-column--right {
+    backdrop-filter: blur(var(--erp-table-fixed-header-blur));
+    -webkit-backdrop-filter: blur(var(--erp-table-fixed-header-blur));
+  }
+
+  .el-table__body-wrapper tbody tr td.el-table__cell.el-table-fixed-column--left,
+  .el-table__body-wrapper tbody tr td.el-table__cell.el-table-fixed-column--right {
+    backdrop-filter: blur(var(--erp-table-fixed-blur));
+    -webkit-backdrop-filter: blur(var(--erp-table-fixed-blur));
+  }
+
+  /* 行 hover：普通单元格用 EP 的高亮底色，固定列不能跟着变透明，
+     否则 hover 时底下的字又透上来 → 固定列单独用一档更实的磨砂底 */
+  .el-table__body-wrapper tbody tr:hover > td.el-table__cell.el-table-fixed-column--left,
+  .el-table__body-wrapper tbody tr:hover > td.el-table__cell.el-table-fixed-column--right {
+    background-color: var(--erp-table-fixed-bg-hover) !important;
+  }
+
+  /* 固定列与滚动区之间的分隔阴影（EP 默认 15% 黑，玻璃底上偏弱 → 加深一档）*/
+  --el-table-fixed-left-column: inset 10px 0 10px -10px rgb(38 51 84 / 22%);
+  --el-table-fixed-right-column: inset -10px 0 10px -10px rgb(38 51 84 / 22%);
+}
+
+/* 斑马纹：实心白底时看不出来，玻璃上会显出一道道隔行色带 —— 去掉，
+   行与行之间靠那条淡淡的边框线区分就够了。 */
+html body .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background-color: transparent !important;
+}
+
+/* ---- 下拉浮层的外壳 / 箭头 / 选项胶囊 ----
+ *   ★ 已搬走 → src/styles/erp-popover.scss
+ *     这一段以前是 `html body .el-select__popper` / `.el-dropdown-menu__item`
+ *     这种**全局覆写**，谁写一个原生 el-select 都会被波及。
+ *     现在收敛到公共组件 ErpSelect / ErpDropdown 自带的 popper-class
+ *     「.erp-popover」下面 —— 组件以外的地方不再有副作用。
+ *     材质、令牌、踩坑说明全部搬过去了。 */

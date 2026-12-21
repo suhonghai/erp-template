@@ -1,0 +1,38 @@
+# ★ HTTPS 模式 —— 容器内 nginx 直接终止 TLS（纯 docker，不需要宿主 nginx）
+#
+# 用法（跟基础编排叠加）：
+#   docker compose --env-file deploy/.env \
+#     -f deploy/docker-compose.release.yml \
+#     -f deploy/docker-compose.https.yml up -d
+#
+# ★ 为什么单独一个文件而不是改 docker-compose.release.yml：
+#   HTTPS 有两条互斥的路线 ——
+#     A. 宿主机 nginx 终止 TLS（server-init.sh 那条）→ 宿主占 80/443
+#     B. 容器内 nginx 终止 TLS（本文件）            → 宿主也占 80/443
+#   两条都要宿主的 80/443，同时开必然打架。用 override 文件隔开，
+#   一眼就能看出当前跑的是哪条路线。
+#
+# ★ 首次签发证书前，容器里还没有证书 —— 此时 web 会自动回退到 HTTP
+#   （31-nginx-conf.sh 检测不到证书文件就渲染 http 模板）。
+#   所以顺序是：① 先用 HTTP 起服务 ② certbot 签证书 ③ 重建 web 容器。
+#   本文件里的注释写明了 certbot 容器怎么用同一个 webroot。
+
+services:
+  web:
+    # ★ 443 映射。宿主 443 必须空闲 —— 若走路线 A（宿主 nginx）就别用这个文件。
+    ports:
+      - "${WEB_HTTPS_PORT:-443}:443"
+
+    environment:
+      # 证书在容器内的路径（下面 volumes 把 certbot/conf 挂到 /etc/letsencrypt）
+      ERP_SSL_CERT_PATH: /etc/letsencrypt/live/${ERP_SSL_DOMAIN}/fullchain.pem
+      ERP_SSL_KEY_PATH: /etc/letsencrypt/live/${ERP_SSL_DOMAIN}/privkey.pem
+      # nginx 的 server_name；没域名就用 _（按 IP 访问）
+      ERP_SSL_SERVER_NAME: ${ERP_SSL_SERVER_NAME:-_}
+
+    volumes:
+      # ★ certbot 签出来的证书（certbot 容器写的是 deploy/certbot/conf）
+      - ./certbot/conf:/etc/letsencrypt:ro
+      # ★ ACME webroot —— 必须和 certbot 容器看到的是**同一个宿主目录**，
+      #   否则 certbot 写入的 token nginx 读不到，HTTP-01 验证必然失败
+      - ./certbot/webroot:/var/www/certbot:ro

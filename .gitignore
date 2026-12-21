@@ -1,0 +1,47 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Node
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Java / Maven
+backend/**/target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# 环境配置（★ 绝不能进版本库）
+deploy/.env
+deploy/.env.*
+!deploy/.env.release.example
+*.env.local
+
+# 证书与私钥（★ 绝不能进版本库）
+deploy/certbot/conf/
+deploy/certbot/logs/
+deploy/certbot/webroot/
+*.pem
+*.key
+
+# 运行时
+*.log
+
+# 安全扫描
+# ★ .semgrep-baseline.json 是要提交进版本库的（存量的 Semgrep 发现），
+#   不要忽略它
+.semgrep-lint/
+
+# 测试与验收产物（★ 绝不能进版本库）
+#   验证截图、探针输出、浏览器驱动缓存 —— 都是开发过程的中间物，
+#   不该让 clone 的人下载。文档配图请放 docs/images/。
+test-results/
+playwright-report/
+blob-report/
+.playwright-mcp/
+docs/preview/
+verify-artifacts/

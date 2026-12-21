@@ -1,0 +1,243 @@
+/**
+ * @description 公共浮层的视觉层（下拉框 / 下拉菜单）
+ *
+ * ★ 这份文件是公共组件 **ErpSelect / ErpDropdown** 的唯一样式来源。
+ *
+ *   为什么要有这一层：
+ *     下拉框 / 下拉菜单不要用「Element 原生组件 + aurora.scss 里的全局 CSS 覆写」
+ *     —— 视觉上像玻璃，靠的却是 `html body .el-select-dropdown` 这种全局副作用。
+ *     后果：谁新写一个 el-select，样式跟不跟得上全靠「他知不知道有这段覆写」；
+ *     换主题时也只有走全局选择器的那几处会跟着变。
+ *     所以统一走「组件自带 popper-class="erp-popover" + 样式只挂在 .erp-popover 下」：
+ *       · 组件之外的 el-select / el-dropdown 一点不受影响（不再污染全站）；
+ *       · 所有色值走 CSS 变量 → 换主题自动跟随（见下方令牌）。
+ *
+ * ★ 令牌住在 src/styles/aurora.scss 的 :root 里（跟 --erp-popover-bg 放一起），
+ *   这一层只消费、不定义 —— 依赖方向单一（tokens → 视觉层）。
+ *
+ * ⚠️ 两条踩过的坑，改这里之前先看一眼：
+ *   1. 层叠上下文用 `z-index: 0`，**不要**用 `isolation: isolate` ——
+ *      后者会额外生成一个 Backdrop Root，backdrop-filter 就只能糊到
+ *      面板自己画的那层白底，面板后面的页面内容根本进不来 → 模糊等于没做。
+ *   2. backdrop-filter 在 Chromium 里按元素的**方形 border-box** 绘制，
+ *      不跟着 border-radius 走 → 面板四角外会露一圈方形模糊底色。
+ *      靠「底色够实（--erp-popover-bg 0.82）+ overflow: hidden 裁圆角」压住，
+ *      改完务必截图确认四角。
+ */
+
+/* ============================================================
+ * 1. popper 外壳复位
+ *    Element 的 .el-popper 自带 1px 边框 + 背景 + 投影，
+ *    里面那张玻璃面板又是自己的一圈边框和圆角 → 套出「两层圆角」。
+ *    外壳只留定位和箭头，形状由里面的面板决定。
+ *
+ * ⚠️ 为什么这里要带 `.el-popper`：
+ *    Element 2.14 会把 popper-class **同时**挂到浮层外壳和
+ *    `.el-select-dropdown` 面板上（见 components/select/src/select-dropdown.vue）。
+ *    只写 `.erp-popover` 的话，这条复位规则会连面板一起命中 ——
+ *    面板的底色 / 边框 / 投影会被抹掉（虽然下面 0,2,0 的面板规则能盖回来，
+ *    但那是「靠优先级碰运气」，不是设计）。
+ *    加上 `.el-popper` 就精确地只命中外壳。
+ * ============================================================ */
+
+.erp-popover.el-popper {
+  padding: 0 !important;
+  border: 0 !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+/* 箭头跟着面板走：边框和底色都用同一套令牌 */
+.erp-popover .el-popper__arrow::before {
+  border-color: var(--erp-popover-border) !important;
+  background-color: var(--erp-popover-bg) !important;
+}
+
+/* ============================================================
+ * 2. 面板本体（下拉框的 .el-select-dropdown / 下拉菜单的 .el-dropdown-menu）
+ *    材质跟 GlassPopover（components/GlassPopover.vue）保持一致：
+ *    --erp-popover-bg（比页面卡片更实一档）+ backdrop 模糊。
+ *
+ *    ★ 为什么底色是 0.82 而不是更透：
+ *      「透出白色」和「透出**可读的文字**」是两个维度。
+ *      底色太透时，浮层后面那行表格的邮箱文字会**整行透出来**，
+ *      跟面板里的选项文字叠在一起，谁都看不清。
+ *      所以底色要实，剩下那点「玻璃感」交给 backdrop-filter 的 blur + saturate。
+ * ============================================================ */
+
+.erp-popover .el-select-dropdown,
+.erp-popover .el-dropdown-menu {
+  position: relative;
+  /* ★ 用 z-index 而不是 isolation: isolate 建立层叠上下文（原因见文件头） */
+  z-index: 0;
+  box-sizing: border-box;
+  background-color: var(--erp-popover-bg) !important;
+  border: 1px solid var(--erp-popover-border) !important;
+  border-radius: var(--erp-popover-radius) !important;
+  box-shadow: var(--erp-glass-card-shadow) !important;
+  /* ★ 磨砂：把面板后面的表格文字糊成色块，糊到认不出字为止。
+     圆角由本层的 border-radius 裁（overflow: hidden，见下方规则）。 */
+  backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+
+  /* 环境光：跟卡片同款，让浮层有被照亮的层次 */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image:
+      radial-gradient(86% 116% at 0% 0%, var(--erp-card-glow), transparent 48%),
+      linear-gradient(
+        138deg,
+        rgba(255, 255, 255, 0.5) 0%,
+        rgba(255, 255, 255, 0.06) 46%,
+        transparent 74%
+      );
+  }
+}
+
+/*
+ * 圆角要真的把内容裁成圆角：
+ *   border-radius 只改形状，**不会裁剪子元素** ——
+ *   下拉项的 hover 背景是直角长方形，会直接盖到圆角外面去
+ *   （用户反馈「选中态是一个长方形，都超出弹窗了」）。
+ *   overflow: hidden 才会把 hover 背景裁在圆角里。
+ */
+.erp-popover .el-select-dropdown,
+.erp-popover .el-dropdown-menu {
+  overflow: hidden;
+}
+
+/* ============================================================
+ * 3. 下拉项 —— 内缩圆角淡染胶囊
+ *
+ *   ★ 为什么不是「主色实心 + 白字」：
+ *     在玻璃面板上那是一整条顶满面板宽度的饱和蓝长方形，
+ *     色块很硬，跟圆角玻璃的调性完全冲突。
+ *   ★ 为什么文字不用主色：
+ *     主色字压在主色淡底上，在绿色 / 金色主题下对比度根本不够。
+ *     所以：文字 = 深墨保证可读，品牌感交给**图标**（图标单独取主色）。
+ *   ★ 三处玻璃菜单从此不再分裂：
+ *     · 横向侧边栏浮层  styles/glass-popover.scss
+ *     · 头像菜单        components/GlassMenuList.vue
+ *     · 本文件（Element 下拉）
+ * ============================================================ */
+
+.erp-popover .el-dropdown-menu__item,
+.erp-popover .el-select-dropdown__item {
+  position: relative;
+  box-sizing: border-box;
+  margin: 0 8px;
+  border-radius: var(--erp-popover-item-radius);
+  color: var(--erp-popover-ink);
+  transition: background-color 0.2s ease, color 0.2s ease,
+    transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.erp-popover .el-dropdown-menu__item {
+  padding: 0 12px;
+}
+
+/* el-select 的选项右边要空出小勾的位置（Element 默认也留了 32px），
+ *   不然选项文字会跟小勾叠在一起。 */
+.erp-popover .el-select-dropdown__item {
+  padding: 0 32px 0 12px;
+}
+
+/* hover：主色淡染胶囊 + 深墨文字 + 极轻微右移和阴影 */
+.erp-popover .el-dropdown-menu__item:not(.is-disabled):hover,
+.erp-popover .el-select-dropdown__item:not(.is-disabled):hover,
+.erp-popover .el-select-dropdown__item.is-hovering {
+  background-color: var(--erp-popover-item-hover) !important;
+  color: var(--erp-popover-ink-strong) !important;
+  transform: translateX(2px);
+  box-shadow: 0 2px 8px var(--erp-popover-item-hover);
+}
+
+/* 图标：品牌色点缀（不跟随文字色） */
+.erp-popover .el-dropdown-menu__item:not(.is-disabled):hover .el-icon,
+.erp-popover .el-select-dropdown__item:not(.is-disabled):hover .el-icon,
+.erp-popover .el-select-dropdown__item.is-hovering .el-icon {
+  color: var(--el-color-primary);
+}
+
+/* ★ el-select 的当前选中项：不 hover 也要看得出「选中的是哪个」
+ *   - 类名是 .is-selected（Element 2.14 用 ns.is() 拼出来的）
+ *   - 底色沿用同一套主色淡染，文字加粗
+ *   - 右侧补一根小勾：Element 自带的那个 ::after 勾在这套按需引入的
+ *     theme-chalk 里并没有生效（实测 computed content = none），
+ *     所以这里自己画一个，并把 Element 可能残留的 background / mask
+ *     一并清掉，免得勾被 mask 裁掉。
+ *   - :not(.is-multiple) —— 多选模式下 Element 自带一个 SVG 勾，
+ *     别跟它叠成两个。 */
+.erp-popover .el-select-dropdown__item.is-selected {
+  background-color: var(--erp-popover-item-selected) !important;
+  color: var(--erp-popover-ink-strong) !important;
+  font-weight: 600;
+}
+
+.erp-popover .el-select-dropdown:not(.is-multiple) .el-select-dropdown__item.is-selected::after {
+  content: "✓";
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  background: none;
+  -webkit-mask: none;
+  mask: none;
+  color: var(--el-color-primary);
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+/* ---- 危险项（删除 / 退出等）----
+ *   跟 GlassMenuList 的 .gm-item.is-danger 同一套语言：
+ *   Element 的 #f56c6c 在白底上对比度只有 ~3:1，14px 文字不够读；
+ *   压深一档到 ~4.6:1，视觉上仍是危险色但看得清。 */
+.erp-popover .el-dropdown-menu__item.is-danger {
+  color: var(--erp-popover-danger) !important;
+}
+
+.erp-popover .el-dropdown-menu__item.is-danger:not(.is-disabled):hover {
+  background-color: rgba(212, 58, 58, 0.12) !important;
+  color: var(--erp-popover-danger) !important;
+}
+
+/* ---- 分隔线（ErpDropdown 的 divider 选项）---- */
+.erp-popover .erp-dropdown__divider {
+  height: 1px;
+  margin: 2px 12px;
+  background: rgba(38, 51, 84, 0.08);
+  list-style: none;
+}
+
+/* ============================================================
+ * 4. 回落分支
+ * ============================================================ */
+
+/* 不支持 backdrop-filter 的浏览器 → 回落成实心白底（绝不留透明） */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .erp-popover .el-select-dropdown,
+  .erp-popover .el-dropdown-menu {
+    background-color: var(--erp-glass-card-bg-strong) !important;
+  }
+}
+
+/* 系统开启「减弱透明度」→ 同样回落实心 */
+@media (prefers-reduced-transparency: reduce) {
+  .erp-popover .el-select-dropdown,
+  .erp-popover .el-dropdown-menu {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: var(--erp-glass-card-bg-strong) !important;
+  }
+}

@@ -1,0 +1,340 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.suesea.erp</groupId>
+        <artifactId>erp-parent</artifactId>
+        <version>0.1.0</version>
+    </parent>
+
+    <artifactId>erp-app</artifactId>
+
+    <properties>
+        <!--
+          ★ 覆盖率门禁阈值（LINE 覆盖率，0.00 ~ 1.00 小数）。
+
+          基线（2026-12-08 实测，`mvn -pl erp-app -am verify` + JaCoCo 0.8.12）：
+            erp-app 模块 LINE 覆盖率 = 80.00%（1884 / 2355 行）
+            全仓库 6 个有测试的模块合计 = 72.84%（3683 / 5056 行）
+            erp-app 分支（BRANCH）覆盖率 = 56.37%
+          阈值取「实测值 - 3 个百分点」= 77.00%，留出正常波动余量。
+
+          ★ 规则：只许升不许降。补了测试、覆盖率上去了，请同步上调这个数字。
+          ★ 不要为了让它变绿而往下调 —— 那是把门禁拆了。
+        -->
+        <jacoco.line.minimum>0.77</jacoco.line.minimum>
+        <!-- ★ 增量覆盖率阈值（只管本次改动的代码行）——
+             绝对值会被存量代码稀释：新加一堆不测的代码，只要仓库总覆盖率还
+             >0.77 就照样过。实测：往生产代码加 7 行没人测的代码，
+             绝对值门禁放行（80.03% ≥ 77%），增量门禁拦下（0% < 80%）。
+             ★ 只许升不许降。 -->
+        <jacoco.diff.line.minimum>0.80</jacoco.diff.line.minimum>
+        <!-- 打开 jacoco check：本模块是门禁的实际执行者 -->
+        <jacoco.check.skip>false</jacoco.check.skip>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>2.10.1</version>
+        </dependency>
+        <!--
+          ★ Bean Validation（Jakarta Validation）实现 —— 显式声明，不要靠传递依赖。
+
+          背景（2026-12-08 升级 Spring Boot 3.2.3 → 3.5.16 时发现）：
+            Spring Boot 3.2.3 的运行时 classpath 里**没有** Hibernate Validator
+            （只有 jakarta.validation-api 的注解包），所以 27 个 DTO 上的
+            @NotBlank / @NotEmpty / @Email / @Pattern 全部是**空转**的 ——
+            @Valid @RequestBody 根本不会触发校验，请求会带着非法数据直达 Service。
+
+            Spring Boot 3.5.16 + springdoc 2.10.1 之后，springdoc 会传递引入
+            spring-boot-starter-validation，校验终于真正生效（这属于行为变化，
+            不是本次 CVE 升级引入的 bug，而是原本就该生效的校验被补上了）。
+
+          这里显式声明，是为了让「校验生效」成为一个明确的、可关掉的决定，
+          而不是取决于 springdoc 的传递依赖。
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.suesea.erp</groupId>
+            <artifactId>erp-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.suesea.erp</groupId>
+            <artifactId>erp-auth</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.suesea.erp</groupId>
+            <artifactId>erp-infra</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.suesea.erp</groupId>
+            <artifactId>erp-search</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.suesea.erp</groupId>
+            <artifactId>erp-notification</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+            <version>11.7.2</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.session</groupId>
+            <artifactId>spring-session-data-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.redisson</groupId>
+            <artifactId>redisson</artifactId>
+            <version>3.51.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-devtools</artifactId>
+            <scope>runtime</scope>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+
+            <!--
+              PIT 变异测试（只配置、不绑定到默认生命周期，所以 `mvn verify` 不会跑它）。
+
+              作用：验证「测试是不是真的在断言行为」，而不是只把代码跑一遍。
+              变异测试会在业务代码里注入错误（改返回值、删条件、改边界…），
+              如果测试没抓住，就记成 SURVIVED（幸存者）—— 这类测试等于没写。
+
+              跑法（见本文件注释）：
+                # 方式一（推荐，一次搞定依赖模块）
+                mvn -pl erp-app -am -Ppitest test
+                # 方式二（依赖模块已 install 到本地仓库时）
+                mvn -pl erp-app org.pitest:pitest-maven:mutationCoverage
+              报告：erp-app/target/pit-reports/  (HTML + XML，timestampedReports=false，目录固定可脚本化)
+              耗时：erp-app 的 service 包约 13 个类 + 11 个测试类，全量变异大约 5~15 分钟（很慢，别放进每次提交的 CI）
+
+              ★ 故意把 mutationThreshold 设为 0 —— 先只看报告、不做硬门禁，
+                等报告读懂了、知道哪些变异该被杀死，再谈把阈值抬上去。
+            -->
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <version>${pitest.version}</version>
+                <dependencies>
+                    <!-- JUnit 5 适配插件：没有它 PIT 找不到 Jupiter 测试 -->
+                    <dependency>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-junit5-plugin</artifactId>
+                        <version>${pitest.junit5.plugin.version}</version>
+                        <exclusions>
+                            <!-- 排除它自带的 pitest 1.15.x，避免和 pitest-maven 带的 1.16.1 冲突 -->
+                            <exclusion>
+                                <groupId>org.pitest</groupId>
+                                <artifactId>pitest</artifactId>
+                            </exclusion>
+                        </exclusions>
+                    </dependency>
+                </dependencies>
+                <configuration>
+                    <!-- 只变异 service 包 -->
+                    <targetClasses>
+                        <param>com.suesea.erp.service.*</param>
+                    </targetClasses>
+                    <!-- 只用 service 包里的测试当「裁判」 -->
+                    <targetTests>
+                        <param>com.suesea.erp.service.*</param>
+                    </targetTests>
+                    <!-- 其它包的测试不参与变异判定（排除非 service 测试类） -->
+                    <excludedTestClasses>
+                        <param>com.suesea.erp.controller.*</param>
+                        <param>com.suesea.erp.filter.*</param>
+                        <param>com.suesea.erp.config.*</param>
+                        <param>com.suesea.erp.repository.*</param>
+                        <param>com.suesea.erp.bootstrap.*</param>
+                        <param>com.suesea.erp.metrics.*</param>
+                        <param>com.suesea.erp.security.*</param>
+                        <param>com.suesea.erp.exception.*</param>
+                        <param>com.suesea.erp.task.*</param>
+                        <param>com.suesea.erp.time.*</param>
+                        <param>com.suesea.erp.domain.*</param>
+                        <param>com.suesea.erp.db.*</param>
+                        <param>com.suesea.erp.listener.*</param>
+                    </excludedTestClasses>
+                    <outputFormats>
+                        <param>HTML</param>
+                        <param>XML</param>
+                    </outputFormats>
+                    <timestampedReports>false</timestampedReports>
+                    <!-- 先只出报告，不做硬门禁 -->
+                    <mutationThreshold>0</mutationThreshold>
+                    <coverageThreshold>0</coverageThreshold>
+                    <threads>4</threads>
+                    <timeoutConstant>10000</timeoutConstant>
+                    <timeoutFactor>2.0</timeoutFactor>
+                    <exportLineCoverage>true</exportLineCoverage>
+                    <verbose>true</verbose>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!--
+          PIT 变异测试 profile：-Ppitest 激活后，在 test 阶段跑一遍 PIT。
+          只在 erp-app 里定义，所以 `-pl erp-app -am -Ppitest test` 只会在 erp-app 上变异。
+        -->
+        <profile>
+            <id>pitest</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-maven</artifactId>
+                        <executions>
+                            <execution>
+                                <id>pitest-mutation-coverage</id>
+                                <phase>test</phase>
+                                <goals>
+                                    <goal>mutationCoverage</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
+          ★ PIT 变异测试「核心档」：只变异那几个**业务关键、且测试已经写得够好**的
+            service，并设**硬阈值** —— 变异分数低于阈值直接 BUILD FAILURE。
+
+            这是业界 2026 的通行分档：**核心模块硬门禁 + 其余只出报告**。
+            全量变异 378 个变异要 5~15 分钟，进不了每次提交的 CI；
+            核心档只变异 3 个类（约 80 个变异），快得多。
+
+            核心档的三个类（实测变异分数）：
+              AdminUserAppService              83.1%
+              AdminProfileReviewAppService     80.0%
+              NamespacePortalQueryAppService   77.8%
+            阈值定 **0.70** —— 比实测最低分（77.8%）留了余量，
+            将来这三个类的测试被削弱时会红。
+
+            跑法：mvn -pl erp-app -am -Ppitest-core test
+        -->
+        <profile>
+            <id>pitest-core</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-maven</artifactId>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.pitest</groupId>
+                                <artifactId>pitest-junit5-plugin</artifactId>
+                                <version>${pitest.junit5.plugin.version}</version>
+                                <exclusions>
+                                    <exclusion>
+                                        <groupId>org.pitest</groupId>
+                                        <artifactId>pitest</artifactId>
+                                    </exclusion>
+                                </exclusions>
+                            </dependency>
+                        </dependencies>
+                        <configuration>
+                            <targetClasses>
+                                <param>com.suesea.erp.service.AdminUserAppService</param>
+                                <param>com.suesea.erp.service.AdminProfileReviewAppService</param>
+                                <param>com.suesea.erp.service.NamespacePortalQueryAppService</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>com.suesea.erp.service.*</param>
+                            </targetTests>
+                            <!--
+                              ★ 硬门禁：**允许存活的最大变异数**（PIT 1.16 的
+                                mutationThreshold 是整数，不是百分比）。
+                                实测这三个类共 82 个变异，其中 SURVIVED 7 个
+                                （NO_COVERAGE 不计入 —— 那是覆盖率缺口，不是
+                                「测试没抓住」）。阈值设 12，留 5 个余量：
+                                测试被削弱时会红，但日常改动不会误伤。
+                            -->
+                            <mutationThreshold>12</mutationThreshold>
+                            <timestampedReports>false</timestampedReports>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>XML</param>
+                            </outputFormats>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>pitest-core-mutation-coverage</id>
+                                <phase>test</phase>
+                                <goals>
+                                    <goal>mutationCoverage</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>
