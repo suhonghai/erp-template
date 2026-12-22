@@ -36,6 +36,31 @@ const isSilentApi = (url: any) =>
   typeof url === "string" && url.indexOf("/v1/auth/logout") !== -1;
 
 /**
+ * @description 会话过期：统一出口 —— 只弹一条中文提示、只跳一次登录页。
+ *
+ * ★ 为什么要单独抽一个函数：
+ *   一次 `GET /api/v1/auth/me` 返回 401 会依次穿过三层（请求拦截器 / store /
+ *   路由守卫），每层都弹一次提示；并发 401 更会弹一串。
+ *   这里用 user store 里的 `relogining` 标志位做去重：
+ *   第一个 401 进来就置位，后面的直接返回 —— 不重复弹提示、不重复 router.replace。
+ * ★ 文案**不透传后端 msg**：后端给的是英文 "Session expired"。
+ */
+const handleSessionExpired = () => {
+  const userStore = useUserStore();
+  // ★ 并发 401：已经处理过了就直接返回（不弹提示、不清态、不跳转）
+  if (userStore.relogining) return;
+  userStore.relogining = true;
+  ElMessage.error("登录已过期，请重新登录");
+  // ★ 后端是 Session 鉴权，401 表示会话已失效，
+  //   清掉本地登录标记并回到登录页（不要用整页 reload）
+  // ★ 清登录态走 Pinia action：useUserStore().resetAccessToken()
+  userStore.resetAccessToken();
+  if (loginInterception) {
+    router.replace({ path: "/login" }).catch(() => {});
+  }
+};
+
+/**
  * @description 处理code异常
  * @param code 业务状态码
  * @param msg 提示信息
@@ -48,15 +73,10 @@ const handleCode = (code: any, msg: any, url: any) => {
   const isLogin = isLoginApi(url);
   switch (code) {
     case invalidCode:
-      if (!isLogin) ElMessage.error(msg || `后端接口${code}异常`);
+      // ★ 登录接口的 401 是「账号密码错」，不是「会话过期」，交给登录页处理
       if (isLogin) break;
-      // ★ 后端是 Session 鉴权，401 表示会话已失效，
-      // 清掉本地登录标记并回到登录页（不要用整页 reload）
-      // ★ 清登录态走 Pinia action：useUserStore().resetAccessToken()
-      useUserStore().resetAccessToken();
-      if (loginInterception) {
-        router.replace({ path: "/login" }).catch(() => {});
-      }
+      // ★ 401 = 会话已失效 → 走统一出口（中文提示 + 只跳一次）
+      handleSessionExpired();
       break;
     case noPermissionCode:
       router.push({ path: "/401" }).catch(() => {});
@@ -293,6 +313,14 @@ instance.interceptors.response.use(
       }
       return Promise.reject(error);
     } else {
+      // ★ 401 且响应体为空（后端没回 JSON）时，也要走「会话过期」统一出口，
+      //   否则这里会弹一条「后端接口未知异常」，和拦截器那条重复。
+      //   ★ 登录接口不走这里 —— 它要继续往下走，把失败原因存给登录页。
+      if (errorStatus === 401 && !isLoginApi(config && config.url)) {
+        handleSessionExpired();
+        return Promise.reject(error);
+      }
+
       let errorMsg = "后端接口未知异常";
 
       if (message) {

@@ -148,7 +148,7 @@
 /**
  * ★ 个人中心 —— 基本信息 + 修改密码
  */
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { useUserStore } from "@/stores/user";
@@ -167,6 +167,10 @@ defineOptions({
 
 const router = useRouter();
 const userStore = useUserStore();
+// ★ 这里**不再**在 onMounted 里单独调 userStore.getUserInfo()：
+//   /profile 是异步路由，路由守卫（config/permission.ts）放行前一定会先调
+//   getUserInfo()，把 userInfo / permissions 都写进 store。
+//   页面再调一次就是重复请求 —— 会话过期时还会多弹一条提示。
 
 /* ★ 窄屏时表单标签收窄，否则「当前密码」这类标签会把输入框挤到没法用 */
 const { isPhone } = useViewport();
@@ -257,13 +261,6 @@ const handleSubmit = async () => {
     submitting.value = false;
   }
 };
-
-onMounted(() => {
-  // 若 store 里还没有用户信息，主动拉一次（直接进本页时可能没走过路由守卫）
-  if (!userStore.userInfo) {
-    userStore.getUserInfo();
-  }
-});
 </script>
 
 <style lang="scss" scoped>

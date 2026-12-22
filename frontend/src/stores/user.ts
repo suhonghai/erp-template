@@ -95,6 +95,15 @@ export interface UserState {
   permissionCodes: string[]
   /** ★ 后端 /v1/auth/me 的原始返回，供页面显示姓名/邮箱/角色 */
   userInfo: UserInfo | null
+  /**
+   * ★ 会话过期标志位：请求拦截器（utils/request.ts）置位，登录成功后复位。
+   *
+   *   作用是给 401 去重 —— 一次 401 会穿过「拦截器 / store / 路由守卫」三层，
+   *   并发 401 更是会弹一串提示；这里保证只弹一次、只跳一次登录页。
+   *   放在 store 里而不是 request.ts 的模块作用域，是为了让「登录成功」这个
+   *   复位动作和「置位」动作在同一处（login action），不用做循环 import。
+   */
+  relogining: boolean
 }
 
 export const useUserStore = defineStore('user', {
@@ -105,6 +114,7 @@ export const useUserStore = defineStore('user', {
     permissions: [],
     permissionCodes: [],
     userInfo: null,
+    relogining: false,
   }),
 
   /**
@@ -169,6 +179,9 @@ export const useUserStore = defineStore('user', {
       }
       // 后端不返回 token：登录成功即代表 SESSION cookie 已经建立
       this.setAccessToken(SESSION_TOKEN)
+      // ★ 复位「会话过期」标志位：上一次会话过期时置过位，
+      //   不复位的话下一次会话过期就不会再弹提示、也不会跳登录页了。
+      this.relogining = false
       const hour = new Date().getHours()
       const thisTime =
         hour < 8
@@ -222,8 +235,10 @@ export const useUserStore = defineStore('user', {
         this.setAvatar(avatar)
         return permissions
       } catch (error) {
+        // ★ 这里**不弹提示**：会话过期时提示已由请求拦截器统一弹过一条
+        //   （utils/request.ts → handleSessionExpired），
+        //   store 再弹一次就会出现两条提示。只留 console 便于排查。
         console.error('获取用户信息失败:', safeErrorText(error))
-        ElMessage.error('获取用户信息失败，请重新登录')
         return false
       }
     },

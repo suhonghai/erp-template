@@ -13,6 +13,7 @@ import { useUserStore } from "@/stores/user";
 import { useRoutesStore } from "@/stores/routes";
 import { getUserMenu } from "@/api/menu";
 import ErpProgress from "nprogress";
+import { ElMessage } from "element-plus";
 import "nprogress/nprogress.css";
 import getPageTitle from "@/utils/pageTitle";
 import {
@@ -22,7 +23,6 @@ import {
   recordRoute,
   routesWhiteList,
 } from "@/config";
-import { ElMessage } from "element-plus";
 
 ErpProgress.configure({
   easing: "ease",
@@ -124,7 +124,13 @@ router.beforeEach(async (to, from) => {
           } else {
             permissions = await userStore.getUserInfo();
             if (!permissions) {
-              throw new Error("获取用户权限失败");
+              // ★ 静默失败：会话过期时提示已由请求拦截器统一弹过一条
+              //   （utils/request.ts → handleSessionExpired），
+              //   这里再 throw / 再弹一次就会变成两条提示。
+              //   直接清登录态 + 回登录页（不能 throw —— 抛出去会被下面的 catch 接住再弹一次）。
+              userStore.resetAccessToken();
+              if (progressBar) ErpProgress.done();
+              return `/login?redirect=${to.path}`;
             }
           }
 
@@ -164,10 +170,17 @@ router.beforeEach(async (to, from) => {
           //   这次就能匹配到真正的页面路由了。
           return { ...to, replace: true };
         } catch (error: any) {
-          // ★ 只打字符串：守卫失败时还要继续做「提示 + 清登录态 + 回登录页」，
+          // ★ 只打字符串：守卫失败时还要继续做「清登录态 + 回登录页」，
           //   绝不能让一条 console 调用（可能被浏览器扩展打断）把这段收尾吃掉。
+          // ★ 这里**不再弹提示**：会话过期时请求拦截器已经弹过「登录已过期，请重新登录」，
+          //   再弹一次就变成两条提示了。
           console.error("路由守卫错误:", safeErrorText(error));
-          ElMessage.error(error?.message || "发生错误，请重新登录");
+          // ★ 但**非会话过期**的守卫异常（动态路由生成失败之类）必须让用户看见原因 ——
+          //   静默把人送回登录页会让人一头雾水。`relogining` 为 true 说明这次失败
+          //   的根因就是会话过期（提示已由拦截器弹过），这时才静默。
+          if (!userStore.relogining) {
+            ElMessage.error(error?.message || "页面加载失败，请重试");
+          }
           userStore.resetAccessToken();
           if (progressBar) ErpProgress.done();
           return `/login?redirect=${to.path}`;
