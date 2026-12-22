@@ -316,10 +316,44 @@ const logout = async () => {
   }
 }
 
-// 响应式设计
+/*
+ * ★ 手机端（≤768px）：顶栏头像圆太大
+ *
+ *   顶栏行高只有 52px，而头像圆实测 44px（40px 内容 + 2px 描边，
+ *   而且 .user-avatar 是 content-box）—— 圆几乎占满整条顶栏，
+ *   看着像顶栏被撑成了一条厚带子。
+ *
+ *   做法：**视觉小、可点区大**
+ *     ① .user-avatar 只负责「看得见的那个圆」→ 缩到 34px（≤36px）；
+ *     ② 外层 .avatar-container 用 min-height + padding 撑出 44px 的热区，
+ *        手指照样按得准，但视觉上不占地方。
+ *
+ *   ★ 选择器必须**嵌套在 .avatar-container 里面**：
+ *     上面的基础规则是 `.avatar-container .avatar-wrapper .user-avatar`，
+ *     直接写平级 `.user-avatar` 权重不够，压不住（实测没生效）。
+ *   ★ mobile.scss 里有一条**全局**规则
+ *     `.avatar-container { padding: 2px 4px !important }`（≤767px），
+ *     会把这里的内边距顶掉 —— 所以下面的 padding 必须带 !important。
+ *   ★ 别动 .user-avatar 里的 svg/img 尺寸（那是头像图片，不是图标）。
+ */
 @media (max-width: 768px) {
   .avatar-container {
-    padding: 6px 8px;
+    /* 热区：44px 高（= 手指下限），padding 只把圆撑到上下留白 */
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 5px 6px !important;
+
+    .avatar-wrapper {
+      margin-right: 6px;
+
+      /* 视觉圆：34px 直径（border-box，含 2px 描边） */
+      .user-avatar {
+        box-sizing: border-box;
+        width: 34px;
+        height: 34px;
+        font-size: 14px;
+      }
+    }
 
     .user-info {
       display: none;

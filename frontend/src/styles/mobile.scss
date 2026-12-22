@@ -238,10 +238,31 @@
     min-width: 0;
   }
 
-  /* 表格的下拉菜单项也要够高 */
+  /*
+   * ★ 下拉菜单项：视觉 36px，热区仍 44px
+   *
+   *   之前是 min-height/line-height 直接给 44px —— 手指是点得准了，
+   *   但四个菜单项排下来面板高达 200px，一屏被吃掉一大块，
+   *   项与项之间空得像分了四段（用户反馈「间距太大」）。
+   *
+   *   做法和顶栏头像、标签胶囊一致：**视觉小、可点区大**
+   *     ① li 本身降到 36px（视觉紧凑）；
+   *     ② li::after 透明外扩 4px，把点击热区撑回 44px。
+   *   li 有 overflow 可见，伪元素能正常溢出，不影响面板裁剪。
+   */
   .el-dropdown-menu__item {
-    min-height: 44px;
-    line-height: 44px;
+    min-height: 36px;
+    line-height: 36px;
+    position: relative;
+
+    &::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -4px;
+      bottom: -4px;
+    }
   }
 
   /*

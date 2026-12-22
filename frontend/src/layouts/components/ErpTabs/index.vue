@@ -22,7 +22,14 @@
       </el-tab-pane>
     </el-tabs>
 
-    <erp-dropdown @command="handleCommand">
+    <!--
+      ★ placement 用 bottom-end（不是默认的 bottom-start）：
+        触发器在标签栏最右端，bottom-start 会让面板右缘正好贴死视口右缘，
+        12px 的右下圆角被视口切掉，看上去就是「直角的方块」，
+        跟面板自己另一侧的圆角对不齐（用户反馈过）。
+        bottom-end 让面板右缘对齐触发器右缘，往左收进视口内，圆角完整。
+    -->
+    <erp-dropdown placement="bottom-end" @command="handleCommand">
       <!--
         ★ 触发器不能折行：
           窄屏（393px）下标签栏本来就挤，「更多操作」被折成两行
@@ -602,14 +609,119 @@ export default {
 @media (max-width: 767px) {
   .tabs-container {
     .tabs-content {
+      /*
+       * ★ 手机端标签胶囊压扁：视觉 32px，热区仍 44px
+       *
+       *   标签本体（.el-tabs__item）保持 44px 高 —— 它是**可点区**，
+       *   手指下限不能降。
+       *   真正「看得见的胶囊」是它里面的 ::after 伪元素，
+       *   这里把它从 44px 缩到 32px，并垂直居中。
+       *   → 视觉矮了，但按得到的还是 44px。
+       *
+       *   ⚠️ 必须用 ::after 而不是直接改 item 的 height：
+       *      item 一改矮，热区也跟着没了。
+       */
       :deep(.el-tabs__header .el-tabs__item) {
         padding: 0 8px;
         margin-right: 4px;
+        /* item 本身透明，胶囊交给 ::after 画 */
+        border-color: transparent;
+        background: transparent;
+        /*
+         * ★ 必须把 item 上的 backdrop-filter 关掉：
+         *   基础规则给 item 加了 `backdrop-filter: blur(10px)`，
+         *   而 item 有 border-radius → 模糊区是一个 44px 高的圆角块。
+         *   item 背景一透明，这块模糊就直接露出标签栏的白色玻璃底，
+         *   在绿色胶囊后面糊出一坨白边（用户反馈「tab 后面有白色的背景」）。
+         *   玻璃效果挪到下面的 ::after 胶囊上，尺寸就跟着胶囊走了。
+         */
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+
+        /* 看得见的胶囊：32px 高，垂直居中 */
+        &::after {
+          content: "";
+          position: absolute;
+          left: 0;
+          right: 0;
+          top: 50%;
+          height: 32px;
+          transform: translateY(-50%);
+          box-sizing: border-box;
+          border: 1px solid $base-color-default;
+          border-radius: 10px;
+          background: transparent;
+          backdrop-filter: blur(10px);
+          -webkit-backdrop-filter: blur(10px);
+          pointer-events: none;
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 扫光也要跟着压扁，否则会溢出胶囊 */
+        &::before {
+          top: 50%;
+          height: 32px;
+          transform: translateY(-50%);
+        }
+
+        &:hover {
+          /* 原规则会把整个 44px 的 item 涂满 —— 手机端只涂 32px 的胶囊 */
+          background: transparent;
+          border-color: transparent;
+        }
+
+        &:hover::after {
+          background: $base-color-default;
+          border-color: $base-color-default;
+        }
+
+        &.is-active {
+          background: transparent;
+          /* 基础规则的 .is-active 特异性更高（多了 .is-active），
+             必须在这里显式把边框也清掉，否则 44px 的 item 会套一圈蓝框 */
+          border-color: transparent;
+
+          &::after {
+            background: $base-color-default;
+            border-color: $base-color-default;
+          }
+        }
+
+        /* 文字和关闭按钮压在胶囊之上 */
+        > span,
+        .is-icon-close {
+          position: relative;
+          z-index: 1;
+        }
       }
 
       /* 手机上去掉标签前的图标 */
       :deep(.el-tabs__header .el-tabs__item .tab-icon) {
         display: none !important;
+      }
+    }
+
+    /*
+     * ★ 「更多操作」触发器同样压扁：视觉 32px，热区仍 44px
+     *
+     *   和标签胶囊一个道理 —— 元素本体 44px 是热区（手指下限），
+     *   但视觉上只占 32px。
+     *   这里用 ::after 往上往下各扩 6px，把点击热区撑回 44px，
+     *   透明、无背景，所以看不出多出来的那圈。
+     */
+    .tabs-more-trigger {
+      position: relative;
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 10px;
+
+      &::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: -6px;
+        bottom: -6px;
       }
     }
   }
