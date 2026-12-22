@@ -131,11 +131,21 @@
 .erp-popover .el-select-dropdown__item {
   position: relative;
   box-sizing: border-box;
-  margin: 0 8px;
+  margin: 0 8px 4px;
   border-radius: var(--erp-popover-item-radius);
   color: var(--erp-popover-ink);
   transition: background-color 0.2s ease, color 0.2s ease,
     transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* ★ 相邻项之间要留缝（margin 底部 4px）：
+ *   之前 margin 是 0 8px（上下都为 0），Element 原生 item 又是 34px 定高、
+ *   没有自身间距 → 相邻两项的淡染底色直接连成一块，
+ *   选中项和悬停项粘在一起分不清。
+ *   末项不留多余的底部间距，否则面板底部会多出一条空隙。 */
+.erp-popover .el-dropdown-menu__item:last-child,
+.erp-popover .el-select-dropdown__item:last-child {
+  margin-bottom: 0;
 }
 
 .erp-popover .el-dropdown-menu__item {
