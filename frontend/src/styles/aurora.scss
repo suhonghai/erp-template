@@ -571,6 +571,10 @@ html body .el-drawer:not(.erp-theme-drawer) {
   }
 
   .el-drawer__header {
+    /* ★ Element 默认 padding-bottom: 0 —— 标题和关闭按钮会比头部中线偏下；
+       这里改成上下对称内边距，垂直居中；margin-bottom 归零，由 body 自己的 padding 间距 */
+    padding: var(--el-drawer-padding-primary, 20px);
+    margin-bottom: 0;
     border-bottom: 1px solid rgba(38, 51, 84, 0.1);
     color: var(--erp-popover-ink-strong);
   }

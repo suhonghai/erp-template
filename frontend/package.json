@@ -40,6 +40,7 @@
     "jsencrypt": "^3.5.4",
     "lodash": "^4.18.1",
     "lodash-es": "^4.18.1",
+    "matter-js": "^0.20.0",
     "mitt": "^3.0.1",
     "nprogress": "^0.2.0",
     "pinia": "^4.1.0",
@@ -52,6 +53,7 @@
   },
   "devDependencies": {
     "@types/lodash": "^4.17.28",
+    "@types/matter-js": "^0.20.2",
     "@types/node": "^22.20.7",
     "@types/nprogress": "^0.2.3",
     "@types/qs": "^6.15.1",

@@ -473,16 +473,10 @@
           <div class="menu-drawer__title">
             已选菜单（{{ selectedMenus.length }}）
           </div>
-          <div v-if="!selectedMenus.length" class="menu-drawer__empty">暂未选择</div>
-          <el-tag
-            v-for="item in selectedMenus"
-            :key="item.id"
-            class="menu-drawer__tag"
-            size="small"
-            type="success"
-          >
-            {{ item.menuName }}
-          </el-tag>
+          <!-- ★ 物理掉落：已选菜单标签从上方掉下来，互相碰撞堆在底部，可拖拽 -->
+          <physics-drop :tags="selectedMenuTags" class="menu-drawer__drop">
+            <template #empty>暂未选择</template>
+          </physics-drop>
         </div>
       </div>
       <template #footer>
@@ -510,6 +504,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { ElMessage, ElMessageBox } from "element-plus";
 import { ArrowDown, Delete, MoreFilled, Plus, Search } from "@element-plus/icons-vue";
 import CrudTable from "@/components/erp/CrudTable.vue";
+import PhysicsDrop from "@/components/erp/PhysicsDrop.vue";
 import SearchForm from "@/components/erp/SearchForm.vue";
 import ExcelExportButton from "@/components/erp/ExcelExportButton.vue";
 import ErpDropdown from "@/components/erp/ErpDropdown.vue";
@@ -529,6 +524,7 @@ import { useViewport } from "@/components/erp/useViewport";
 import { STATUS_OPTIONS } from "../constants";
 import type { CrudColumn, SearchField } from "@/components/erp/types";
 import type { PermissionItem, RoleItem } from "@/api/role";
+import type { PhysicsTag } from "@/components/erp/PhysicsDrop.vue";
 
 defineOptions({
   name: "SystemRole",
@@ -1155,6 +1151,50 @@ const selectedMenus = ref<any[]>([]);
 /** 当前角色是超级管理员 → 菜单抽屉只读 */
 const menuIsSuperAdmin = computed(() => isSuperAdmin(currentRole.value));
 
+/**
+ * ★ 已选菜单 → 物理掉落标签
+ *   颜色全部走主题 CSS 变量（--el-color-*），切换主题自动跟着变。
+ */
+const MENU_DROP_COLORS = [
+  "var(--el-color-primary)",
+  "var(--el-color-warning)",
+  "var(--el-color-danger)",
+  "var(--el-color-success)",
+  "var(--el-color-info)",
+  "var(--el-color-primary-dark-2)",
+];
+
+/**
+ * ★ 物理舞台只放得下约 18 个标签（右栏 220×400px）：
+ *   生产环境菜单可能几百个，全部生成 DOM + Matter 刚体会卡顿且堆不下，
+ *   所以超过上限时只展示前 17 个 + 一个「+N」提示标签；
+ *   完整数量看标题「已选菜单（N）」，具体勾选状态看左侧菜单树。
+ */
+const MAX_DROP_TAGS = 18;
+
+const selectedMenuTags = computed<PhysicsTag[]>(() => {
+  const menus = selectedMenus.value;
+  const truncated = menus.length > MAX_DROP_TAGS;
+  const visible = truncated ? menus.slice(0, MAX_DROP_TAGS - 1) : menus;
+  const tags: PhysicsTag[] = visible.map((menu, index) => ({
+    key: menu.id,
+    label: String(menu.menuName ?? ""),
+    bg: MENU_DROP_COLORS[index % MENU_DROP_COLORS.length],
+    fg: "#ffffff",
+    round: String(menu.menuName ?? "").length <= 2,
+  }));
+  if (truncated) {
+    tags.push({
+      key: "__more__",
+      label: `+${menus.length - visible.length}`,
+      bg: "var(--el-color-info)",
+      fg: "#ffffff",
+      round: false,
+    });
+  }
+  return tags;
+});
+
 /** el-tree 配置：超级管理员时禁用所有复选框（只读展示） */
 const menuTreeProps = computed(() => ({
   label: "menuName",
@@ -1514,11 +1554,30 @@ onMounted(fetchList);
   }
 
   &__selected {
-    flex: 0 0 200px;
+    flex: 0 0 220px;
     max-height: 60vh;
-    overflow: auto;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
     padding-left: 16px;
     border-left: 1px solid rgba(38, 51, 84, 0.1);
+  }
+
+  /* ★ Physics Drop 舞台：占满右栏剩余高度，标签在里面碰撞堆叠 */
+  &__drop {
+    flex: 1 1 auto;
+    height: 400px;
+    min-height: 240px;
+    border: 1px solid var(--erp-popover-border);
+    border-radius: 14px;
+    background-color: var(--erp-glass-card-bg);
+    box-shadow: inset 0 1px 0 var(--erp-glass-card-edge);
+    /* 右栏只有 220px 宽，标签按容器收紧（默认 56/20/92），后续菜单多也堆得下 */
+    --pd-pill-h: 36px;
+    --pd-pill-px: 14px;
+    --pd-pill-font: 13px;
+    --pd-round-size: 52px;
+    --pd-round-font: 12px;
   }
 
   &__title {
@@ -1629,11 +1688,17 @@ onMounted(fetchList);
     &__selected {
       flex: none;
       width: 100%;
-      max-height: 30vh;
+      max-height: none;
+      overflow: visible;
       padding-left: 0;
       padding-top: 12px;
       border-left: none;
       border-top: 1px solid rgba(38, 51, 84, 0.1);
+    }
+
+    &__drop {
+      height: 280px;
+      min-height: 220px;
     }
   }
 }
