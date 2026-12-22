@@ -135,16 +135,18 @@ router.beforeEach(async (to, from) => {
           }
 
           let accessRoutes: any[] = [];
-          // ★ 后端驱动路由：优先用后端下发的菜单树生成路由；
-          //   拉不到 / 为空 / 生成不出来 → 回退到前端静态 asyncRoutes（不白屏）
+          // ★ 后端驱动路由：优先用后端下发的菜单树生成路由。
+          //   后端没配置菜单 / 当前用户没有菜单授权（空数组）或菜单接口不可用（null）时，
+          //   只展示所有登录用户都能访问的公共页面（首页、个人中心），
+          //   绝不回退到全量后台菜单（否则新建的 USER 用户会看到所有管理页）。
           const menuTree = await fetchUserMenuTree();
           if (menuTree && menuTree.length) {
             accessRoutes = await routesStore.setRoutesFromMenu(menuTree);
-          }
-          if (!Array.isArray(accessRoutes) || !accessRoutes.length) {
-            console.warn("后端菜单为空或不可用，回退到前端静态路由");
-            accessRoutes = await routesStore.setAllRoutes();
-            // 极端兜底：静态路由也一个都没生成时，再按权限试一次
+          } else {
+            if (menuTree === null) {
+              console.warn("后端菜单接口不可用，仅加载公共页面");
+            }
+            accessRoutes = await routesStore.setPublicRoutes();
             if (
               (!Array.isArray(accessRoutes) || !accessRoutes.length) &&
               authentication === "intelligence"

@@ -27,6 +27,12 @@ export interface RoutesState {
 }
 
 /**
+ * ★ 公共页面：所有登录用户都能访问，不依赖后端菜单 / 角色权限配置。
+ *   目前是：首页（/）、个人中心（/profile，隐藏在侧边栏，通过头像入口进入）。
+ */
+const PUBLIC_ROUTE_PATHS = ["/", "/profile"];
+
+/**
  * @description 在路由树里查找某个 path 的路由（含子路由）
  * @param routes 路由树
  * @param path 目标路径
@@ -112,6 +118,19 @@ export const useRoutesStore = defineStore('routes', {
       )
       this.routes = constantRoutes.concat(accessedRoutes)
       return accessedRoutes
+    },
+
+    /**
+     * ★ 公共页面路由：后端没有给当前用户配置任何菜单 / 权限时使用。
+     *   只放行首页、个人中心这类无需权限的页面，绝不回退到全量后台菜单。
+     * @returns 公共页面路由数组
+     */
+    async setPublicRoutes(): Promise<RouteItem[]> {
+      const publicRoutes = filterAsyncRoutes(asyncRoutes, []).filter(
+        (route: RouteItem) => PUBLIC_ROUTE_PATHS.includes(route.path)
+      );
+      this.routes = constantRoutes.concat(publicRoutes);
+      return publicRoutes;
     },
 
     /**

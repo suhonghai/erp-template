@@ -82,8 +82,10 @@ const avatar = computed(
   () => userStore.avatar || userStore.userInfo?.avatarUrl || ""
 );
 const username = computed(() => userStore.username);
+// 退出登录等待后端清理 cookie 期间，保留离开前的显示名，避免头像区闪成账号 id /「用户」
+const logoutName = ref("");
 const displayName = computed(
-  () => userStore.userInfo?.displayName || userStore.username || "用户"
+  () => logoutName.value || userStore.userInfo?.displayName || "用户"
 );
 const email = computed(
   () => userStore.userInfo?.email || "未绑定邮箱"
@@ -141,21 +143,20 @@ const personalCenter = () => {
 };
 
 const logout = async () => {
-  // ★ 顺序很重要：
-  //   1) 先**同步**清掉本地登录态 —— 否则路由守卫看到 accessToken 还在，
-  //      会把 /login 又弹回首页（用户看到的就是「点了没反应」）；
-  //   2) 重置动态路由；
-  //   3) ★ 等后端登出接口返回再跳转 —— 后端要靠这个请求清掉 SESSION cookie
-  //      （cookie 是 HttpOnly，前端删不掉）。如果先跳转再发请求，
-  //      组件卸载会中断请求，cookie 清不掉 → 登录页请求验证码会带失效 cookie → 401。
-  //      本地这个请求通常 100ms 内完成，比整页 reload（2 秒+）快得多。
+  // ★ 立即跳登录页，不等后端登出接口：
+  //   1) 先同步清掉本地登录态（否则守卫会把 /login 弹回首页）
+  //   2) 登出请求并行发出 —— 它是模块级 axios 请求，不会因为组件卸载/SPA 跳转被中断；
+  //      后端靠它清掉 HttpOnly 的 SESSION cookie
+  //   3) 立刻 router.push("/login")，不再等接口返回（以前等待 + 失败重试会慢 ~1s）
+  logoutName.value = displayName.value;
   userStore.resetAccessToken();
-  await resetRouter();
-  await userStore.logout().catch(() => {
+  const logoutTask = userStore.logout().catch(() => {
     /* 后端登出失败无所谓，本地登录态已经清了 */
   });
+  resetRouter();
   const target = recordRoute ? `/login?redirect=${route.fullPath}` : "/login";
-  await router.push(target);
+  router.push(target);
+  await logoutTask;
 };
 </script>
 

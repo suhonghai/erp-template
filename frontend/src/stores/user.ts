@@ -106,6 +106,20 @@ export interface UserState {
   relogining: boolean
 }
 
+/**
+ * 正在进行的后端登出请求。
+ *
+ * 退出登录会立刻跳到登录页，但登录页的验证码请求必须等这个请求把
+ * HttpOnly 的 SESSION cookie 清掉后再发 —— 否则旧 session 刚被注销时，
+ * 并发发出的验证码请求会触发 Tomcat 的 "Session was invalidated" → 401。
+ */
+let logoutInFlight: Promise<void> | null = null
+
+/** 等待进行中的登出请求完成（没有登出请求时立即返回） */
+export function waitForLogout(): Promise<void> {
+  return logoutInFlight ?? Promise.resolve()
+}
+
 export const useUserStore = defineStore('user', {
   state: (): UserState => ({
     accessToken: getAccessToken() as string,
@@ -257,12 +271,22 @@ export const useUserStore = defineStore('user', {
      */
     async logout(): Promise<void> {
       this.resetAccessToken()
-      await resetRouter()
+      // 先把整个登出过程登记成 logoutInFlight：调用方（头像）会立即跳登录页，
+      // 登录页的 captcha 请求通过 waitForLogout() 等这里把 cookie 清掉再发
+      const task = (async () => {
+        await resetRouter()
+        try {
+          await logoutApi()
+        } catch (error) {
+          // 后端登出是 302 跳回前端首页，这里即使报错也要把前端登录态清掉
+          console.warn('登出接口调用失败，仍在前端清理登录态:', safeErrorText(error))
+        }
+      })()
+      logoutInFlight = task
       try {
-        await logoutApi()
-      } catch (error) {
-        // 后端登出是 302 跳回前端首页，这里即使报错也要把前端登录态清掉
-        console.warn('登出接口调用失败，仍在前端清理登录态:', safeErrorText(error))
+        await task
+      } finally {
+        if (logoutInFlight === task) logoutInFlight = null
       }
     },
 
@@ -273,6 +297,10 @@ export const useUserStore = defineStore('user', {
       this.setPermissions([])
       this.setPermissionCodes([])
       this.setAccessToken('')
+      // ★ 用户名 / 头像也要一起清掉：原来只清 userInfo，
+      //   退出登录瞬间头像区会用残留的 username（内部 userId，如 usr_xxx 长串）兜底闪一下
+      this.setUsername('')
+      this.setAvatar('')
       this.userInfo = null
       removeAccessToken()
     },

@@ -264,7 +264,9 @@ instance.interceptors.response.use(
     //   只有 5xx（服务端错误）和网络中断才值得重试。
     const noRetry =
       (errorStatus >= 400 && errorStatus < 500) ||
-      isLoginApi(config && config.url);
+      isLoginApi(config && config.url) ||
+      // 登出接口：失败也无需重试，更不能卡 1s 等重试（配合登出立即跳转）
+      isSilentApi(config && config.url);
     if (config && (config as any).retry && !noRetry) {
       // 设置当前重试次数
       (config as any).__retryCount = (config as any).__retryCount || 0;

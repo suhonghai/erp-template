@@ -133,7 +133,7 @@ import { mountIridescentSilk } from "@/utils/iridescentSilk";
 import { mountLiquidFluid } from "@/utils/liquidFluid";
 import { useRouter } from "vue-router";
 // ★ 用 Pinia
-import { useUserStore } from "@/stores/user";
+import { useUserStore, waitForLogout } from "@/stores/user";
 import { title } from "@/config";
 import { isPassword } from "@/utils/validate";
 import { ElMessage } from "element-plus";
@@ -259,6 +259,9 @@ const captchaLoading = ref(false);
 const refreshCaptcha = async () => {
   captchaLoading.value = true;
   try {
+    // ★ 刚退出登录时后端登出请求可能还在飞：等它清掉 SESSION cookie 再取验证码，
+    //   否则并发请求会撞上已失效的 session → 401 error.session.expired
+    await waitForLogout();
     const res = await getCaptcha();
     const data = (res && res.data) || {};
     captchaId.value = data.captchaId || "";
