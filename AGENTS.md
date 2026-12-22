@@ -95,6 +95,13 @@ bash scripts/verify.sh               # 编译/测试/迁移/关键表/接口冒�
 ★ **门禁只管机器能判定的**。改完接口后至少自己确认：
 新页面能打开、菜单能进、按钮权限按 `permissionCode` 生效、翻页与查询结果正确。
 
+★ **并行改代码时，验证只在最后统一跑一次。**
+同时派多个 agent 改不同文件时，**不要让每个 agent 都跑 `pnpm build` / `vue-tsc` / `pnpm test`**：
+那既是重复劳动，并发 `pnpm build` 还会互相踩同一个 `dist/` 目录。
+正确分工是：**每个 agent 只做自己那块的目检**（截图后打开图片看、验证具体行为），
+**主会话在所有 agent 收工后统一跑一遍全套**（前端 `pnpm exec vue-tsc --noEmit && pnpm test && pnpm build`，
+后端 `./mvnw -q test`），全绿再汇报。
+
 ---
 
 ## 六、这个仓库不提供什么
