@@ -7,18 +7,6 @@
     }"
     class="side-container erp-glass erp-glass--side"
   >
-    <!-- ★ 手机/平板：抽屉顶部的标题 + 关闭按钮（电脑版不渲染） -->
-    <div v-if="isDrawer" class="side-drawer__head">
-      <span class="side-drawer__title">导航菜单</span>
-      <button
-        type="button"
-        class="side-drawer__close"
-        aria-label="关闭菜单"
-        @click="closeMobileMenu"
-      >
-        <Close />
-      </button>
-    </div>
     <erp-logo />
     <el-menu
       active-text-color="#ffffff"
@@ -44,7 +32,6 @@ import "@/styles/variables.scss";
 import { computed, watch } from "vue";
 import { useRoute } from "vue-router";
 import { defaultOopeneds } from "@/config";
-import { Close } from "@element-plus/icons-vue";
 // ★ 用 Pinia
 import { useSettingsStore } from "@/stores/settings";
 import { useRoutesStore } from "@/stores/routes";
@@ -380,47 +367,5 @@ watch(
     }
   }
 
-  /* 抽屉顶部：标题 + 关闭按钮 */
-  .side-drawer__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 52px;
-    padding: 0 12px 0 16px;
-    border-bottom: 1px solid rgba(38, 51, 84, 0.08);
-  }
-
-  .side-drawer__title {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--erp-side-ink-strong);
-    letter-spacing: 0.5px;
-  }
-
-  /* 关闭按钮的可点范围必须 ≥44×44 */
-  .side-drawer__close {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    border-radius: 12px;
-    background: transparent;
-    color: var(--erp-side-ink-soft);
-    cursor: pointer;
-    transition: background-color 0.2s ease;
-
-    &:hover {
-      background: var(--erp-side-hover-bg);
-      color: var(--erp-side-ink-strong);
-    }
-
-    svg {
-      width: 18px;
-      height: 18px;
-    }
-  }
 }
 </style>
