@@ -45,6 +45,13 @@ public class SysRoleService {
     private static final Set<String> PROTECTED_ROLE_CODES = Set.of(
             "SUPER_ADMIN", "USER_ADMIN", "AUDITOR", "USER");
 
+    /**
+     * ★ 超级管理员：鉴权时直接放行全部权限（RbacService 的硬编码特例），
+     *   所以它没有 role_permission 记录，也不能被改 —— 否则「全权限」这条
+     *   规则和「角色可配权限」这条规则会互相打架。
+     */
+    private static final String SUPER_ADMIN_ROLE_CODE = "SUPER_ADMIN";
+
     private final RoleRepository roleRepository;
     private final PermissionRepository permissionRepository;
     private final RolePermissionRepository rolePermissionRepository;
@@ -91,6 +98,7 @@ public class SysRoleService {
     @Transactional
     public SysRoleResponse updateRole(Long id, SysRoleRequest request) {
         Role role = loadRole(id);
+        guardSuperAdmin(role, "error.sys.role.superAdmin.notEditable");
         String roleCode = normalizeRoleCode(request.roleCode());
         String roleName = request.roleName().trim();
 
@@ -117,6 +125,7 @@ public class SysRoleService {
     @Transactional
     public void deleteRole(Long id) {
         Role role = loadRole(id);
+        guardSuperAdmin(role, "error.sys.role.superAdmin.notDeletable");
 
         long userCount = userRoleBindingRepository.countByRole_Id(id);
         if (userCount > 0) {
@@ -132,10 +141,22 @@ public class SysRoleService {
 
     /**
      * Returns the permission codes currently bound to the given role.
+     *
+     * <p>★ 超级管理员是个特例：鉴权时直接放行全部权限（见 RbacService），
+     * 所以它本来就没有 role_permission 记录。这里返回权限目录的全量 code，
+     * 让管理台能把它显示成「全部已勾选」，与实际鉴权结果保持一致。
      */
     @Transactional(readOnly = true)
     public List<String> listRolePermissions(Long id) {
-        loadRole(id);
+        Role role = loadRole(id);
+        if (SUPER_ADMIN_ROLE_CODE.equals(role.getCode())) {
+            return permissionRepository.findAll().stream()
+                    .map(Permission::getCode)
+                    .filter(StringUtils::hasText)
+                    .distinct()
+                    .sorted()
+                    .toList();
+        }
         List<Long> permissionIds = rolePermissionRepository.findPermissionIdsByRoleId(id);
         if (permissionIds.isEmpty()) {
             return List.of();
@@ -151,7 +172,8 @@ public class SysRoleService {
      */
     @Transactional
     public List<String> updateRolePermissions(Long id, List<String> permissions) {
-        loadRole(id);
+        Role role = loadRole(id);
+        guardSuperAdmin(role, "error.sys.role.superAdmin.notAssignable");
         Set<String> requested = new LinkedHashSet<>();
         for (String permission : permissions == null ? List.<String>of() : permissions) {
             if (!StringUtils.hasText(permission)) {
@@ -192,6 +214,17 @@ public class SysRoleService {
     private Role loadRole(Long id) {
         return roleRepository.findById(id)
                 .orElseThrow(() -> new DomainNotFoundException("error.sys.role.notFound", id));
+    }
+
+    /**
+     * ★ 超级管理员保护：编辑 / 删除 / 分配权限一律拒绝。
+     *
+     * @param messageKey 提示用的 message key（本地化文案在 messages*.properties）
+     */
+    private void guardSuperAdmin(Role role, String messageKey) {
+        if (SUPER_ADMIN_ROLE_CODE.equals(role.getCode())) {
+            throw new DomainBadRequestException(messageKey, role.getCode());
+        }
     }
 
     private SysRoleResponse toResponse(Role role) {

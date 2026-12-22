@@ -1,5 +1,6 @@
 package com.suesea.erp.service;
 
+import com.suesea.erp.auth.entity.Role;
 import com.suesea.erp.auth.entity.UserRoleBinding;
 import com.suesea.erp.auth.repository.RoleRepository;
 import com.suesea.erp.auth.repository.UserRoleBindingRepository;
@@ -140,10 +141,19 @@ public class SysMenuService {
 
     /**
      * Returns the menu identifiers granted to a role.
+     *
+     * <p>★ 超级管理员是个特例：鉴权时直接放行全部菜单（见 userMenuTree），
+     * 所以它本来就没有 sys_role_menu 记录。这里返回菜单目录的全量 id，
+     * 让管理台能把它显示成「全部已勾选」，与实际可见结果保持一致。
      */
     @Transactional(readOnly = true)
     public List<Long> listRoleMenuIds(Long roleId) {
-        loadRole(roleId);
+        Role role = loadRole(roleId);
+        if (SUPER_ADMIN_ROLE.equals(role.getCode())) {
+            return menuRepository.findAllOrdered().stream()
+                    .map(SysMenu::getId)
+                    .toList();
+        }
         return roleMenuRepository.findMenuIdsByRoleId(roleId);
     }
 
@@ -152,7 +162,8 @@ public class SysMenuService {
      */
     @Transactional
     public List<Long> updateRoleMenus(Long roleId, List<Long> menuIds) {
-        loadRole(roleId);
+        Role role = loadRole(roleId);
+        guardSuperAdmin(role);
         Set<Long> requested = new LinkedHashSet<>();
         for (Long menuId : menuIds == null ? List.<Long>of() : menuIds) {
             if (menuId != null) {
@@ -275,9 +286,19 @@ public class SysMenuService {
                 .orElseThrow(() -> new DomainNotFoundException("error.sys.menu.notFound", id));
     }
 
-    private void loadRole(Long roleId) {
-        roleRepository.findById(roleId)
+    private Role loadRole(Long roleId) {
+        return roleRepository.findById(roleId)
                 .orElseThrow(() -> new DomainNotFoundException("error.sys.role.notFound", roleId));
+    }
+
+    /**
+     * ★ 超级管理员保护：它的菜单由鉴权侧全量放行，不允许改分配记录。
+     */
+    private void guardSuperAdmin(Role role) {
+        if (SUPER_ADMIN_ROLE.equals(role.getCode())) {
+            throw new DomainBadRequestException(
+                    "error.sys.role.superAdmin.menuNotAssignable", role.getCode());
+        }
     }
 
     private Long resolveParentId(Long parentId) {

@@ -144,16 +144,21 @@
             </el-button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item v-if="canUpdate" command="edit">
+                <el-dropdown-item
+                  v-if="canUpdate"
+                  command="edit"
+                  :disabled="isSuperAdmin(row)"
+                >
                   编辑
                 </el-dropdown-item>
-                <el-dropdown-item v-if="canDelete" command="delete">
+                <el-dropdown-item
+                  v-if="canDelete"
+                  command="delete"
+                  :disabled="isSuperAdmin(row)"
+                >
                   删除
                 </el-dropdown-item>
-                <el-dropdown-item
-                  v-if="canAssignPermission"
-                  command="permission"
-                >
+                <el-dropdown-item v-if="canAssignPermission" command="permission">
                   分配权限
                 </el-dropdown-item>
                 <!-- ★ 后端驱动路由：给角色分配「菜单」 -->
@@ -168,6 +173,7 @@
               v-permissions="'system:role:update'"
               type="primary"
               link
+              :disabled="isSuperAdmin(row)"
               @click="handleEdit(row)"
             >
               编辑
@@ -176,6 +182,7 @@
               v-permissions="'system:role:delete'"
               type="danger"
               link
+              :disabled="isSuperAdmin(row)"
               @click="handleDelete(row)"
             >
               删除
@@ -296,6 +303,47 @@
       destroy-on-close
     >
       <div v-loading="permLoading" class="perm-drawer">
+        <!--
+          ★ 超级管理员：后端鉴权直接放行全部权限（角色本身不可改）
+            —— 抽屉只做「展示」，不能改。
+        -->
+        <el-alert
+          v-if="permIsSuperAdmin"
+          title="超级管理员默认拥有全部权限，不可修改"
+          type="warning"
+          :closable="false"
+          show-icon
+          class="perm-alert"
+        />
+
+        <!-- ★ 工具行：搜索 + 批量勾选（权限多的时候不用一个个点） -->
+        <div class="perm-toolbar">
+          <el-input
+            v-model="permKeyword"
+            class="perm-toolbar__search"
+            placeholder="搜索权限名称或编码"
+            clearable
+            :prefix-icon="Search"
+          />
+          <div class="perm-toolbar__actions">
+            <el-button
+              size="small"
+              :disabled="permIsSuperAdmin || !filteredPermissions.length"
+              @click="selectFilteredPermissions"
+            >
+              全选
+            </el-button>
+            <el-button
+              size="small"
+              :disabled="permIsSuperAdmin || !checkedPermissions.length"
+              @click="clearPermissions"
+            >
+              清空
+            </el-button>
+          </div>
+        </div>
+        <div class="perm-toolbar__summary">{{ permSummaryText }}</div>
+
         <el-alert
           v-if="!permGroups.length"
           title="暂无可分配的权限"
@@ -303,24 +351,86 @@
           :closable="false"
           show-icon
         />
-        <div v-for="group in permGroups" :key="group.name" class="perm-group">
-          <div class="perm-group__title">{{ group.name }}</div>
-          <el-checkbox-group v-model="checkedPermissions">
+        <div v-for="group in permGroups" :key="group.groupCode" class="perm-group">
+          <!--
+            ★ 组复选框：整组全选 / 取消全选，部分选中时半选。
+              用 :model-value（单向）+ @change，**不**用 v-model ——
+              组头不在 el-checkbox-group 里，永远不会混进 checkedPermissions。
+          -->
+          <!--
+            ★ 整行可点：点标题行折叠 / 展开本组
+              组复选框上 @click.stop，点它只做整组勾选、不触发折叠。
+          -->
+          <div
+            class="perm-group__title"
+            role="button"
+            tabindex="0"
+            :aria-expanded="!isGroupCollapsed(group.groupCode)"
+            :aria-label="`${isGroupCollapsed(group.groupCode) ? '展开' : '折叠'}${group.name}`"
+            @click="toggleGroupCollapse(group.groupCode)"
+            @keydown.enter.prevent="toggleGroupCollapse(group.groupCode)"
+            @keydown.space.prevent="toggleGroupCollapse(group.groupCode)"
+          >
             <el-checkbox
-              v-for="perm in group.items"
-              :key="perm.code"
-              :value="perm.code"
-              class="perm-item"
+              class="perm-group__check"
+              :model-value="isGroupChecked(group)"
+              :indeterminate="isGroupIndeterminate(group)"
+              :disabled="permIsSuperAdmin"
+              @click.stop
+              @change="toggleGroup(group, $event)"
             >
-              {{ perm.name }}
-              <span class="perm-code">{{ perm.code }}</span>
+              {{ group.name }}
             </el-checkbox>
-          </el-checkbox-group>
+            <div class="perm-group__meta">
+              <span class="perm-group__count">
+                {{ groupCheckedCount(group) }}/{{ group.items.length }}
+              </span>
+              <span
+                class="perm-group__toggle"
+                :class="{ 'is-collapsed': isGroupCollapsed(group.groupCode) }"
+              >
+                <el-icon><ArrowDown /></el-icon>
+              </span>
+            </div>
+          </div>
+          <!-- ★ 用 grid 0fr↔1fr 做高度过渡，展开/收起有动画 -->
+          <div
+            class="perm-group__items"
+            :class="{ 'is-collapsed': isGroupCollapsed(group.groupCode) }"
+          >
+            <div class="perm-group__items-inner">
+              <!--
+                ★ 不用 el-checkbox-group 的 v-model 自动同步：
+                  搜索过滤会让分组反复挂载 / 卸载，多组共享同一个数组时
+                  复选框内部缓存的旧数组可能把别的搜索结果里勾的项冲掉。
+                  这里每个复选框只按当前 checkedPermissions 计算勾选态，
+                  @change 时由 togglePermission 显式增删自己的 code，绝不会丢。
+              -->
+              <el-checkbox
+                v-for="perm in group.items"
+                :key="perm.code"
+                :model-value="checkedPermissions.includes(perm.code)"
+                :disabled="permIsSuperAdmin"
+                class="perm-item"
+                @change="togglePermission(perm.code, $event)"
+              >
+                {{ perm.name }}
+                <span class="perm-code">{{ perm.code }}</span>
+              </el-checkbox>
+            </div>
+          </div>
         </div>
       </div>
       <template #footer>
-        <el-button @click="permDrawerVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="permSubmitting" @click="savePermissions">
+        <el-button @click="permDrawerVisible = false">
+          {{ permIsSuperAdmin ? "关 闭" : "取 消" }}
+        </el-button>
+        <el-button
+          v-if="!permIsSuperAdmin"
+          type="primary"
+          :loading="permSubmitting"
+          @click="savePermissions"
+        >
           保 存
         </el-button>
       </template>
@@ -333,13 +443,25 @@
       :size="isPhone ? '100%' : 'min(640px, 92vw)'"
       destroy-on-close
     >
+      <!--
+        ★ 超级管理员：后端鉴权直接放行全部菜单（角色本身不可改）
+          —— 抽屉只做「展示」，不能改。
+      -->
+      <el-alert
+        v-if="menuIsSuperAdmin"
+        title="超级管理员默认拥有全部菜单，不可修改"
+        type="warning"
+        :closable="false"
+        show-icon
+        class="perm-alert"
+      />
       <div v-loading="menuLoading" class="menu-drawer">
         <div class="menu-drawer__tree">
           <div class="menu-drawer__title">菜单树</div>
           <el-tree
             ref="menuTreeRef"
             :data="menuTreeData"
-            :props="{ label: 'menuName', children: 'children' }"
+            :props="menuTreeProps"
             node-key="id"
             show-checkbox
             default-expand-all
@@ -364,8 +486,15 @@
         </div>
       </div>
       <template #footer>
-        <el-button @click="menuDrawerVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="menuSubmitting" @click="saveMenus">
+        <el-button @click="menuDrawerVisible = false">
+          {{ menuIsSuperAdmin ? "关 闭" : "取 消" }}
+        </el-button>
+        <el-button
+          v-if="!menuIsSuperAdmin"
+          type="primary"
+          :loading="menuSubmitting"
+          @click="saveMenus"
+        >
           保 存
         </el-button>
       </template>
@@ -379,7 +508,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { ArrowDown, Delete, MoreFilled, Plus } from "@element-plus/icons-vue";
+import { ArrowDown, Delete, MoreFilled, Plus, Search } from "@element-plus/icons-vue";
 import CrudTable from "@/components/erp/CrudTable.vue";
 import SearchForm from "@/components/erp/SearchForm.vue";
 import ExcelExportButton from "@/components/erp/ExcelExportButton.vue";
@@ -399,6 +528,7 @@ import { useUserStore } from "@/stores/user";
 import { useViewport } from "@/components/erp/useViewport";
 import { STATUS_OPTIONS } from "../constants";
 import type { CrudColumn, SearchField } from "@/components/erp/types";
+import type { PermissionItem, RoleItem } from "@/api/role";
 
 defineOptions({
   name: "SystemRole",
@@ -455,7 +585,14 @@ const allColumns: CrudColumn[] = [
     minWidth: 180,
     showOverflowTooltip: true,
   },
-  { prop: "operation", label: "操作", width: 290, align: "center" },
+  {
+    prop: "operation",
+    label: "操作",
+    width: 290,
+    align: "center",
+    // ★ 固定在右侧：窗口变窄、表格出现横向滚动时，操作按钮也要一直看得见
+    fixed: "right",
+  },
 ];
 
 const columns = computed<CrudColumn[]>(() => {
@@ -545,6 +682,17 @@ const statusType = (row: any) => {
   return (hit && hit.type) || "info";
 };
 
+/**
+ * ★ 超级管理员（角色编码 SUPER_ADMIN）
+ *   后端鉴权时对这个角色直接放行全部权限（见后端 RbacService），
+ *   所以它不能被改名 / 禁用 / 删掉，也不能改它的权限绑定。
+ *   前端先把入口禁用，后端也会拒 —— 两边都拦才不会出现「前端能点、后端报错」。
+ */
+const SUPER_ADMIN_CODE = "SUPER_ADMIN";
+
+const isSuperAdmin = (row: { roleCode?: unknown } | null | undefined): boolean =>
+  String(row?.roleCode ?? "").toUpperCase() === SUPER_ADMIN_CODE;
+
 /** 窄屏「更多」下拉的命令分发 */
 const handleRowCommand = (command: string, row: any) => {
   if (command === "edit") handleEdit(row);
@@ -597,12 +745,16 @@ const actionSheetTitle = computed(() => {
 const actionSheetActions = computed(() => {
   const row = actionSheet.row;
   if (!row) return [];
-  return [
+  const actions = [
     { key: "edit", label: "编辑", icon: "Edit" },
     { key: "delete", label: "删除", danger: true, icon: "Delete" },
     { key: "permission", label: "分配权限", icon: "Key" },
     { key: "menu", label: "分配菜单", icon: "Document" },
   ];
+  // ★ 超级管理员：编辑 / 删除不提供；保留「分配权限」（只读查看全部已勾选）和「分配菜单」
+  return isSuperAdmin(row)
+    ? actions.filter((action) => action.key === "permission" || action.key === "menu")
+    : actions;
 });
 
 const openActionSheet = (row: any) => {
@@ -696,6 +848,11 @@ const handleCreate = () => {
 };
 
 const handleEdit = (row: any) => {
+  // ★ 超级管理员不可改（后端同样拒绝）
+  if (isSuperAdmin(row)) {
+    ElMessage.warning("超级管理员角色不可修改");
+    return;
+  }
   resetForm();
   form.id = row.id;
   form.roleCode = row.roleCode;
@@ -744,6 +901,11 @@ const removeRole = async (id: any) => {
 };
 
 const handleDelete = async (row: any) => {
+  // ★ 超级管理员不可删（后端同样拒绝）
+  if (isSuperAdmin(row)) {
+    ElMessage.warning("超级管理员角色不可删除");
+    return;
+  }
   try {
     await ElMessageBox.confirm(
       `确定要删除角色「${row.roleName}」吗？`,
@@ -760,13 +922,19 @@ const handleDelete = async (row: any) => {
 
 const handleBatchDelete = async () => {
   if (!selection.value.length) return;
+  // ★ 超级管理员不能删 —— 批量删除时直接跳过它（后端同样拒绝）
+  const targets = selection.value.filter((row: any) => !isSuperAdmin(row));
+  if (!targets.length) {
+    ElMessage.warning("选中的角色不可删除");
+    return;
+  }
   try {
     await ElMessageBox.confirm(
-      `确定要删除选中的 ${selection.value.length} 个角色吗？`,
+      `确定要删除选中的 ${targets.length} 个角色吗？`,
       "提示",
       { type: "warning" }
     );
-    for (const row of selection.value) {
+    for (const row of targets) {
       await removeRole(row.id);
     }
     selection.value = [];
@@ -782,7 +950,9 @@ const permLoading = ref<boolean>(false);
 const permSubmitting = ref<boolean>(false);
 const currentRole = ref<any>(null);
 const checkedPermissions = ref<string[]>([]);
-const allPermissions = ref<any[]>([]);
+const allPermissions = ref<PermissionItem[]>([]);
+/** 权限搜索词（按名称 / 编码过滤，不区分大小写） */
+const permKeyword = ref<string>("");
 
 /** 按 group 分组展示；后端没给 group 时统一归到「未分组」 */
 /** 权限分组的中文名（后端存的是 group_code，直接展示会是 system / user 这种生硬的词） */
@@ -792,22 +962,149 @@ const GROUP_LABELS: Record<string, string> = {
   audit: "审计",
 };
 
-const permGroups = computed(() => {
-  const map = new Map<string, any[]>();
-  (allPermissions.value || []).forEach((perm) => {
+/** 抽屉里的一个权限分组 */
+interface PermGroup {
+  /** 分组编码（后端的 group_code） */
+  groupCode: string;
+  /** 分组显示名 */
+  name: string;
+  /** 该组下的权限 */
+  items: PermissionItem[];
+}
+
+/** 搜索过滤后的权限（没搜索词 = 全部） */
+const filteredPermissions = computed<PermissionItem[]>(() => {
+  const keyword = permKeyword.value.trim().toLowerCase();
+  const all = allPermissions.value || [];
+  if (!keyword) return all;
+  return all.filter(
+    (perm) =>
+      String(perm?.name ?? "").toLowerCase().includes(keyword) ||
+      String(perm?.code ?? "").toLowerCase().includes(keyword)
+  );
+});
+
+const permGroups = computed<PermGroup[]>(() => {
+  const map = new Map<string, PermissionItem[]>();
+  filteredPermissions.value.forEach((perm) => {
     const groupCode = perm.group || "other";
     if (!map.has(groupCode)) map.set(groupCode, []);
     map.get(groupCode)!.push(perm);
   });
   return Array.from(map.entries()).map(([groupCode, items]) => ({
+    groupCode,
     name: GROUP_LABELS[groupCode] || groupCode,
     items,
   }));
 });
 
+/** 当前角色是超级管理员 → 抽屉只读 */
+const permIsSuperAdmin = computed(() => isSuperAdmin(currentRole.value));
+
+/** 权限统计文案：有搜索词时报「匹配数 / 总数」，没搜索时报「总数」 */
+const permSummaryText = computed(() => {
+  const total = allPermissions.value.length;
+  const selected = checkedPermissions.value.length;
+  if (permKeyword.value.trim()) {
+    return `匹配 ${filteredPermissions.value.length} 项（共 ${total} 项），已选 ${selected} 项`;
+  }
+  return `共 ${total} 项权限，已选 ${selected} 项`;
+});
+
+/** 折叠起来的分组（存 groupCode；默认全部折叠） */
+const collapsedGroups = ref<Set<string>>(new Set());
+
+const isGroupCollapsed = (groupCode: string): boolean =>
+  collapsedGroups.value.has(groupCode);
+
+const toggleGroupCollapse = (groupCode: string) => {
+  const next = new Set(collapsedGroups.value);
+  if (next.has(groupCode)) next.delete(groupCode);
+  else next.add(groupCode);
+  collapsedGroups.value = next;
+};
+
+/** 全部权限的分组编码（用于「默认全部折叠」） */
+const allGroupCodes = (): string[] =>
+  Array.from(
+    new Set((allPermissions.value || []).map((perm) => perm.group || "other"))
+  );
+
+/** 把当前所有分组都折叠起来 */
+const collapseAllGroups = () => {
+  collapsedGroups.value = new Set(allGroupCodes());
+};
+
+/** 组内已勾选数量（折叠后也能看出这组选了多少） */
+const groupCheckedCount = (group: PermGroup): number =>
+  group.items.filter((perm) => checkedPermissions.value.includes(perm.code)).length;
+
+/**
+ * ★ 单个权限勾选切换：显式增删当前 code。
+ *   不依赖 el-checkbox-group 的内部缓存数组 —— 搜索切换分组时，
+ *   之前搜索结果里勾选的项不会被下一次勾选覆盖掉。
+ */
+const togglePermission = (code: string, checked: boolean | string | number) => {
+  const next = new Set(checkedPermissions.value);
+  if (checked === true) next.add(code);
+  else next.delete(code);
+  checkedPermissions.value = Array.from(next);
+};
+
+/** 有搜索词时自动展开全部分组，避免命中项被折叠藏住；清空搜索回到默认全折叠 */
+watch(permKeyword, (keyword) => {
+  if (String(keyword || "").trim()) collapsedGroups.value = new Set();
+  else collapseAllGroups();
+});
+
+/** 组内是不是全选了 */
+const isGroupChecked = (group: PermGroup): boolean =>
+  group.items.length > 0 &&
+  group.items.every((perm) => checkedPermissions.value.includes(perm.code));
+
+/** 组内是不是半选（一部分勾了、一部分没勾） */
+const isGroupIndeterminate = (group: PermGroup): boolean => {
+  const selected = group.items.filter((perm) =>
+    checkedPermissions.value.includes(perm.code)
+  ).length;
+  return selected > 0 && selected < group.items.length;
+};
+
+/**
+ * ★ 点组复选框：整组勾上 / 取消。
+ *   只动「当前看得见的」那几项 —— 有搜索词时不该把被过滤掉的权限顺手改掉。
+ *   ★ 组复选框不在 el-checkbox-group 里（用 :model-value 单向绑定），
+ *     所以它永远不会混进 checkedPermissions，保存的仍然只有权限码。
+ *
+ * @param checked el-checkbox 的 change 载荷（string | number | boolean）
+ */
+const toggleGroup = (group: PermGroup, checked: boolean | string | number) => {
+  const on = checked === true;
+  const next = new Set(checkedPermissions.value);
+  group.items.forEach((perm) => {
+    if (on) next.add(perm.code);
+    else next.delete(perm.code);
+  });
+  checkedPermissions.value = Array.from(next);
+};
+
+/** 全选：把当前搜索结果全部勾上 */
+const selectFilteredPermissions = () => {
+  const next = new Set(checkedPermissions.value);
+  filteredPermissions.value.forEach((perm) => next.add(perm.code));
+  checkedPermissions.value = Array.from(next);
+};
+
+/** 清空：全部取消 */
+const clearPermissions = () => {
+  checkedPermissions.value = [];
+};
+
 const openPermission = async (row: any) => {
   currentRole.value = row;
   checkedPermissions.value = [];
+  permKeyword.value = "";
+  collapsedGroups.value = new Set();
   permDrawerVisible.value = true;
   permLoading.value = true;
   try {
@@ -818,6 +1115,8 @@ const openPermission = async (row: any) => {
     allPermissions.value = (listRes && listRes.data) || [];
     const own = (ownRes && ownRes.data) || [];
     checkedPermissions.value = Array.isArray(own) ? own.map(String) : [];
+    // ★ 打开抽屉时默认全部折叠（点分组行再展开）
+    collapseAllGroups();
   } catch (error) {
     allPermissions.value = [];
   } finally {
@@ -827,6 +1126,11 @@ const openPermission = async (row: any) => {
 
 const savePermissions = async () => {
   if (!currentRole.value) return;
+  // ★ 超级管理员的权限不可改（后端同样拒绝）
+  if (permIsSuperAdmin.value) {
+    ElMessage.warning("超级管理员默认拥有全部权限，不可修改");
+    return;
+  }
   permSubmitting.value = true;
   try {
     await updateRolePermissions(currentRole.value.id, checkedPermissions.value);
@@ -847,6 +1151,16 @@ const menuTreeRef = ref<any>();
 const menuTreeData = ref<any[]>([]);
 /** 当前勾选的菜单节点（含半选的父级目录） */
 const selectedMenus = ref<any[]>([]);
+
+/** 当前角色是超级管理员 → 菜单抽屉只读 */
+const menuIsSuperAdmin = computed(() => isSuperAdmin(currentRole.value));
+
+/** el-tree 配置：超级管理员时禁用所有复选框（只读展示） */
+const menuTreeProps = computed(() => ({
+  label: "menuName",
+  children: "children",
+  disabled: () => menuIsSuperAdmin.value,
+}));
 
 /** 递归收集树里指定 id 的节点 */
 const findMenusByIds = (nodes: any[], ids: number[]): any[] => {
@@ -906,6 +1220,11 @@ const openMenuAssign = async (row: any) => {
 
 const saveMenus = async () => {
   if (!currentRole.value) return;
+  // ★ 超级管理员的菜单不可改（后端同样拒绝）
+  if (menuIsSuperAdmin.value) {
+    ElMessage.warning("超级管理员默认拥有全部菜单，不可修改");
+    return;
+  }
   const tree = menuTreeRef.value;
   const checked: any[] = (tree && tree.getCheckedKeys()) || [];
   const half: any[] = (tree && tree.getHalfCheckedKeys()) || [];
@@ -990,14 +1309,141 @@ onMounted(fetchList);
   min-height: 200px;
 }
 
+.perm-alert {
+  margin-bottom: 12px;
+}
+
+/*
+ * ★ 权限抽屉顶部工具行：搜索 + 全选 / 清空
+ *   窄屏时按钮换行（flex-wrap），搜索框自己占满一行。
+ */
+.perm-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+
+  &__search {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+
+  &__actions {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 8px;
+
+    /* el-button 自带 margin-left，这里归零，免得两个按钮隔太开 */
+    :deep(.el-button + .el-button) {
+      margin-left: 0;
+    }
+  }
+}
+
+.perm-toolbar__summary {
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--erp-aurora-ink-soft);
+}
+
 .perm-group {
   margin-bottom: 18px;
 
   &__title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     font-weight: 600;
-    margin-bottom: 8px;
-    padding-bottom: 6px;
+    margin: 0 -6px 8px;
+    padding: 4px 6px 6px;
+    border-radius: 10px;
     border-bottom: 1px solid rgba(38, 51, 84, 0.1);
+    /* ★ 整行可点击折叠：手型光标 + 悬停淡染 */
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+
+    &:hover,
+    &:focus-visible {
+      background-color: var(--erp-popover-item-hover, rgba(var(--el-color-primary-rgb), 0.12));
+      outline: none;
+    }
+
+    /* 组内复选框保持自己的手型，点击它只勾选不折叠（@click.stop） */
+    :deep(.el-checkbox) {
+      cursor: pointer;
+    }
+  }
+
+  /* 组复选框：标题行里的「整组全选 / 半选」 */
+  &__check {
+    min-width: 0;
+
+    :deep(.el-checkbox__label) {
+      font-weight: 600;
+    }
+  }
+
+  &__meta {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+  }
+
+  &__count {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--erp-aurora-ink-soft);
+  }
+
+  /* 折叠 / 展开箭头：旋转动画，折叠时朝右 */
+  &__toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    color: var(--erp-aurora-ink-soft);
+    font-size: 14px;
+    transform: rotate(0deg);
+    transition: transform 0.25s ease, color 0.2s ease;
+
+    &.is-collapsed {
+      transform: rotate(-90deg);
+    }
+  }
+
+  &__title:hover &__toggle {
+    color: var(--el-color-primary);
+  }
+
+  /*
+   * ★ 展开 / 收起动画：grid-template-rows 0fr ↔ 1fr
+   *   不写死高度，内容多少都能平滑过渡。
+   */
+  &__items {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transition: grid-template-rows 0.25s ease, opacity 0.2s ease,
+      visibility 0s linear 0s;
+
+    &.is-collapsed {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      visibility: hidden;
+      /* 等高度动画播完再隐藏，避免收起瞬间闪一下 */
+      transition: grid-template-rows 0.25s ease, opacity 0.2s ease,
+        visibility 0s linear 0.25s;
+    }
+  }
+
+  &__items-inner {
+    min-height: 0;
+    overflow: hidden;
+    padding-top: 2px;
   }
 }
 
@@ -1027,6 +1473,44 @@ onMounted(fetchList);
     min-width: 0;
     max-height: 60vh;
     overflow: auto;
+    /* ★ 跟抽屉同一套主题玻璃材质，不再是一块白底 */
+    padding: 8px 6px;
+    border: 1px solid var(--erp-popover-border);
+    border-radius: 14px;
+    background-color: var(--erp-glass-card-bg);
+    background-image: radial-gradient(
+      120% 160% at 0% 0%,
+      var(--erp-card-glow),
+      transparent 60%
+    );
+    box-shadow: inset 0 1px 0 var(--erp-glass-card-edge);
+    /* Element 树节点默认的悬停底色是 #f5f7fa，改成主题变量 */
+    --el-tree-node-hover-bg-color: var(--erp-popover-item-hover, rgba(var(--el-color-primary-rgb), 0.16));
+
+    :deep(.el-tree) {
+      background-color: transparent;
+      color: var(--erp-popover-ink-strong, var(--el-text-color-primary));
+    }
+
+    :deep(.el-tree-node__content) {
+      height: 34px;
+      margin: 1px 0;
+      border-radius: var(--erp-popover-item-radius, 10px);
+      color: var(--erp-popover-ink-strong, var(--el-text-color-primary));
+      transition: background-color 0.2s ease;
+
+      &:hover {
+        background-color: var(--erp-popover-item-hover, rgba(var(--el-color-primary-rgb), 0.16));
+      }
+    }
+
+    :deep(.el-tree-node:focus > .el-tree-node__content) {
+      background-color: var(--erp-popover-item-hover, rgba(var(--el-color-primary-rgb), 0.16));
+    }
+
+    :deep(.el-tree-node.is-current > .el-tree-node__content) {
+      background-color: var(--erp-popover-item-selected, rgba(var(--el-color-primary-rgb), 0.24));
+    }
   }
 
   &__selected {
