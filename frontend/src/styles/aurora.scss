@@ -532,6 +532,54 @@ html body .el-card {
   }
 }
 
+/* ---- 抽屉（el-drawer）：和弹窗 / 页面卡片同一套玻璃材质 ----
+ *   之前抽屉是 Element 默认的实心白板（--el-drawer-bg-color），
+ *   和两侧的毛玻璃卡片风格不匹配。这里统一成主题玻璃：
+ *   半透明白底 + 主题色辉光 + 细描边，切主题时自动跟随。
+ *   ★ 排除主题配置抽屉（.erp-theme-drawer）—— 它自己有专门的样式。
+ */
+html body .el-drawer:not(.erp-theme-drawer) {
+  /*
+   * ★ 不要写 position: relative —— Element 的 .el-drawer.rtl 靠
+   *   `position: absolute; right: 0` 贴在右边；改成 relative 后 right 失效，
+   *   抽屉会按普通流从左排，直接「跑左边去」。
+   *   用 z-index: 0 建立层叠上下文（不用 isolation，免得 backdrop-filter 失效）。
+   */
+  z-index: 0;
+  box-sizing: border-box;
+  background-color: var(--erp-glass-card-bg) !important;
+  border-left: 1px solid rgba(38, 51, 84, 0.12) !important;
+  box-shadow: var(--erp-glass-card-shadow) !important;
+  backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image:
+      radial-gradient(86% 116% at 0% 0%, var(--erp-card-glow), transparent 48%),
+      linear-gradient(
+        138deg,
+        rgba(255, 255, 255, 0.5) 0%,
+        rgba(255, 255, 255, 0.06) 46%,
+        transparent 74%
+      );
+  }
+
+  .el-drawer__header {
+    border-bottom: 1px solid rgba(38, 51, 84, 0.1);
+    color: var(--erp-popover-ink-strong);
+  }
+
+  .el-drawer__footer {
+    border-top: 1px solid rgba(38, 51, 84, 0.1);
+  }
+}
+
 /* 确认框（MessageBox）本身就是居中卡片，各宽度都做玻璃 */
 html body .el-message-box {
   background-color: rgba(255, 255, 255, 0.72) !important;
@@ -552,6 +600,7 @@ html body .el-message-box {
 /* 不支持 backdrop-filter 的浏览器 → 回落成实心白底（绝不留透明） */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   html body .el-card,
+  html body .el-drawer:not(.erp-theme-drawer),
   html body .el-message-box {
     background-color: var(--erp-glass-card-bg-strong) !important;
   }
@@ -565,6 +614,7 @@ html body .el-message-box {
 /* 系统开启「减弱透明度」→ 同样回落实心 */
 @media (prefers-reduced-transparency: reduce) {
   html body .el-card,
+  html body .el-drawer:not(.erp-theme-drawer),
   html body .el-message-box {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;

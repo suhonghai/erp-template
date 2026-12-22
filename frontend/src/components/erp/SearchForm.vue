@@ -561,8 +561,11 @@ const handleSheetReset = () => {
 }
 
 /* 查询按钮：手机上没有「查询」按钮就没法主动跑一次检索
-   （虽然回车也能查，但按回车不是所有人都知道） */
+   （虽然回车也能查，但按回车不是所有人都知道）
+   ★ 视觉 36px、热区仍 44px：外层保持 44px，底色/描边画在 ::after 上 */
 .search-form__query {
+  position: relative;
+  z-index: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -570,11 +573,25 @@ const handleSheetReset = () => {
   padding: 0 16px;
   border: 0;
   border-radius: 12px;
-  background: var(--el-color-primary);
+  background: transparent;
   color: #ffffff;
   font-size: 15px;
   white-space: nowrap;
   cursor: pointer;
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 36px;
+    transform: translateY(-50%);
+    border-radius: 10px;
+    background: var(--el-color-primary);
+    z-index: -1;
+    pointer-events: none;
+  }
 
   &:disabled {
     opacity: 0.6;
@@ -582,22 +599,40 @@ const handleSheetReset = () => {
   }
 }
 
-/* 筛选按钮：可点范围 ≥44px */
+/* 筛选按钮：可点范围 ≥44px，视觉高度 36px */
 .search-form__filter {
+  position: relative;
+  z-index: 0;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   height: 44px;
   padding: 0 14px;
-  border: 1px solid rgba(38, 51, 84, 0.12);
+  border: 1px solid transparent;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.82);
+  background: transparent;
   color: var(--erp-side-ink-strong);
   font-size: 15px;
   white-space: nowrap;
   cursor: pointer;
 
-  &:active {
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 36px;
+    transform: translateY(-50%);
+    box-sizing: border-box;
+    border: 1px solid rgba(38, 51, 84, 0.12);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.82);
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  &:active::after {
     background: rgba(var(--el-color-primary-rgb), 0.1);
   }
 }

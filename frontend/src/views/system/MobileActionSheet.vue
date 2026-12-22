@@ -162,12 +162,20 @@ const handleSelect = (action: PhoneAction) => emit("select", action.key);
   /* 盖掉 .erp-sheet__body 的 16px 横向内边距，列表贴着面板边缘 */
   padding: 12px !important;
 
+  /*
+   * ★ 操作项跟 .erp-popover 的下拉项同一套视觉语言：
+   *   不再是一块写死的白底列表 + 分隔线，而是直接落在毛玻璃面板上的
+   *   内缩圆角胶囊 —— 底色 / 描边 / 悬停淡染全部走主题令牌，
+   *   切主题（柔光靛蓝 / 绿荫草场 / 荣耀典藏）时自动跟着变。
+   */
   &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
     margin: 0;
-    border: 1px solid rgba(38, 51, 84, 0.1);
-    border-radius: 14px;
-    overflow: hidden;
-    background: #ffffff;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
   }
 
   &__item {
@@ -180,47 +188,66 @@ const handleSelect = (action: PhoneAction) => emit("select", action.key);
     justify-content: center;
     gap: 8px;
     width: 100%;
-    /* ≥44px，手指点得准 */
-    min-height: 52px;
-    padding: 0 44px;
+    /* 44px：视觉比原来的 52px 紧凑，又仍是手指可点下限 */
+    min-height: 44px;
+    padding: 0 40px;
     margin: 0;
-    border: 0;
-    border-bottom: 1px solid rgba(38, 51, 84, 0.07);
-    border-radius: 0;
-    background: #ffffff;
-    color: var(--el-text-color-primary);
-    font-size: 16px;
+    border-radius: var(--erp-popover-item-radius, 10px);
+    /* 常态：跟页面玻璃卡片同款 —— 半透明白底 + 主题辉光 + 细描边 */
+    border: 1px solid var(--erp-popover-border);
+    background-color: var(--erp-glass-card-bg);
+    background-image: radial-gradient(
+      120% 180% at 0% 0%,
+      var(--erp-card-glow),
+      transparent 60%
+    );
+    box-shadow: inset 0 1px 0 var(--erp-glass-card-edge);
+    color: var(--erp-popover-ink, var(--el-text-color-primary));
+    font-size: 15px;
     text-align: center;
     cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease,
+      color 0.2s ease;
 
-    &:last-child {
-      border-bottom: 0;
-    }
-
+    &:hover,
     &:active {
-      background: rgba(var(--el-color-primary-rgb), 0.08);
+      border-color: var(--el-color-primary-light-5);
+      background-color: var(--erp-popover-item-hover, rgba(var(--el-color-primary-rgb), 0.16));
+      background-image: none;
+      color: var(--erp-popover-ink-strong, var(--el-text-color-primary));
     }
 
     &.is-danger {
-      color: var(--el-color-danger);
+      color: var(--erp-popover-danger, var(--el-color-danger));
+
+      &:hover,
+      &:active {
+        border-color: rgba(212, 58, 58, 0.3);
+        background-color: rgba(212, 58, 58, 0.12);
+        background-image: none;
+        color: var(--erp-popover-danger, var(--el-color-danger));
+      }
     }
 
     &.is-active {
-      background: rgba(var(--el-color-primary-rgb), 0.08);
-      color: var(--el-color-primary);
+      border-color: var(--el-color-primary-light-5);
+      background-color: var(--erp-popover-item-selected, rgba(var(--el-color-primary-rgb), 0.24));
+      background-image: none;
+      color: var(--erp-popover-ink-strong, var(--el-text-color-primary));
+      font-weight: 600;
     }
   }
 
   &__icon {
     flex: 0 0 auto;
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
     color: var(--el-text-color-secondary);
   }
 
   &__item.is-danger &__icon {
-    color: var(--el-color-danger);
+    color: var(--erp-popover-danger, var(--el-color-danger));
   }
 
   &__label {

@@ -995,21 +995,39 @@ onMounted(fetchTree);
     min-width: 0;
   }
 
-  /* 「筛选」按钮：可点范围 ≥44×44 */
+  /* 「筛选」按钮：可点范围 ≥44×44，视觉高度 36px（底色画在伪元素上） */
   .erp-page__filter {
+    position: relative;
+    z-index: 0;
     display: inline-flex;
     align-items: center;
     gap: 4px;
     flex: 0 0 auto;
     height: 44px;
     padding: 0 14px;
-    border: 1px solid rgba(38, 51, 84, 0.12);
+    border: 1px solid transparent;
     border-radius: 12px;
-    background: rgba(255, 255, 255, 0.82);
+    background: transparent;
     color: var(--el-text-color-primary);
     font-size: 15px;
     white-space: nowrap;
     cursor: pointer;
+
+    &::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 36px;
+      transform: translateY(-50%);
+      box-sizing: border-box;
+      border: 1px solid rgba(38, 51, 84, 0.12);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.82);
+      z-index: -1;
+      pointer-events: none;
+    }
   }
 
   .erp-page__filter-icon {

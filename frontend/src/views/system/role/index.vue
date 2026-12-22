@@ -997,7 +997,7 @@ onMounted(fetchList);
     font-weight: 600;
     margin-bottom: 8px;
     padding-bottom: 6px;
-    border-bottom: 1px solid #ebeef5;
+    border-bottom: 1px solid rgba(38, 51, 84, 0.1);
   }
 }
 
@@ -1014,7 +1014,7 @@ onMounted(fetchList);
 .perm-code {
   margin-left: 6px;
   font-size: 12px;
-  color: #909399;
+  color: var(--erp-aurora-ink-soft);
 }
 
 .menu-drawer {
@@ -1034,19 +1034,19 @@ onMounted(fetchList);
     max-height: 60vh;
     overflow: auto;
     padding-left: 16px;
-    border-left: 1px solid #ebeef5;
+    border-left: 1px solid rgba(38, 51, 84, 0.1);
   }
 
   &__title {
     font-weight: 600;
     margin-bottom: 8px;
     padding-bottom: 6px;
-    border-bottom: 1px solid #ebeef5;
+    border-bottom: 1px solid rgba(38, 51, 84, 0.1);
   }
 
   &__empty {
     font-size: 12px;
-    color: #909399;
+    color: var(--erp-aurora-ink-soft);
   }
 
   &__tag {
@@ -1149,7 +1149,7 @@ onMounted(fetchList);
       padding-left: 0;
       padding-top: 12px;
       border-left: none;
-      border-top: 1px solid #ebeef5;
+      border-top: 1px solid rgba(38, 51, 84, 0.1);
     }
   }
 }

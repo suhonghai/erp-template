@@ -42,16 +42,52 @@
 
   &__panel {
     position: relative;
+    z-index: 0;
     display: flex;
     flex-direction: column;
     width: 100%;
     /* 最高 90% 屏高，内容在面板里滚动 */
     max-height: 90vh;
     max-height: 90dvh;
+    box-sizing: border-box;
+    border: 1px solid var(--erp-popover-border);
+    border-bottom: 0;
     border-radius: 20px 20px 0 0;
-    background: #ffffff;
-    box-shadow: 0 -10px 34px rgba(15, 23, 42, 0.18);
+    /*
+     * ★ 跟下拉浮层（.erp-popover）同一套毛玻璃材质 ——
+     *   色值全部走主题令牌（底色 / 描边 / 环境光主色），
+     *   切主题时面板跟着页面风格一起变，不再是写死的白板。
+     *   ★ 用 z-index: 0 建立层叠上下文（不用 isolation，原因见 erp-popover.scss）。
+     */
+    background-color: var(--erp-popover-bg);
+    box-shadow: var(--erp-glass-card-shadow);
+    backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
     overflow: hidden;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      pointer-events: none;
+      background-image:
+        radial-gradient(86% 116% at 0% 0%, var(--erp-card-glow), transparent 48%),
+        /* 主题色淡染（green / default / glory 的 light-9 各不相同）—— 切主题时
+           面板底色跟着页面风格一起变，而不是一块恒定白玻璃 */
+        linear-gradient(
+          180deg,
+          color-mix(in srgb, var(--el-color-primary-light-9) 70%, transparent) 0%,
+          transparent 45%
+        ),
+        linear-gradient(
+          138deg,
+          rgba(255, 255, 255, 0.5) 0%,
+          rgba(255, 255, 255, 0.06) 46%,
+          transparent 74%
+        );
+    }
   }
 
   &__head {
@@ -67,7 +103,7 @@
   &__title {
     font-size: 16px;
     font-weight: 600;
-    color: #232a3d;
+    color: var(--erp-popover-ink-strong);
   }
 
   /* 关闭按钮：可点范围 ≥44×44 */
@@ -156,25 +192,65 @@
     /* iPhone 底部横条 */
     padding-bottom: calc(12px + env(safe-area-inset-bottom));
     border-top: 1px solid rgba(38, 51, 84, 0.08);
-    background: #ffffff;
+    /* 面板是毛玻璃，底部条不再铺不透明白底 */
+    background: transparent;
   }
 
   &__btn {
+    /* 视觉 38px、热区仍 44px（和表单控件一致，见下面手机断点里的注释） */
+    position: relative;
+    z-index: 0;
     flex: 1;
     min-height: 44px;
     padding: 0 16px;
-    border: 1px solid rgba(38, 51, 84, 0.16);
+    border: 0;
     border-radius: 12px;
-    background: #ffffff;
+    background: transparent;
     color: #232a3d;
     font-size: 15px;
     cursor: pointer;
 
+    &::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 38px;
+      transform: translateY(-50%);
+      box-sizing: border-box;
+      border: 1px solid rgba(38, 51, 84, 0.16);
+      border-radius: 10px;
+      background: #ffffff;
+      z-index: -1;
+      pointer-events: none;
+    }
+
     &.is-primary {
       border-color: transparent;
-      background: var(--el-color-primary);
+      background: transparent;
       color: #ffffff;
     }
+
+    &.is-primary::after {
+      border-color: transparent;
+      background: var(--el-color-primary);
+    }
+  }
+}
+
+/* 玻璃降级：不支持 backdrop-filter / 系统减弱透明度 → 回落实心底，绝不留透明 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .erp-sheet__panel {
+    background-color: var(--erp-glass-card-bg-strong);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .erp-sheet__panel {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: var(--erp-glass-card-bg-strong);
   }
 }
 
@@ -419,6 +495,182 @@
   .erp-page__card .el-card__body {
     padding-left: 12px !important;
     padding-right: 12px !important;
+  }
+
+  /*
+   * ★ 表单 / 表格里的按钮和输入框：视觉收紧（按钮 36px、输入框 38px）
+   *
+   *   44px 是「手指点得准」的下限，但手机上满屏都是 44px 的色块和方框，
+   *   页面看着笨重（用户反馈「按钮输入框都比较大」）。
+   *   沿用项目里「视觉小、热区大」的做法：
+   *     · 外层元素高度仍是 44px —— 点击热区、可访问性都不变；
+   *     · 真正画出来的是 ::after 伪元素，高度收到 36px（按钮）/ 38px（输入框）。
+   *   ★ 只作用于页面内容、弹窗、抽屉、消息框、底部筛选面板 ——
+   *     顶栏图标按钮不在范围内（那边本来就靠 44×44 的热区）。
+   *   ★ 电脑版（>767）一像素不动：全部写在手机断点里。
+   */
+  :is(.erp-page, .el-dialog, .el-drawer, .el-message-box, .erp-sheet) {
+    /* ---------- 按钮：视觉 36px ---------- */
+    .el-button:not(.is-text):not(.is-link):not(.is-circle) {
+      position: relative;
+      z-index: 0;
+      background-color: transparent !important;
+      background-image: none !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+
+      &::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        height: 36px;
+        transform: translateY(-50%);
+        box-sizing: border-box;
+        border: 1px solid var(--el-button-border-color);
+        border-radius: inherit;
+        background-color: var(--el-button-bg-color);
+        z-index: -1;
+        pointer-events: none;
+        transition: background-color 0.1s, border-color 0.1s;
+      }
+
+      &:hover::after {
+        border-color: var(--el-button-hover-border-color);
+        background-color: var(--el-button-hover-bg-color);
+      }
+
+      &:active::after {
+        border-color: var(--el-button-active-border-color);
+        background-color: var(--el-button-active-bg-color);
+      }
+
+      &.is-disabled::after,
+      &.is-disabled:hover::after,
+      &.is-disabled:active::after {
+        border-color: var(--el-button-disabled-border-color);
+        background-color: var(--el-button-disabled-bg-color);
+        background-image: none !important;
+      }
+    }
+
+    /* 主色按钮的极轻渐变（跟 aurora.scss 保持一致），挪到伪元素上 */
+    .el-button--primary:not(.is-plain):not(.is-text):not(.is-link):not(.is-circle) {
+      &::after {
+        background-image: linear-gradient(
+          135deg,
+          var(--el-color-primary-light-2) 0%,
+          var(--el-color-primary) 100%
+        );
+      }
+
+      &:hover::after {
+        background-image: linear-gradient(
+          135deg,
+          var(--el-color-primary-light-1) 0%,
+          var(--el-color-primary-light-3) 100%
+        );
+      }
+    }
+
+    /* ---------- 输入框 / 下拉框 / 日期区间：视觉 38px ---------- */
+    .el-input__wrapper {
+      position: relative;
+      z-index: 0;
+      background-color: transparent !important;
+      box-shadow: none !important;
+
+      &::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        height: 38px;
+        transform: translateY(-50%);
+        box-sizing: border-box;
+        border-radius: var(--el-input-border-radius, var(--el-border-radius-base));
+        background-color: var(--el-input-bg-color, var(--el-fill-color-blank));
+        box-shadow: 0 0 0 1px
+          var(--el-input-border-color, var(--el-border-color)) inset;
+        z-index: -1;
+        pointer-events: none;
+        transition: box-shadow 0.2s;
+      }
+
+      &:hover::after {
+        box-shadow: 0 0 0 1px var(--el-input-hover-border-color) inset;
+      }
+
+      &.is-focus::after {
+        box-shadow: 0 0 0 1px var(--el-input-focus-border-color) inset;
+      }
+    }
+
+    .el-input.is-disabled .el-input__wrapper::after {
+      background-color: var(--el-disabled-bg-color);
+      box-shadow: 0 0 0 1px var(--el-disabled-border-color) inset;
+    }
+
+    /*
+     * 数字输入框两侧的 +/− 是按整高 44px 定位的，
+     * 这里不压缩它的输入框视觉高度（否则加减号会顶到框外）。
+     */
+    .el-input-number .el-input__wrapper {
+      background-color: var(
+        --el-input-bg-color,
+        var(--el-fill-color-blank)
+      ) !important;
+      box-shadow: 0 0 0 1px
+        var(--el-input-border-color, var(--el-border-color)) inset !important;
+
+      &::after {
+        display: none;
+      }
+    }
+
+    .el-select__wrapper {
+      /* EP 自己带了 position: relative + translateZ(0)，可直接承载伪元素 */
+      background-color: transparent !important;
+      box-shadow: none !important;
+
+      &::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        height: 38px;
+        transform: translateY(-50%);
+        box-sizing: border-box;
+        border-radius: var(--el-border-radius-base);
+        background-color: var(--el-fill-color-blank);
+        box-shadow: 0 0 0 1px var(--el-border-color) inset;
+        /*
+         * ★ 必须是 -2 不是 -1：Element 的 .el-select__placeholder 自己是
+         *   position:absolute + z-index:-1（它靠「压在输入框底色之上」显示选中文案）。
+         *   伪元素同为 -1 且排在子元素之后会盖住文案 → 下拉框看起来是空的。
+         *   降到 -2 让选中文案（-1）仍然画在底色之上。
+         */
+        z-index: -2;
+        pointer-events: none;
+        transition: box-shadow 0.2s;
+      }
+
+      &.is-hovering:not(.is-focused)::after {
+        box-shadow: 0 0 0 1px var(--el-border-color-hover) inset;
+      }
+
+      &.is-focused::after {
+        box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+      }
+
+      &.is-disabled::after {
+        background-color: var(--el-fill-color-light);
+        box-shadow: 0 0 0 1px var(--el-select-disabled-border) inset;
+      }
+    }
   }
 
   /*
