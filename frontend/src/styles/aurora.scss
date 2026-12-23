@@ -692,18 +692,13 @@ html body .el-table {
     background-image: var(--erp-table-fixed-light) !important;
   }
 
-  /* 磨砂：把固定列背后（横向滚过来的）内容糊掉，避免半透明残留的字影 */
-  .el-table__header-wrapper thead tr th.el-table__cell.el-table-fixed-column--left,
-  .el-table__header-wrapper thead tr th.el-table__cell.el-table-fixed-column--right {
-    backdrop-filter: blur(var(--erp-table-fixed-header-blur));
-    -webkit-backdrop-filter: blur(var(--erp-table-fixed-header-blur));
-  }
-
-  .el-table__body-wrapper tbody tr td.el-table__cell.el-table-fixed-column--left,
-  .el-table__body-wrapper tbody tr td.el-table__cell.el-table-fixed-column--right {
-    backdrop-filter: blur(var(--erp-table-fixed-blur));
-    -webkit-backdrop-filter: blur(var(--erp-table-fixed-blur));
-  }
+  /*
+   * ★ 固定列不要加 backdrop-filter：
+   *   每一行固定列都是一个独立模糊层，100 行/页快速滚动时上百个
+   *   backdrop-filter 会让浏览器重绘跟不上，主表格区域出现大片空白。
+   *   固定列挡字靠上面已经给的高不透明度背景色就够了（见 --erp-table-fixed-bg），
+   *   不需要模糊。
+   */
 
   /* 行 hover：普通单元格用 EP 的高亮底色，固定列不能跟着变透明，
      否则 hover 时底下的字又透上来 → 固定列单独用一档更实的磨砂底 */
