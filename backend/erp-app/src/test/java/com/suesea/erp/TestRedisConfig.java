@@ -32,7 +32,12 @@ public class TestRedisConfig {
     @Bean
     @Primary
     public RedisTemplate<String, Object> redisTemplate() {
-        return Mockito.mock(RedisTemplate.class);
+        RedisTemplate<String, Object> template = Mockito.mock(RedisTemplate.class);
+        // Spring Data Redis 4 的 RedisKeyValueAdapter 初始化时会读取模板的 ConnectionFactory
+        RedisConnectionFactory connectionFactory = Mockito.mock(RedisConnectionFactory.class);
+        when(template.getConnectionFactory()).thenReturn(connectionFactory);
+        when(template.getRequiredConnectionFactory()).thenReturn(connectionFactory);
+        return template;
     }
 
     @Bean
@@ -77,7 +82,7 @@ public class TestRedisConfig {
             return removed;
         });
 
-        when(template.expire(anyString(), any())).thenAnswer(invocation -> {
+        when(template.expire(anyString(), any(java.time.Duration.class))).thenAnswer(invocation -> {
             String key = invocation.getArgument(0, String.class);
             java.time.Duration ttl = invocation.getArgument(1, java.time.Duration.class);
             if (!values.containsKey(key)) {

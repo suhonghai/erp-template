@@ -17,12 +17,14 @@ public interface AuditLogJpaRepository extends JpaRepository<AuditLog, Long>, Jp
 
     @Override
     default Page<AuditLog> search(String actorUserId, String action, Pageable pageable) {
-        Specification<AuditLog> specification = Specification.where(null);
+        Specification<AuditLog> specification = (root, query, cb) -> cb.conjunction();
         if (actorUserId != null && !actorUserId.isBlank()) {
-            specification = specification.and((root, query, cb) -> cb.equal(root.get("actorUserId"), actorUserId));
+            specification = specification.and(
+                    (Specification<AuditLog>) (root, query, cb) -> cb.equal(root.get("actorUserId"), actorUserId));
         }
         if (action != null && !action.isBlank()) {
-            specification = specification.and((root, query, cb) -> cb.equal(root.get("action"), action));
+            specification = specification.and(
+                    (Specification<AuditLog>) (root, query, cb) -> cb.equal(root.get("action"), action));
         }
         return findAll(specification, pageable);
     }

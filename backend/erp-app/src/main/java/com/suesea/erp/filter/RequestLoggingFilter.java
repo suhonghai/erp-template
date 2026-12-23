@@ -41,7 +41,7 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
             return;
         }
 
-        ContentCachingRequestWrapper cachedRequest = new ContentCachingRequestWrapper(request);
+        ContentCachingRequestWrapper cachedRequest = new ContentCachingRequestWrapper(request, 10 * 1024 * 1024);
         ContentCachingResponseWrapper cachedResponse = new ContentCachingResponseWrapper(response);
 
         long startTime = System.currentTimeMillis();

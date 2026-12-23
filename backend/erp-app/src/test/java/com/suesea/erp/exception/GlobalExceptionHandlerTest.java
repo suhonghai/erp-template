@@ -101,7 +101,7 @@ class GlobalExceptionHandlerTest {
         when(sensitiveLogSanitizer.sanitizeRequestTarget(request)).thenReturn("/api/v1/admin/dicts");
 
         ResponseEntity<ApiResponse<Void>> response =
-                handler.handleNotFound(new NoResourceFoundException(HttpMethod.GET, "/api/v1/admin/dicts"), request);
+                handler.handleNotFound(new NoResourceFoundException(HttpMethod.GET, "/api/v1/admin/dicts", "Not Found"), request);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(response.getBody()).isNotNull();

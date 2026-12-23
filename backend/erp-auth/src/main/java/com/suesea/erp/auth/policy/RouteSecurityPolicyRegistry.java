@@ -3,7 +3,7 @@ package com.suesea.erp.auth.policy;
 import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
@@ -169,8 +169,8 @@ public class RouteSecurityPolicyRegistry {
 
         public RequestMatcher toRequestMatcher() {
             return method == null
-                    ? new AntPathRequestMatcher(pattern)
-                    : new AntPathRequestMatcher(pattern, method.name());
+                    ? PathPatternRequestMatcher.pathPattern(pattern)
+                    : PathPatternRequestMatcher.pathPattern(method, pattern);
         }
     }
 

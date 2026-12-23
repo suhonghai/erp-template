@@ -48,7 +48,7 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
 
 | | |
 |---|---|
-| **后端骨架** | Spring Boot 3 七模块分层、PostgreSQL 16 + Flyway 迁移、Redis 会话、RBAC 权限、审计日志、通知、附件存储、多租户命名空间 |
+| **后端骨架** | Spring Boot 4 七模块分层、PostgreSQL 16 + Flyway 迁移、Redis 会话、RBAC 权限、审计日志、通知、附件存储、多租户命名空间 |
 | **前端骨架** | Vue 3.5 + Element Plus + Pinia 4 + TypeScript、登录/注册/验证码/个人中心、用户/角色/菜单管理、**后端驱动的菜单与路由** |
 | **前端公用组件** | CRUD 表格、查询表单、树选择、文件上传、Excel 导入导出、富文本编辑器（见下） |
 | **一键部署** | Docker Compose（前后端 + PG + Redis）、宿主机 Nginx 反代、**HTTPS 证书申请与自动续期**、K8s 编排、Prometheus 监控 |
@@ -85,7 +85,7 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
 |---|---|
 | **前端** | Vue **3.5** + Element Plus **2.14** + Vite **7** + **Pinia 4** + TypeScript 5.6 + vue-router 5 |
 | **前端测试** | Vitest 5 + @vue/test-utils + jsdom |
-| **后端** | Spring Boot **3.5.16** + Java **21** + Maven 多模块（**7 个**） |
+| **后端** | Spring Boot **4.2.1** + Java **21** + Maven 多模块（**7 个**） |
 | **持久化** | PostgreSQL **16** + JPA（`ddl-auto=validate`）+ **Flyway** |
 | **缓存/会话** | Redis **7** + Redisson；`spring-session-data-redis`（会话存 Redis） |
 | **鉴权** | **Spring Session + Cookie（浏览器登录没有 token）**；RBAC + 路由安全策略注册表 |

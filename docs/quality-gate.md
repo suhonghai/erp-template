@@ -277,8 +277,8 @@ CI 里传 `--strict`（`quality-gate.sh` 检测到 `CI=true` 会自动加），
 要拉漏洞库）。SAST 和密钥扫描始终执行 —— 它们不依赖漏洞库，
 却是最快抓出问题、也最针对 AI 生成代码的两项。
 
-**白名单**：`.gitleaks.toml` 放行了「初始 import 提交里的一把 demo 私钥」
-（只放行那一个 commit，不是放行整个文件）和若干示例文件路径。
+**白名单**：默认不提供 `.gitleaks.toml`，直接使用 Gitleaks 官方规则集扫描。
+仓库里如果确实需要豁免，再单独新增配置并写清依据；
 放行一条密钥 = 承认它安全；真凭据必须**先作废再谈白名单**。
 
 **Semgrep 的历史问题怎么办**：`SEMGREP_BASELINE_COMMIT` 指定一个对比基线 commit，
