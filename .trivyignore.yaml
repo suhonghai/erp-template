@@ -5,7 +5,7 @@
 #     所以每条都必须写清依据，且带 expired_at —— 到期不处理就重新报。
 #
 #   ★ 升级 Spring Boot 到 4.x（Spring Framework 7.0.9+）后，
-#     这三条都会被真正修掉，届时**必须删掉本文件**。
+#     这些条目都会被真正修掉，届时**必须删掉本文件**。
 #
 #   本文件会被 Trivy 自动读取（v0.55+ 支持 YAML 格式）。
 
@@ -68,4 +68,25 @@ vulnerabilities:
       Spring Framework WebFlux functional endpoints —— 本项目是 Servlet 应用
       （Spring MVC，无 RouterFunction），不可达。修复版本 7.0.9 对应
       Spring Boot 4.x，升级后请删除本条。
+    expired_at: 2027-03-01
+
+  # ─────────────────────────────────────────────────────────────
+  # CVE-2026-47889 · Spring Framework · WebFlux on Jetty Cookie 缺 SameSite · HIGH
+  #
+  # 不可达依据：
+  #   触发条件是 **WebFlux + Jetty** 下的 Cookie 写入行为。
+  #   本项目：
+  #     · 是 Servlet 应用（spring-boot-starter-web + 内嵌 Tomcat），
+  #       不走 WebFlux 的 Jetty 适配器，WebFlux 自动配置也不生效
+  #     · 唯一的 WebFlux 痕迹是 erp-infra 引了 spring-boot-starter-webflux，
+  #       那只是为了拿 WebClient 一个类
+  #   修复版本 7.0.9 对应 Spring Boot 4.x，3.5.x 线上没有修复版本。
+  #
+  # 复查时间：升级 Spring Boot 4.x 时，或改用 WebFlux / Jetty 时。
+  # ─────────────────────────────────────────────────────────────
+  - id: CVE-2026-47889
+    statement: |
+      Spring Framework WebFlux(Jetty) Cookie 缺 SameSite —— 本项目是
+      Servlet 应用（Tomcat，无 WebFlux 运行时），不可达。
+      修复版本 7.0.9 对应 Spring Boot 4.x，升级后请删除本条。
     expired_at: 2027-03-01
