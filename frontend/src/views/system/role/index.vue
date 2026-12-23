@@ -91,6 +91,7 @@
         :total="total"
         :loading="loading"
         selection
+        :row-selectable="isRowSelectable"
         @query="handleQuery"
         @refresh="handleRefresh"
         @selection-change="handleSelectionChange"
@@ -688,6 +689,10 @@ const SUPER_ADMIN_CODE = "SUPER_ADMIN";
 
 const isSuperAdmin = (row: { roleCode?: unknown } | null | undefined): boolean =>
   String(row?.roleCode ?? "").toUpperCase() === SUPER_ADMIN_CODE;
+
+/** 超级管理员行不可勾选（不能被批量删除选中） */
+const isRowSelectable = (row: { roleCode?: unknown } | null | undefined): boolean =>
+  !isSuperAdmin(row);
 
 /** 窄屏「更多」下拉的命令分发 */
 const handleRowCommand = (command: string, row: any) => {

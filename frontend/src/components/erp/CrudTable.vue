@@ -37,6 +37,7 @@
         type="selection"
         width="48"
         align="center"
+        :selectable="isRowSelectable"
       />
       <el-table-column
         v-for="column in columns"
@@ -126,6 +127,7 @@
             v-if="selection"
             class="crud-card__check"
             :model-value="isSelected(row)"
+            :disabled="!isRowSelectable(row)"
             @change="toggleSelect(row)"
           />
           <div class="crud-card__title">
@@ -383,6 +385,14 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  /**
+   * 行是否可勾选（默认全部可勾选）。
+   * 返回 false 的行：复选框禁用、点整行也不会被选中（受保护的行如超级管理员）。
+   */
+  rowSelectable: {
+    type: Function as PropType<(row: any) => boolean>,
+    default: undefined,
+  },
   /** 树形表格是否默认展开全部 */
   defaultExpandAll: {
     type: Boolean,
@@ -533,12 +543,19 @@ const cardRows = computed<CrudColumn[]>(() => {
   );
 });
 
+/** 行是否可勾选：页面可通过 rowSelectable 禁用受保护的行（如超级管理员） */
+const isRowSelectable = (row: any) =>
+  props.rowSelectable ? props.rowSelectable(row) !== false : true;
+
 /** 手机端自己维护的选中行（表格在手机端不渲染，el-table 的选中态用不上） */
 const phoneSelected = ref<any[]>([]);
 
-const isSelected = (row: any) => phoneSelected.value.indexOf(row) > -1;
+const isSelected = (row: any) =>
+  isRowSelectable(row) && phoneSelected.value.indexOf(row) > -1;
 
 const toggleSelect = (row: any) => {
+  // 禁用行：既不能选中也不能取消（保持未选中状态）
+  if (!isRowSelectable(row)) return;
   const next = isSelected(row)
     ? phoneSelected.value.filter((item) => item !== row)
     : [...phoneSelected.value, row];
