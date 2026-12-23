@@ -10,7 +10,7 @@
       <el-tab-pane
         v-for="item in visitedRoutes"
         :key="item.path"
-        :closable="!isAffix(item)"
+        :closable="canCloseTab(item)"
         :name="item.path"
       >
         <template #label>
@@ -154,6 +154,9 @@ export default {
           view = item;
         }
       });
+      if (!view) return;
+      // 只剩一个标签时：首页禁止关闭；其他页面允许关闭（关掉后 toLastTag 会回首页）
+      if (this.visitedRoutes.length <= 1 && this.isHomeTag(view)) return;
       const visitedRoutes = await this.tabsBarStore.delVisitedRoute(view);
       if (this.isActive(view)) {
         this.toLastTag(visitedRoutes, view);
@@ -178,6 +181,16 @@ export default {
     },
     isAffix(tag) {
       return tag.meta && tag.meta.affix;
+    },
+    isHomeTag(tag) {
+      const p = (tag && tag.path) || "";
+      return p === "/" || p === "/index";
+    },
+    canCloseTab(tag) {
+      if (this.isAffix(tag)) return false;
+      if (this.visitedRoutes.length > 1) return true;
+      // 只剩最后一个标签：首页不可关闭，其他页面可关闭（关闭后跳回首页）
+      return !this.isHomeTag(tag);
     },
     filterAffixtabs(routes, basePath = "/") {
       let tabs = [];

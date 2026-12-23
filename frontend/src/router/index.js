@@ -84,7 +84,6 @@ export const asyncRoutes = [
         meta: {
           title: "首页",
           icon: "home",
-          affix: true,
           ...keepAliveMeta("index/index"),
         },
       },
