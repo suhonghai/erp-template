@@ -51,12 +51,22 @@ const handleSessionExpired = () => {
   if (userStore.relogining) return;
   userStore.relogining = true;
   ElMessage.error("登录已过期，请重新登录");
+  // ★ 先记下会话过期时所在的页面：登录成功后要跳回这里，而不是回首页
+  const current = router.currentRoute.value;
+  const redirect =
+    current && current.path && current.path !== "/login"
+      ? current.fullPath
+      : "";
   // ★ 后端是 Session 鉴权，401 表示会话已失效，
   //   清掉本地登录标记并回到登录页（不要用整页 reload）
   // ★ 清登录态走 Pinia action：useUserStore().resetAccessToken()
   userStore.resetAccessToken();
   if (loginInterception) {
-    router.replace({ path: "/login" }).catch(() => {});
+    router
+      .replace(
+        redirect ? { path: "/login", query: { redirect } } : { path: "/login" }
+      )
+      .catch(() => {});
   }
 };
 

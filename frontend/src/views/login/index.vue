@@ -37,7 +37,7 @@
               :type="passwordType"
               tabindex="2"
               placeholder="请输入密码"
-              @keyup.enter="handleLogin"
+              @keydown.enter="handleLoginKeydown"
             >
               <template #prefix>
                 <el-icon><Lock /></el-icon>
@@ -60,7 +60,7 @@
               placeholder="请输入验证码"
               tabindex="3"
               class="captcha-input"
-              @keyup.enter="handleLogin"
+              @keydown.enter="handleLoginKeydown"
             >
               <template #prefix>
                 <el-icon><Key /></el-icon>
@@ -305,6 +305,15 @@ const showPwd = () => {
 };
 
 // 处理登录
+// ★ 回车提交用 keydown 而不是 keyup，并排除输入法组词状态：
+//   中文输入法下按 Enter 是「确认候选词」—— keydown 时 isComposing 为 true
+//   （Safari 等浏览器 keyCode 为 229），此时不能触发登录；
+//   而 keyup 时 compositionend 已经先触发了，isComposing 会变回 false，拦不住。
+const handleLoginKeydown = (event) => {
+  if (event && (event.isComposing || event.keyCode === 229)) return;
+  handleLogin();
+};
+
 const handleLogin = () => {
   // ★ 同步防重锁：必须在 validate 之前置位。
   //   validate 是异步的，若等到回调里才置 loading，快速连点两次会在回调执行前
@@ -334,15 +343,24 @@ const handleLogin = () => {
           captchaId: captchaId.value,
         });
 
-        // 登录成功后，让导航守卫处理路由跳转
-        // 不需要手动获取用户信息和添加路由，导航守卫会处理
+        // 登录成功后回到会话过期前所在的页面（没有 redirect 时回首页）
         const { query } = router.currentRoute.value;
-        const targetPath = query.redirect || "/";
+        const rawRedirect = Array.isArray(query.redirect)
+          ? query.redirect[0]
+          : query.redirect;
+        const targetPath =
+          typeof rawRedirect === "string" &&
+          rawRedirect &&
+          rawRedirect !== "/login"
+            ? rawRedirect
+            : "/";
+        // redirect 可能自带 query（如 /system/menu?page=2），先解析再把其他 query 合并进去
+        const target = router.resolve(targetPath);
 
-        // 跳转到目标页面
+        // 跳转到目标页面，导航守卫会负责加载用户信息与动态路由
         router.replace({
-          path: targetPath,
-          query: otherQuery.value,
+          path: target.path,
+          query: { ...target.query, ...otherQuery.value },
         });
 
         // 不再手动处理后续逻辑，让导航守卫处理
