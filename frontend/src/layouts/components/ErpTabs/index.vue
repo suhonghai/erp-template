@@ -516,12 +516,11 @@ export default {
  */
 @media (max-width: 1023px) {
   .tabs-container {
-    height: 52px;
     padding: 0 8px;
 
     /*
-     * ★ 手机端再压一档（≤767）：标签栏 48px。
-     *   标签本身 44px 高，标签栏留 4px 上下呼吸，标签不会顶满整条栏。
+     * ★ 手机端标签栏 48px（标签本体 44px 高 + 上下各 2px）。
+     *   平板档（768~1023）沿用 PC 的标签尺寸，不再放大。
      */
     @media (max-width: 767px) {
       height: 48px;
@@ -538,8 +537,8 @@ export default {
       flex: 1 1 auto;
       min-width: 0;
       width: auto;
-      /* ★ 标签条本身跟标签一样高（44px），否则标签会溢出标签条 */
-      height: 44px;
+      /* ★ 标签条高度与标签一致（与 PC 相同 34px） */
+      height: $base-tag-item-height;
 
       /*
        * ★ 手机 / 平板：给标签条让出箭头的位置
@@ -560,8 +559,8 @@ export default {
         box-sizing: border-box;
         width: 26px;
         /* 和标签一样高，箭头才不会和标签错开 */
-        height: 44px;
-        line-height: 44px;
+        height: $base-tag-item-height;
+        line-height: $base-tag-item-height;
       }
 
       /*
@@ -573,12 +572,12 @@ export default {
        *   不用再靠压低标签高度来换宽度。
        */
       :deep(.el-tabs__header .el-tabs__item) {
-        height: 44px;
-        line-height: 44px;
-        padding: 0 10px;
+        height: $base-tag-item-height;
+        line-height: $base-tag-item-height;
+        padding: 0 16px;
         margin-right: 6px;
-        margin-top: 0;
-        border-radius: 10px;
+        margin-top: 3px;
+        border-radius: 8px;
         font-size: 12px;
       }
     }
@@ -588,10 +587,9 @@ export default {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 44px;
-      height: 44px;
+      height: $base-tag-item-height;
       padding: 0 10px;
-      border-radius: 12px;
+      border-radius: 8px;
       /*
        * ★ 透明底 —— 给白玻璃方块的话，压在主题色标签栏上很扎眼，
        *   跟顶栏那些「无底图标」也不是一套语言。
@@ -622,6 +620,15 @@ export default {
 @media (max-width: 767px) {
   .tabs-container {
     .tabs-content {
+      /* 手机端标签可点区保持 44px 高（视觉胶囊由 ::after 压到 32px） */
+      height: 44px;
+
+      :deep(.el-tabs__header .el-tabs__nav-prev),
+      :deep(.el-tabs__header .el-tabs__nav-next) {
+        height: 44px;
+        line-height: 44px;
+      }
+
       /*
        * ★ 手机端标签胶囊压扁：视觉 32px，热区仍 44px
        *
@@ -635,8 +642,12 @@ export default {
        *      item 一改矮，热区也跟着没了。
        */
       :deep(.el-tabs__header .el-tabs__item) {
+        height: 44px;
+        line-height: 44px;
         padding: 0 8px;
         margin-right: 4px;
+        margin-top: 0;
+        border-radius: 10px;
         /* item 本身透明，胶囊交给 ::after 画 */
         border-color: transparent;
         background: transparent;

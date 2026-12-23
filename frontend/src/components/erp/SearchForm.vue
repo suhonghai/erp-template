@@ -125,7 +125,14 @@
   </div>
 
   <!-- ★ 电脑 / 平板：行内表单（保持原样） -->
-  <el-form v-else class="search-form" :inline="inline" @submit.prevent>
+  <el-form
+    v-else
+    ref="formRef"
+    class="search-form"
+    :inline="inline"
+    :style="{ visibility: layoutReady ? 'visible' : 'hidden' }"
+    @submit.prevent
+  >
     <el-form-item
       v-for="field in visibleFields"
       :key="field.prop"
@@ -140,27 +147,21 @@
     </el-form-item>
 
     <el-form-item class="search-form__actions">
-      <el-button
-        type="primary"
-        class="motion-pressable"
-        :loading="loading"
-        @click="emit('search')"
-      >
-        查询
-      </el-button>
-      <el-button class="motion-pressable" @click="handleReset">重置</el-button>
-
       <!--
         ★ 条件太多时折叠：只展示前 maxVisibleFields 项，其余收进下方浮层。
-          点击按钮在按钮下方弹出「所有筛选条件」，可直接编辑并查询/重置。
+          鼠标悬停「更多筛选」时在按钮下方弹出整块面板，只展示折叠掉的筛选条件（可直接编辑）。
+          面板里不再放查询/重置按钮，也不重复展示外面已经出现的条件。
       -->
       <GlassPopover
         v-if="hasMoreFields"
         ref="filterPopoverRef"
+        trigger="hover"
         placement="bottom-end"
-        :width="380"
+        :width="620"
         :offset="8"
         :max-height="460"
+        hover-guard-selector=".el-popper"
+        ignore-outside-selector=".el-popper"
       >
         <template #trigger>
           <el-button class="search-form__collapse-btn motion-pressable">
@@ -175,9 +176,10 @@
             @submit.prevent
           >
             <el-form-item
-              v-for="field in fields"
+              v-for="field in collapsedFields"
               :key="field.prop"
               class="search-form__field"
+              :class="{ 'is-wide': field.type === 'daterange' }"
               :label="field.label"
             >
               <search-form-field
@@ -187,14 +189,18 @@
               />
             </el-form-item>
           </el-form>
-          <div class="search-form__popover-actions">
-            <el-button @click="handlePopoverReset">重置</el-button>
-            <el-button type="primary" @click="handlePopoverSearch">
-              查询
-            </el-button>
-          </div>
         </div>
       </GlassPopover>
+
+      <el-button
+        type="primary"
+        class="motion-pressable"
+        :loading="loading"
+        @click="emit('search')"
+      >
+        查询
+      </el-button>
+      <el-button class="motion-pressable" @click="handleReset">重置</el-button>
     </el-form-item>
   </el-form>
 </template>
@@ -208,7 +214,16 @@
  *
  *   ★ 手机端（≤767）走另一套：关键词留在外面，其余条件进底部筛选面板。
  */
-import { computed, reactive, ref, watch, type PropType } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+  type PropType,
+} from "vue";
 import { ArrowDown, Close, Filter } from "@element-plus/icons-vue";
 import GlassPopover from "@/components/GlassPopover.vue";
 import SearchFormField from "./SearchFormField.vue";
@@ -241,12 +256,14 @@ const props = defineProps({
     default: false,
   },
   /**
-   * 桌面/平板最多直接展示多少个条件，超出则折叠到「更多筛选」浮层里。
+   * 桌面/平板最多直接展示多少个条件。
+   * 默认 0 = 自动按「一行是否放得下」计算：放不下才折叠进「更多筛选」浮层；
+   * 传正整数则额外限制最多直接展示的个数。
    * 手机端仍然走底部筛选面板（不走这个阈值）。
    */
   maxVisibleFields: {
     type: Number,
-    default: 3,
+    default: 0,
   },
 });
 
@@ -256,20 +273,188 @@ const { isPhone } = useViewport();
 
 const form = reactive<any>({});
 const filterPopoverRef = ref<any>(null);
+const formRef = ref<any>(null);
 
-/** 是否超过展示上限（条件太多时折叠） */
-const hasMoreFields = computed(() => {
-  const total = props.fields ? props.fields.length : 0;
-  const limit = Math.max(1, Number(props.maxVisibleFields) || 3);
-  return total > limit;
-});
+/* ------------------------------------------------------------------
+ * ★ 条件折叠：按「一行放不放得下」动态计算
+ *   默认所有条件都先在一行里量一次宽度，放得下就全展示；
+ *   放不下时保留尽可能多的完整条件，其余收进「更多筛选」浮层。
+ * ------------------------------------------------------------------ */
+const visibleCount = ref<number>((props.fields || []).length);
+const layoutReady = ref(false);
+let cachedFieldWidths: number[] = [];
+let resizeObserver: ResizeObserver | null = null;
+
+/** 字段项实际占位宽度（含它与相邻项的 margin） */
+const measureFieldWidth = (el: HTMLElement): number => {
+  const style = window.getComputedStyle(el);
+  return (
+    el.offsetWidth +
+    (parseFloat(style.marginLeft) || 0) +
+    (parseFloat(style.marginRight) || 0)
+  );
+};
+
+/** 基础按钮（查询/重置）占位宽度；额外为「更多筛选」按钮预留 */
+const measureBaseActionsWidth = (root: HTMLElement): number => {
+  const actions = root.querySelector<HTMLElement>(".search-form__actions");
+  if (!actions) return 200;
+  const buttons = Array.from(
+    actions.querySelectorAll<HTMLElement>(
+      ".el-button:not(.search-form__collapse-btn)"
+    )
+  );
+  const buttonsWidth = buttons.reduce(
+    (sum, button, index) => sum + button.offsetWidth + (index > 0 ? 12 : 0),
+    0
+  );
+  const style = window.getComputedStyle(actions);
+  return (
+    buttonsWidth +
+    (parseFloat(style.marginLeft) || 0) +
+    (parseFloat(style.marginRight) || 0)
+  );
+};
+
+const MORE_BUTTON_RESERVE = 122;
+
+/** 测量并更新直接展示的字段数量 */
+const measureVisibleFields = () => {
+  const all = props.fields || [];
+  if (isPhone.value) {
+    visibleCount.value = all.length;
+    layoutReady.value = true;
+    return;
+  }
+  const root = formRef.value?.$el as HTMLElement | undefined;
+  if (!root) return;
+  const containerWidth = root.clientWidth;
+  // jsdom / 未布局环境量不到宽度：不做折叠，保持全部展示（测试环境也走这条）
+  if (!containerWidth) {
+    visibleCount.value = all.length;
+    layoutReady.value = true;
+    return;
+  }
+
+  const fieldEls = Array.from(
+    root.querySelectorAll<HTMLElement>(":scope > .search-form__field")
+  );
+  if (fieldEls.length === all.length) {
+    cachedFieldWidths = fieldEls.map(measureFieldWidth);
+  } else if (cachedFieldWidths.length !== all.length) {
+    // 字段列表变了：先全部展开再量一次
+    visibleCount.value = all.length;
+    nextTick(() => requestAnimationFrame(() => measureVisibleFields()));
+    return;
+  }
+
+  const baseActionsWidth = measureBaseActionsWidth(root);
+  const totalFieldsWidth = cachedFieldWidths.reduce((sum, w) => sum + w, 0);
+  const cap =
+    Number(props.maxVisibleFields) > 0
+      ? Number(props.maxVisibleFields)
+      : all.length;
+
+  let count = all.length;
+  if (totalFieldsWidth + baseActionsWidth > containerWidth) {
+    let used = baseActionsWidth + MORE_BUTTON_RESERVE;
+    count = 0;
+    for (const width of cachedFieldWidths) {
+      if (count >= cap) break;
+      if (count === 0 || used + width <= containerWidth) {
+        used += width;
+        count += 1;
+      } else {
+        break;
+      }
+    }
+    count = Math.max(1, count);
+  }
+  count = Math.min(count, cap);
+  visibleCount.value = Math.max(1, count);
+  layoutReady.value = true;
+  // 渲染后校验：如果因为字体/间距误差仍然换行了，就再收一个条件
+  nextTick(verifySingleRow);
+};
+
+/** 校验当前展示的字段 + 按钮是否严格在同一个行内（防止任何像素误差导致换行） */
+const verifySingleRow = () => {
+  if (isPhone.value) return;
+  const root = formRef.value?.$el as HTMLElement | undefined;
+  if (!root) return;
+  const fieldEls = Array.from(
+    root.querySelectorAll<HTMLElement>(":scope > .search-form__field")
+  );
+  const actions = root.querySelector<HTMLElement>(".search-form__actions");
+  if (!fieldEls.length || !actions) return;
+  const firstTop = fieldEls[0].getBoundingClientRect().top;
+  const wrapped =
+    fieldEls.some(
+      (el) => Math.abs(el.getBoundingClientRect().top - firstTop) > 2
+    ) || Math.abs(actions.getBoundingClientRect().top - firstTop) > 2;
+  if (wrapped && visibleCount.value > 1) {
+    visibleCount.value -= 1;
+    nextTick(verifySingleRow);
+  }
+};
+
+const hasMoreFields = computed(
+  () => (props.fields || []).length > visibleCount.value
+);
 
 /** 桌面端行内表单实际直接展示的字段 */
 const visibleFields = computed<SearchField[]>(() => {
   const all = props.fields || [];
   if (!hasMoreFields.value) return all;
-  const limit = Math.max(1, Number(props.maxVisibleFields) || 3);
-  return all.slice(0, limit);
+  return all.slice(0, visibleCount.value);
+});
+
+/** 折叠进「更多筛选」浮层的字段（只放外面没展示过的） */
+const collapsedFields = computed<SearchField[]>(() => {
+  const all = props.fields || [];
+  if (!hasMoreFields.value) return [];
+  return all.slice(visibleCount.value);
+});
+
+const resetMeasurement = () => {
+  cachedFieldWidths = [];
+  layoutReady.value = false;
+  visibleCount.value = (props.fields || []).length;
+  nextTick(() => {
+    measureVisibleFields();
+    observeFormRoot();
+  });
+};
+
+const observeFormRoot = () => {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  if (isPhone.value || typeof ResizeObserver === "undefined") return;
+  const root = formRef.value?.$el as HTMLElement | undefined;
+  if (!root) return;
+  resizeObserver = new ResizeObserver(() => measureVisibleFields());
+  resizeObserver.observe(root);
+};
+
+watch(
+  () => (props.fields || []).map((f) => f.prop).join("|"),
+  () => resetMeasurement()
+);
+
+watch(isPhone, () => resetMeasurement());
+
+onMounted(() => {
+  nextTick(() => {
+    measureVisibleFields();
+    observeFormRoot();
+  });
+  window.addEventListener("resize", measureVisibleFields, { passive: true });
+});
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  window.removeEventListener("resize", measureVisibleFields);
 });
 
 /** 把外部查询条件同步进本地表单 */
@@ -301,17 +486,6 @@ const handleReset = () => {
   emit("reset");
 };
 
-/** 浮层里的「查询」：收起浮层并触发查询 */
-const handlePopoverSearch = () => {
-  filterPopoverRef.value?.close?.();
-  emit("search");
-};
-
-/** 浮层里的「重置」：清空条件、收起浮层并重置 */
-const handlePopoverReset = () => {
-  filterPopoverRef.value?.close?.();
-  handleReset();
-};
 
 /* ------------------------------------------------------------------
  * ★ 手机端：关键词 + 底部筛选面板
@@ -403,6 +577,8 @@ const handleSheetReset = () => {
    *   「这里有几个筛选项」，但幅度必须小（4px），不能像营销页那样飞进来。
    */
   .el-form-item {
+    /* Element 行内表单默认给每项 32px 的右边距，太占宽度导致明明放得下也折叠 */
+    margin-right: 12px;
     margin-bottom: 0;
     animation: motion-rise-in var(--motion-duration-base) var(--motion-ease-entrance) backwards;
   }
@@ -415,6 +591,23 @@ const handleSheetReset = () => {
 
   &__actions {
     margin-left: 8px;
+
+    /*
+     * ★ 操作按钮区用 flex gap 统一间距：
+     *   更多筛选按钮外面包着 GlassPopover 的 .gp-anchor（span）,
+     *   Element 自带的 `.el-button + .el-button { margin-left: 12px }`
+     *   命中不到 span 后面的相邻按钮，会出现按钮贴在一起。
+     */
+    :deep(.el-form-item__content) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    :deep(.el-button + .el-button) {
+      margin-left: 0;
+    }
   }
 }
 
@@ -505,28 +698,29 @@ const handleSheetReset = () => {
 /* ============================================================
  * ★ 条件折叠：更多筛选浮层
  * ============================================================ */
-.search-form__collapse-btn {
-  margin-left: 8px;
-}
-
 .search-form__collapse-icon {
   margin-left: 4px;
   transition: transform 0.2s ease;
 }
 
 .search-form__popover {
-  padding: 14px;
+  padding: 16px;
 }
 
 .search-form__popover-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 20px;
+  row-gap: 12px;
 
   .el-form-item {
     margin-bottom: 0;
     display: flex;
     align-items: center;
+  }
+
+  .el-form-item.is-wide {
+    grid-column: 1 / -1;
   }
 
   :deep(.el-form-item__label) {
@@ -545,15 +739,6 @@ const handleSheetReset = () => {
   :deep(.el-date-editor) {
     width: 100%;
   }
-}
-
-.search-form__popover-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 14px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(38, 51, 84, 0.08);
 }
 
 /* ============================================================

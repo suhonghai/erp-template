@@ -63,6 +63,16 @@ const props = defineProps({
   disabled: { type: Boolean, default: false },
   trigger: { type: String, default: "click" },
   maxHeight: { type: [Number, String], default: "" },
+  /**
+   * 鼠标移出触发器/面板后，如果页面上存在匹配该选择器的可见弹层
+   * （典型：Element Plus 下拉 / 日期选择器被 Teleport 到 body），暂不关闭。
+   */
+  hoverGuardSelector: { type: String, default: "" },
+  /**
+   * 点击这些选择器匹配的元素不算「点击外部」。
+   * 用于弹层内部包含被 Teleport 出去的 Element Plus 选择器/日期面板。
+   */
+  ignoreOutsideSelector: { type: String, default: "" },
 });
 
 const emit = defineEmits(["open", "close"]);
@@ -241,10 +251,34 @@ const onTriggerEnter = () => {
   open();
 };
 
+const hasVisibleMatch = (selector) => {
+  if (!selector) return false;
+  try {
+    return Array.from(document.querySelectorAll(selector)).some((el) => {
+      const style = window.getComputedStyle(el);
+      if (style.display === "none" || style.visibility === "hidden") return false;
+      return el.getClientRects().length > 0;
+    });
+  } catch {
+    return false;
+  }
+};
+
+const closeAfterLeave = () => {
+  clearHoverTimer();
+  hoverTimer = setTimeout(() => {
+    // 弹层里打开了 Element Plus 下拉/日期面板时，鼠标移过去不算离开
+    if (hasVisibleMatch(props.hoverGuardSelector)) {
+      closeAfterLeave();
+      return;
+    }
+    close();
+  }, 180);
+};
+
 const onTriggerLeave = () => {
   if (props.disabled || props.trigger !== "hover") return;
-  clearHoverTimer();
-  hoverTimer = setTimeout(() => close(), 160);
+  closeAfterLeave();
 };
 
 const onPanelEnter = () => {
@@ -254,8 +288,7 @@ const onPanelEnter = () => {
 
 const onPanelLeave = () => {
   if (props.disabled || props.trigger !== "hover") return;
-  clearHoverTimer();
-  hoverTimer = setTimeout(() => close(), 160);
+  closeAfterLeave();
 };
 
 /* ---------------- 全局事件 ---------------- */
@@ -264,6 +297,14 @@ const onPointerDown = (event) => {
   const target = event.target;
   if (popoverRef.value && popoverRef.value.contains(target)) return;
   if (triggerRef.value && triggerRef.value.contains(target)) return;
+  // 被 Teleport 到 body 的子弹层（下拉选项 / 日期面板）也视为弹层内部
+  if (
+    props.ignoreOutsideSelector &&
+    target instanceof Element &&
+    target.closest(props.ignoreOutsideSelector)
+  ) {
+    return;
+  }
   close();
 };
 

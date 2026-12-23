@@ -321,6 +321,36 @@ const searchFields: SearchField[] = [
     options: USER_STATUS_OPTIONS,
     placeholder: "请选择状态",
   },
+  {
+    prop: "role",
+    label: "角色",
+    type: "select",
+    options: USER_ROLE_OPTIONS,
+    placeholder: "请选择角色",
+  },
+  // ★ 以下为演示/联调用扩展条件：超出 SearchForm 默认展示上限后会折叠进「更多筛选」浮层。
+  {
+    prop: "createdRange",
+    label: "创建时间",
+    type: "daterange",
+  },
+  {
+    prop: "source",
+    label: "用户来源",
+    type: "select",
+    options: [
+      { label: "本地注册", value: "LOCAL" },
+      { label: "OAuth", value: "OAUTH" },
+      { label: "内置账号", value: "BUILTIN" },
+    ],
+    placeholder: "请选择用户来源",
+  },
+  {
+    prop: "phone",
+    label: "手机号",
+    type: "input",
+    placeholder: "请输入手机号",
+  },
 ];
 
 /**
