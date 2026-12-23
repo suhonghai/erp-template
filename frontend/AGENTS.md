@@ -78,8 +78,7 @@ app.use(router);
      → router.addRoute() 动态注册
 ```
 
-- 前端有静态路由兜底：`src/config/permission.ts` 里的 `asyncRoutes`
-- 数据库没配菜单时，回退到静态路由（开发期不至于白屏）
+- 前端静态 `asyncRoutes` 只剩兜底：菜单树为空 / 接口不可用时，仅加载公共页面（首页、个人中心，`routesStore.setPublicRoutes()`），绝不回退全量后台菜单
 
 ★ **坑：`hidden` 要放在路由对象的顶层，不能放 `meta` 里。**
 

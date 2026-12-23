@@ -15,17 +15,24 @@
 
 | 层 | 选型 |
 |---|---|
-| 后端 | Spring Boot **3.2.3** / Java **21** / Maven 多模块（**7 个**） |
+| 后端 | Spring Boot **4.2.1**（Spring Framework 7 + Spring Security 7）/ Java **21** / Maven 多模块（**7 个**） |
 | 持久化 | PostgreSQL **16** + JPA（Hibernate，`ddl-auto=validate`）+ **Flyway** |
 | 缓存/会话 | Redis **7** + Redisson；`spring-session-data-redis`（会话存 Redis） |
-| 鉴权 | **Spring Session + Cookie**（浏览器登录**没有 token**）+ Spring Security；RBAC + 路由安全策略注册表 |
-| 接口文档 | springdoc-openapi（`/v3/api-docs`、`/swagger-ui`） |
+| 鉴权 | **Spring Session + Cookie**（浏览器登录**没有 token**）+ **Spring Security 7**；RBAC + 路由安全策略注册表（使用 `PathPatternRequestMatcher`） |
+| 接口文档 | springdoc-openapi **3.3.0**（Boot 4 兼容线；`/v3/api-docs`、`/swagger-ui`） |
 | 前端 | Vue **3.5** + Element Plus **2.14** + Vite **7** + **Pinia 4** + TypeScript 5.6 + vue-router 5 |
 | 前端测试 | Vitest 5 + @vue/test-utils + jsdom |
 | 部署 | Docker Compose + **宿主机 Nginx** + **容器化 certbot**（webroot 模式，证书落宿主机） |
 
 ★ `frontend/` 在**仓库根目录**（`../frontend`），跟后端**同一个仓库**一起提交 —— 它不是 submodule。
 改前端和改后端可以在同一次提交里完成。
+
+★ **Boot 4 模块拆分提醒**（2026-12-23 从 3.5.16 升级到 4.2.1 后）：
+- `RestClient.Builder` 自动配置在 `spring-boot-starter-restclient`（`erp-auth` 已引入）
+- `WebClient` / `WebClientCustomizer` 在 `spring-boot-starter-webclient`（`erp-infra` 已引入，不再用 `spring-boot-starter-webflux`）
+- 代码仍使用 Jackson 2 的 `com.fasterxml.jackson.databind.ObjectMapper`，靠 `spring-boot-jackson2` 保留自动配置（Boot 4 默认是 Jackson 3）
+- 测试切片拆成独立模块：`spring-boot-webmvc-test`（新的 `AutoConfigureMockMvc` 包名）/ `spring-boot-data-jpa-test`；`@MockBean` 已移除，改用 `@MockitoBean`
+- Spring Security 7 移除了 `AntPathRequestMatcher`，路由规则改用 `PathPatternRequestMatcher.pathPattern(...)`
 
 ---
 
@@ -57,10 +64,10 @@ backend/
 │           ├── application.yml     主配置（端口/PG/Redis/会话/存储/搜索/限流）
 │           ├── application-local.yml
 │           ├── messages.properties / messages_zh.properties   国际化文案
-│           └── db/migration/       ★ Flyway 迁移（V1 基线 + V2 种子，见硬约束 1）
+│           └── db/migration/       ★ Flyway 迁移（V1 基线 + V2 种子 + V3 首页合并，见硬约束 1）
 ├── erp-domain/             领域层：实体 + 状态枚举 + **仓储端口接口** + 领域服务
 ├── erp-auth/               认证授权：local / oauth / device / session / rbac / policy / token
-├── erp-infra/              基础设施：jpa（端口实现）+ http（WebClient 封装）
+├── erp-infra/              基础设施：jpa（端口实现）+ http（WebClient 封装，Boot 4 用 spring-boot-starter-webclient）
 ├── erp-search/             搜索：**只有骨架**（分词器 + 哈希 embedding + 端口接口），暂无端点
 ├── erp-storage/            对象存储：本地磁盘 / S3 双实现
 └── erp-notification/       通知：领域模型 + 派发 + SSE（`SseEmitterManager`）
@@ -123,7 +130,8 @@ erp-storage ───→ （无内部依赖，只依赖 AWS SDK / snakeyaml）
 改一个字（**哪怕只改注释**）→ Flyway checksum 校验失败 → **服务直接起不来**
 （`Validate failed: Migrations have failed validation`）。
 要补充说明就**新增一个迁移**，不要动老文件。
-> 仓库里已有前车之鉴：V77 被手贱改过一次注释，直接把服务搞挂了，只能再写 V78 补救。
+> 仓库里已有前车之鉴：曾因直接修改已执行迁移（包括注释）导致校验失败、服务起不来。
+> 当前迁移已 squash 成 V1/V2/V3，规则同样适用于这三份文件。
 
 ### 2. 迁移版本号必须**连续**，不能跳号
 ★ **内容一个字都不能改** —— 改任何字节（含注释）→ checksum mismatch → **服务起不来**。
@@ -139,10 +147,10 @@ cd backend && ./mvnw -pl erp-app flyway:repair \
 ```
 ★ 改完还要 **`mvn clean`** —— `target/classes` 里留着旧文件副本会让 Flyway 报
 `Found more than one migration with version N`。
-当前是 **V1…V2**，共 2 个文件（`V1__baseline.sql` + `V2__seed_data.sql`）。
+当前是 **V1…V3**，共 3 个文件（`V1__baseline.sql` + `V2__seed_data.sql` + `V3__merge_home_menu.sql`）。
 `FlywayMigrationGuardrailTest` 会检查：版本唯一、版本连续、文件名符合 `V<数字>__<描述>.sql`
 （**不允许** `R__` 重复迁移、不允许小写 `v`）。
-新增迁移 → 用 **V3**，同时要保证 V3 之前没有空洞。
+新增迁移 → 用 **V4**，同时要保证前面没有空洞。
 
 ### 3. domain 端口接口的 `save` 返回类型**不能写 `void`**
 底层是 `JpaRepository`，签名是 `<S extends T> S save(S entity)`。
@@ -164,19 +172,20 @@ Controller 只做**参数校验 + 响应封装**，不碰业务状态。
 ### 6. 金额用 `BigDecimal`，在领域层算，**不要在 SQL 里算**
 除法、汇率、折扣、税额一律在 Java 侧完成，SQL 只取数。
 DB 里金额列用 `NUMERIC(18,2)`、税率用 `NUMERIC(8,4)`。
-★ 现状提醒：V77 已把单据/主数据模块的表删掉了，**当前主代码里还没有一处 `BigDecimal`** ——
+★ 现状提醒：当前基线已不含业务单据/主数据表，**主代码里还没有一处 `BigDecimal`** ——
 你要加的第一个金额字段就是第一处，别用 `double`/`float` 起头。
 
 ### 7. `RouteSecurityPolicyRegistry` 的规则**顺序敏感**
 位置：`erp-auth/.../policy/RouteSecurityPolicyRegistry.java`。
-该表用 `AntPathMatcher` **顺序遍历、首个命中即生效**。
+该表的授权规则用 **`PathPatternRequestMatcher`**（Spring Security 7 已移除 `AntPathRequestMatcher`），
+**按声明顺序遍历、首个命中即生效**；API Token 策略内部仍用 `AntPathMatcher`。
 所以**具体的规则必须排在通配规则之前**，例如
 `/api/v1/admin/menus` 的角色规则要排在 `/api/v1/admin/**` 之前，
 `GET /api/v1/auth/menu` 要排在 `/api/v1/admin/**` 之前，否则会被抢先匹配成「只需登录」。
 
 ★ **通配一律写 `/**`，不要写 `{/**}`**：
-`AntPathMatcher` 会把 `{...}` 当 URI 模板变量，
-`/x{/**}` 会被切成 `["x{", "**}"]`，对 `/x`、`/x/1` **全都不匹配**（静默失效，不报错）。
+`PathPattern` / `AntPathMatcher` 都会把 `{...}` 当 URI 模板变量，
+`/x{/**}` 这类写法对 `/x`、`/x/1` **全都不匹配**（静默失效，不报错）。
 已实测验证：`/x/**` 命中 `/x` 和 `/x/1`，`/x{/**}` 两个都不命中。
 
 ★ 该注册表里还残留着历史遗留、当前仓库**没有对应 Controller** 的路径规则（包袱）。
@@ -196,7 +205,9 @@ DB 里金额列用 `NUMERIC(18,2)`、税率用 `NUMERIC(8,4)`。
 
 ### 10. 前端菜单是**后端驱动**的
 侧边栏显示的是后端 `sys_menu` 表下发的菜单树（`GET /api/v1/auth/menu`）。
-前端路由 = 后端菜单树转换的结果；拉不到 / 为空 → **回退到前端静态 `asyncRoutes`**（不白屏）。
+前端路由 = 后端菜单树转换的结果；拉不到 / 为空 / 用户没有菜单授权 → **只加载公共页面**
+（首页 `/`、个人中心 `/profile`，由 `routesStore.setPublicRoutes()` 提供），**不会回退到全量后台菜单**
+（否则新建的普通用户会看到所有管理页；见 `frontend/src/config/permission.ts`）。
 新增页面要在**后端菜单表**里配好（`path` / `component` 相对 `src/views` 的路径 / `permissionCode`），
 光写前端页面是不够的。
 
@@ -266,8 +277,8 @@ cd backend && ./mvnw -pl erp-app -am -Ppitest test
 - **PIT**：分两档 —— `-Ppitest-core` 是**硬门禁**（核心 3 个 service，
   存活变异数 > 12 即失败，CI 里跑）；`-Ppitest` 全量只出报告（慢，本地跑）。
 - **守卫测试**（改坏了会直接让 `mvn test` 失败）：
-  - `FlywayMigrationGuardrailTest` —— 迁移版本唯一 / 连续 / 命名规范；并对 **V43** 的字面量做原文断言
-    （**别改 V43，也别改断言里的字面量**，它必须与迁移文件逐字一致）
+  - `FlywayMigrationGuardrailTest` —— 迁移版本唯一 / 连续 / 命名规范；
+    并断言 V1 基线保留 `system_account` 列、V2 种子不预插管理员账号且内置账号标记 `system_account`
   - `BackendTimeGuardrailTest` —— 生产代码禁用 `LocalDateTime.now()`；实体禁用 `LocalDateTime` 字段
     （用 `Instant` + 注入的 `Clock`）。扫描范围：`erp-app` / `erp-auth` / `erp-domain`
 - 前端：`cd frontend && pnpm test`（Vitest）。`vitest.config.ts` **复用** `vite.config.ts`，
@@ -292,9 +303,10 @@ cd backend && ./mvnw -pl erp-app -am -Ppitest test
 10. **`erp-search` 只是骨架**：`SearchQueryService` / `SearchRebuildService` **没有实现类**，
     也没有任何 Controller 提供搜索端点（注册表里的 `/api/v1/search` 是历史残留）。
     需要搜索能力要自己实现端口 + 建端点。
-11. **迁移只有两个文件**：`V1__baseline.sql`（当前 schema 的完整快照）
-    + `V2__seed_data.sql`（菜单 / 权限 / 角色 / 内置账号 / 命名空间）。
-    后续新增业务表从 **V3** 开始写增量迁移。
+11. **当前迁移共三个文件**：`V1__baseline.sql`（当前 schema 的完整快照）
+    + `V2__seed_data.sql`（菜单 / 权限 / 角色 / 内置账号 / 命名空间）
+    + `V3__merge_home_menu.sql`（合并重复的首页菜单）。
+    后续新增业务表从 **V4** 开始写增量迁移。
     ★ **已有部署不能直接升级到这套迁移** —— 它的 flyway_schema_history 里记着
     另一套版本链的 checksum，与本基线对不上，Flyway 会拒绝启动。
     已有部署请继续用原有的迁移；新部署从基线开始。

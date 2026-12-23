@@ -22,9 +22,9 @@
 ### 这个模板**不提供**什么（别去引用不存在的类）
 
 模板只提供基础设施 + 前端公用组件 + 质量门禁，**不做业务功能**。
-下面这些模块**已经被移除**（移除迁移：`backend/erp-app/src/main/resources/db/migration/V77__remove_business_modules.sql`、
-`V78__remove_remaining_demo_menus.sql`）：数据字典、系统参数、通知公告、部门岗位、
-主数据（客户/商品/仓库/单位/币种）、通用单据引擎、审批流引擎。
+下面这些模块**已经被移除**（迁移历史已 squash 成 V1 基线 + V2 种子，当前已不含这些表/菜单）：
+数据字典、系统参数、通知公告、部门岗位、主数据（客户/商品/仓库/单位/币种）、
+通用单据引擎、审批流引擎。
 
 同样**不存在**的东西：示例页面目录、组件示例页路由、代码生成器、字典下拉组件。
 
@@ -78,7 +78,7 @@
 
 | 东西 | 约定 | 例（都是真实存在的类） |
 |---|---|---|
-| Flyway 迁移 | `V{序号}__{snake_case 描述}.sql` | `V3__sys_sales_order.sql` |
+| Flyway 迁移 | `V{序号}__{snake_case 描述}.sql` | `V4__sys_sales_order.sql` |
 | 领域包 | 小写单数 | `salesorder` |
 | 领域实体 | `<名>.java` | `SysMenu.java`、`SysRoleMenu.java` |
 | 状态枚举 | `<名>Status.java` | `SysMenuType.java` |
@@ -216,7 +216,7 @@ role（角色） → permission（权限码，如 system:user:create）
 
 - 实现在 `frontend/layouts/Permissions/permissions.js`（注意是 `mounted` 钩子，Vue 3 没有 `inserted`）
 - `CrudTable` 的 `edit-permission` / `delete-permission` 作用在内置的编辑/删除按钮上
-- 新增权限码要写迁移（`INSERT INTO permission ...` + 授给内置角色），照抄 `V50__erp_permission_codes.sql`
+- 新增权限码要写迁移（`INSERT INTO permission ...` + 授给内置角色），照抄 `V2__seed_data.sql`（权限码 + 授权写法）
 
 ### 附件上传（模板已内置）
 
@@ -263,7 +263,7 @@ role（角色） → permission（权限码，如 system:user:create）
 ## 六、Flyway 迁移怎么写
 
 ```sql
--- V3__sys_sales_order.sql
+-- V4__sys_sales_order.sql
 CREATE TABLE sys_sales_order (
     id            BIGSERIAL PRIMARY KEY,
     order_no     VARCHAR(64)  NOT NULL,
@@ -280,10 +280,8 @@ CREATE UNIQUE INDEX uk_sys_sales_order_no ON sys_sales_order (order_no);
 ★ 规矩：
 - **只写 `CREATE` / `ALTER`**
 - 迁移文件名序号接着上一个 —— 查 `db/migration/` 里最大的 V 号
-  （★ 当前最大是 **V2**（`V2__seed_data.sql`）；
-  `V77__remove_business_modules.sql` 删除了字典/参数/公告/部门岗位/主数据/单据/审批流，
-  `V78__remove_remaining_demo_menus.sql` 清理残留演示菜单。
-  **下一个业务模块从 V3 开始**）
+  （★ 当前最大是 **V3**（`V3__merge_home_menu.sql`，合并重复的首页菜单）；
+  **下一个业务模块从 V4 开始**）
 - **已执行的迁移一个字都不能改**（Flyway 校验 checksum，改了启动即崩），
   要改结构就**追加新迁移**
 - 版本号必须**连续**（`FlywayMigrationGuardrailTest` 会守：跳号、重号、命名不规范都直接失败）
@@ -298,8 +296,8 @@ CREATE UNIQUE INDEX uk_sys_sales_order_no ON sys_sales_order (order_no);
 ## 七、菜单与权限怎么加
 
 ★ **菜单是后端驱动的**：登录后前端调 `GET /api/v1/auth/menu` 拿菜单树 → 转成路由 →
-`router.addRoute()` 动态注册。前端 `frontend/src/router/index.js` 的 `asyncRoutes`
-只是**兜底**（拉不到菜单时用）。
+`router.addRoute()` 动态注册。菜单树为空 / 接口不可用时，只加载公共页面
+（首页、个人中心，由 `setPublicRoutes()` 提供），**不会回退到全量后台菜单**。
 
 ★ **前端加了页面 ≠ 有入口**。新页面必须在 `sys_menu` 表里有对应记录，
 否则侧边栏不出现、直接访问也进不去。
@@ -338,8 +336,7 @@ WHERE r.code = 'USER_ADMIN' AND m.path = '/sales-order'
                   WHERE rm.role_id = r.id AND rm.menu_id = m.id);
 ```
 
-照抄 `V50__erp_permission_codes.sql`（权限码 + 授权）和
-`V2__seed_data.sql`（菜单 + `sys_role_menu` 授权）。
+照抄 `V2__seed_data.sql`（权限码、菜单 + `sys_role_menu` 授权）。
 
 ★ **按钮级权限（F 类型菜单）**：`v-permissions` 引用的就是这个 `permission` 表里的 `code`。
 
@@ -357,7 +354,7 @@ WHERE r.code = 'USER_ADMIN' AND m.path = '/sales-order'
 GET /api/v1/auth/menu（当前用户可见的 M/C 菜单树）
   → convertMenuToRoutes()  组件路径 → import.meta.glob 预编译的 loader
   → router.addRoute()
-拉不到 / 返回空 → 回退静态 asyncRoutes（不会白屏）
+拉不到 / 返回空 / 用户没有菜单授权 → 只加载公共页面（首页、个人中心），不会回退全量后台菜单
 ```
 
 - 按钮类型（F）不进路由，只做权限码
@@ -372,7 +369,7 @@ GET /api/v1/auth/menu（当前用户可见的 M/C 菜单树）
 
 | # | 做什么 | 落在哪 | 漏了会怎样 |
 |---|---|---|---|
-| 1 | 写 Flyway 迁移（版本号连续，已执行的不能改） | `backend/erp-app/src/main/resources/db/migration/V3__*.sql` | 表不存在 / 启动即崩 |
+| 1 | 写 Flyway 迁移（版本号连续，已执行的不能改） | `backend/erp-app/src/main/resources/db/migration/V4__*.sql` | 表不存在 / 启动即崩 |
 | 2 | 领域实体 + 端口（+ 状态枚举、领域服务） | `backend/erp-domain/.../domain/<模块>/` | 编译不过 |
 | 3 | infra 的 JPA 实现（端口实现） | `backend/erp-infra/.../infra/jpa/<模块>JpaRepository.java` | 装配不起来 |
 | 4 | AppService + Controller + DTO | `backend/erp-app/.../service/`、`.../dto/`、`.../controller/admin/` | 编译不过 |
