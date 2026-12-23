@@ -475,8 +475,13 @@ html body .el-card {
   border: 1px solid rgba(38, 51, 84, 0.12) !important;
   border-radius: var(--erp-glass-card-radius) !important;
   box-shadow: var(--erp-glass-card-shadow) !important;
-  backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--erp-glass-card-blur)) saturate(180%);
+  /*
+   * ★ 这里不要用 backdrop-filter：
+   *   它会为 position: fixed 的后代创建新的包含块。
+   *   Element Plus 表格的溢出 tooltip 会挂到 .el-table 内部（position: fixed），
+   *   卡片再加 backdrop-filter 后 tooltip 的坐标会被卡片偏移，跑到表格外。
+   *   卡片本身是半透明 + 渐变 + 描边的玻璃质感，去掉模糊在柔光渐变背景上视觉差异很小。
+   */
 
   /* 环境光：与 .erp-glass-card 同款（径向主题辉光 + 一道斜向高光） */
   &::before {
