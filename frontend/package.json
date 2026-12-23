@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:zip": "rimraf dist && vite build && node build-zip.cjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -61,7 +60,6 @@
     "@vitest/coverage-v8": "^5.1.2",
     "@vue/compiler-sfc": "^3.5.47",
     "@vue/test-utils": "^2.6.0",
-    "archiver": "^8.0.0",
     "body-parser": "^2.4.0",
     "chalk": "4.1.2",
     "chokidar": "^5.0.0",
