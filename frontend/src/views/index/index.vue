@@ -264,7 +264,7 @@ onUnmounted(() => {
 @import '@/styles/variables.scss';
 
 .erp-home {
-  padding: $base-padding;
+  padding: $base-page-padding;
 }
 
 /*
@@ -274,7 +274,7 @@ onUnmounted(() => {
  *   否则 scoped 优先级更高会把玻璃材质顶掉。
  */
 .section-card {
-  margin-bottom: $base-padding;
+  margin-bottom: $base-page-padding;
 }
 
 /* ------------------------------------------------------------------

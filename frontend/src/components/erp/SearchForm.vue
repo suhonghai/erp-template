@@ -94,53 +94,9 @@
                 class="search-form__field"
                 :label="field.label"
               >
-                <el-input
-                  v-if="!field.type || field.type === 'input'"
+                <search-form-field
+                  :field="field"
                   :model-value="form[field.prop]"
-                  :placeholder="field.placeholder || `请输入${field.label}`"
-                  clearable
-                  @update:model-value="setValue(field.prop, $event)"
-                />
-                <erp-select
-                  v-else-if="field.type === 'select'"
-                  :model-value="form[field.prop]"
-                  :placeholder="field.placeholder || `请选择${field.label}`"
-                  clearable
-                  filterable
-                  @update:model-value="setValue(field.prop, $event)"
-                >
-                  <el-option
-                    v-for="option in normalizeOptions(field.options)"
-                    :key="option.value"
-                    :label="option.label"
-                    :value="option.value"
-                  />
-                </erp-select>
-                <el-date-picker
-                  v-else-if="field.type === 'date'"
-                  :model-value="form[field.prop]"
-                  type="date"
-                  value-format="YYYY-MM-DD"
-                  :placeholder="field.placeholder || `请选择${field.label}`"
-                  clearable
-                  @update:model-value="setValue(field.prop, $event)"
-                />
-                <el-date-picker
-                  v-else-if="field.type === 'daterange'"
-                  :model-value="form[field.prop]"
-                  type="daterange"
-                  value-format="YYYY-MM-DD"
-                  range-separator="至"
-                  start-placeholder="开始日期"
-                  end-placeholder="结束日期"
-                  clearable
-                  @update:model-value="setValue(field.prop, $event)"
-                />
-                <tree-select
-                  v-else-if="field.type === 'tree'"
-                  :model-value="form[field.prop]"
-                  :data="field.data || []"
-                  :placeholder="field.placeholder || `请选择${field.label}`"
                   @update:model-value="setValue(field.prop, $event)"
                 />
               </el-form-item>
@@ -171,58 +127,14 @@
   <!-- ★ 电脑 / 平板：行内表单（保持原样） -->
   <el-form v-else class="search-form" :inline="inline" @submit.prevent>
     <el-form-item
-      v-for="field in fields"
+      v-for="field in visibleFields"
       :key="field.prop"
       class="search-form__field"
       :label="field.label"
     >
-      <el-input
-        v-if="!field.type || field.type === 'input'"
+      <search-form-field
+        :field="field"
         :model-value="form[field.prop]"
-        :placeholder="field.placeholder || `请输入${field.label}`"
-        clearable
-        @update:model-value="setValue(field.prop, $event)"
-      />
-      <erp-select
-        v-else-if="field.type === 'select'"
-        :model-value="form[field.prop]"
-        :placeholder="field.placeholder || `请选择${field.label}`"
-        clearable
-        filterable
-        @update:model-value="setValue(field.prop, $event)"
-      >
-        <el-option
-          v-for="option in normalizeOptions(field.options)"
-          :key="option.value"
-          :label="option.label"
-          :value="option.value"
-        />
-      </erp-select>
-      <el-date-picker
-        v-else-if="field.type === 'date'"
-        :model-value="form[field.prop]"
-        type="date"
-        value-format="YYYY-MM-DD"
-        :placeholder="field.placeholder || `请选择${field.label}`"
-        clearable
-        @update:model-value="setValue(field.prop, $event)"
-      />
-      <el-date-picker
-        v-else-if="field.type === 'daterange'"
-        :model-value="form[field.prop]"
-        type="daterange"
-        value-format="YYYY-MM-DD"
-        range-separator="至"
-        start-placeholder="开始日期"
-        end-placeholder="结束日期"
-        clearable
-        @update:model-value="setValue(field.prop, $event)"
-      />
-      <tree-select
-        v-else-if="field.type === 'tree'"
-        :model-value="form[field.prop]"
-        :data="field.data || []"
-        :placeholder="field.placeholder || `请选择${field.label}`"
         @update:model-value="setValue(field.prop, $event)"
       />
     </el-form-item>
@@ -237,6 +149,52 @@
         查询
       </el-button>
       <el-button class="motion-pressable" @click="handleReset">重置</el-button>
+
+      <!--
+        ★ 条件太多时折叠：只展示前 maxVisibleFields 项，其余收进下方浮层。
+          点击按钮在按钮下方弹出「所有筛选条件」，可直接编辑并查询/重置。
+      -->
+      <GlassPopover
+        v-if="hasMoreFields"
+        ref="filterPopoverRef"
+        placement="bottom-end"
+        :width="380"
+        :offset="8"
+        :max-height="460"
+      >
+        <template #trigger>
+          <el-button class="search-form__collapse-btn motion-pressable">
+            更多筛选
+            <el-icon class="search-form__collapse-icon"><ArrowDown /></el-icon>
+          </el-button>
+        </template>
+        <div class="search-form__popover">
+          <el-form
+            class="search-form__popover-form"
+            label-width="88px"
+            @submit.prevent
+          >
+            <el-form-item
+              v-for="field in fields"
+              :key="field.prop"
+              class="search-form__field"
+              :label="field.label"
+            >
+              <search-form-field
+                :field="field"
+                :model-value="form[field.prop]"
+                @update:model-value="setValue(field.prop, $event)"
+              />
+            </el-form-item>
+          </el-form>
+          <div class="search-form__popover-actions">
+            <el-button @click="handlePopoverReset">重置</el-button>
+            <el-button type="primary" @click="handlePopoverSearch">
+              查询
+            </el-button>
+          </div>
+        </div>
+      </GlassPopover>
     </el-form-item>
   </el-form>
 </template>
@@ -251,9 +209,9 @@
  *   ★ 手机端（≤767）走另一套：关键词留在外面，其余条件进底部筛选面板。
  */
 import { computed, reactive, ref, watch, type PropType } from "vue";
-import { Close, Filter } from "@element-plus/icons-vue";
-import TreeSelect from "./TreeSelect.vue";
-import ErpSelect from "./ErpSelect.vue";
+import { ArrowDown, Close, Filter } from "@element-plus/icons-vue";
+import GlassPopover from "@/components/GlassPopover.vue";
+import SearchFormField from "./SearchFormField.vue";
 import { useViewport } from "./useViewport";
 import type { SearchField, SearchFieldOption } from "./types";
 
@@ -282,6 +240,14 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  /**
+   * 桌面/平板最多直接展示多少个条件，超出则折叠到「更多筛选」浮层里。
+   * 手机端仍然走底部筛选面板（不走这个阈值）。
+   */
+  maxVisibleFields: {
+    type: Number,
+    default: 3,
+  },
 });
 
 const emit = defineEmits(["update:modelValue", "search", "reset"]);
@@ -289,6 +255,22 @@ const emit = defineEmits(["update:modelValue", "search", "reset"]);
 const { isPhone } = useViewport();
 
 const form = reactive<any>({});
+const filterPopoverRef = ref<any>(null);
+
+/** 是否超过展示上限（条件太多时折叠） */
+const hasMoreFields = computed(() => {
+  const total = props.fields ? props.fields.length : 0;
+  const limit = Math.max(1, Number(props.maxVisibleFields) || 3);
+  return total > limit;
+});
+
+/** 桌面端行内表单实际直接展示的字段 */
+const visibleFields = computed<SearchField[]>(() => {
+  const all = props.fields || [];
+  if (!hasMoreFields.value) return all;
+  const limit = Math.max(1, Number(props.maxVisibleFields) || 3);
+  return all.slice(0, limit);
+});
 
 /** 把外部查询条件同步进本地表单 */
 const syncFromProps = (value: any) => {
@@ -317,6 +299,18 @@ const handleReset = () => {
   Object.keys(form).forEach((key: any) => delete form[key]);
   emit("update:modelValue", {});
   emit("reset");
+};
+
+/** 浮层里的「查询」：收起浮层并触发查询 */
+const handlePopoverSearch = () => {
+  filterPopoverRef.value?.close?.();
+  emit("search");
+};
+
+/** 浮层里的「重置」：清空条件、收起浮层并重置 */
+const handlePopoverReset = () => {
+  filterPopoverRef.value?.close?.();
+  handleReset();
 };
 
 /* ------------------------------------------------------------------
@@ -505,6 +499,61 @@ const handleSheetReset = () => {
       max-width: 320px;
     }
   }
+}
+
+
+/* ============================================================
+ * ★ 条件折叠：更多筛选浮层
+ * ============================================================ */
+.search-form__collapse-btn {
+  margin-left: 8px;
+}
+
+.search-form__collapse-icon {
+  margin-left: 4px;
+  transition: transform 0.2s ease;
+}
+
+.search-form__popover {
+  padding: 14px;
+}
+
+.search-form__popover-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .el-form-item {
+    margin-bottom: 0;
+    display: flex;
+    align-items: center;
+  }
+
+  :deep(.el-form-item__label) {
+    flex: 0 0 auto;
+    justify-content: flex-end;
+  }
+
+  :deep(.el-form-item__content) {
+    flex: 1;
+    min-width: 0;
+    margin-left: 0 !important;
+  }
+
+  :deep(.el-input),
+  :deep(.el-select),
+  :deep(.el-date-editor) {
+    width: 100%;
+  }
+}
+
+.search-form__popover-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(38, 51, 84, 0.08);
 }
 
 /* ============================================================

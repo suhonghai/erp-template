@@ -1,5 +1,11 @@
 <template>
-  <div class="erp-page" :class="{ 'erp-page--has-batch': isPhone && selection.length }">
+  <div
+    class="erp-page"
+    :class="{
+      'erp-page--has-batch': isPhone && selection.length,
+      'erp-page--fill': !isPhone,
+    }"
+  >
     <el-card shadow="never" class="erp-page__card">
       <search-form
         v-model="query"
@@ -90,6 +96,7 @@
         :data="list"
         :total="total"
         :loading="loading"
+        :fill-height="!isPhone"
         selection
         :row-selectable="isRowSelectable"
         @query="handleQuery"
@@ -1294,10 +1301,10 @@ onMounted(fetchList);
 
 <style lang="scss" scoped>
 .erp-page {
-  padding: $base-padding;
+  padding: $base-page-padding;
 
   &__card {
-    margin-bottom: $base-padding;
+    margin-bottom: $base-page-padding;
   }
 
   &__toolbar {

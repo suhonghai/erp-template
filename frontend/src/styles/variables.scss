@@ -47,6 +47,8 @@ $base-border-color: #dcdfe6;
 $base-input-height: 32px;
 //默认paddiing
 $base-padding: 20px;
+//页面内容区与布局边缘/卡片之间的间距（比基础 padding 更紧凑）
+$base-page-padding: 12px;
 //默认阴影
 $base-box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
 //横向布局时top-bar、logo、一级菜单的高度

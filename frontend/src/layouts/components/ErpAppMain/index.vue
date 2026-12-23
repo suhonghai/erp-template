@@ -155,16 +155,26 @@ export default {
    *   文字颜色加深（rgba(0,0,0,.45) 在浅色渐变上只有 ~3:1，压到 4.5:1 附近）。
    */
   .footer-copyright {
-    min-height: 55px;
-    line-height: 55px;
-    color: rgba(29, 36, 54, 0.62);
+    box-sizing: border-box;
+    min-height: 36px;
+    line-height: 36px;
+    padding: 0 12px;
+    font-size: 12px;
+    color: var(--erp-aurora-ink-soft, rgba(29, 36, 54, 0.62));
     text-align: center;
     border-top: 1px solid rgba(38, 51, 84, 0.08);
     background: linear-gradient(
       180deg,
       rgba(255, 255, 255, 0),
-      rgba(255, 255, 255, 0.28)
+      rgba(255, 255, 255, 0.22)
     );
+
+    /* ★ 手机端：页脚收紧，并给 iPhone 底部安全区留位 */
+    @media (max-width: 767px) {
+      min-height: calc(32px + env(safe-area-inset-bottom, 0px));
+      line-height: 32px;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
   }
 }
 </style>

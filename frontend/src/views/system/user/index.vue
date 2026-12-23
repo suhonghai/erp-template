@@ -1,5 +1,11 @@
 <template>
-  <div class="erp-page" :class="{ 'erp-page--has-batch': isPhone && selection.length }">
+  <div
+    class="erp-page"
+    :class="{
+      'erp-page--has-batch': isPhone && selection.length,
+      'erp-page--fill': !isPhone,
+    }"
+  >
     <el-card shadow="never" class="erp-page__card">
       <search-form
         v-model="query"
@@ -68,6 +74,7 @@
         :data="list"
         :total="total"
         :loading="loading"
+        :fill-height="!isPhone"
         selection
         @query="handleQuery"
         @refresh="handleRefresh"
@@ -420,24 +427,25 @@ const columns = computed<CrudColumn[]>(() => {
   }
 
   return [
-    { prop: "index", label: "序号", render: "index", width: 70, align: "center" },
-    { prop: "avatarUrl", label: "头像", width: 80, align: "center" },
+    { prop: "index", label: "序号", render: "index", width: 56, align: "center" },
+    { prop: "avatarUrl", label: "头像", width: 64, align: "center" },
     {
       prop: "displayName",
       label: "用户",
-      minWidth: 180,
+      minWidth: 140,
     },
-    { prop: "email", label: "邮箱", minWidth: 190, showOverflowTooltip: true },
+    { prop: "email", label: "邮箱", minWidth: 170, showOverflowTooltip: true },
     {
       prop: "platformRoles",
       label: "角色",
-      minWidth: 190,
+      minWidth: 140,
+      showOverflowTooltip: true,
       formatter: (row: any) => (row.platformRoles || []).join("、"),
     },
     {
       prop: "status",
       label: "状态",
-      width: 110,
+      width: 90,
       align: "center",
       render: "status",
       options: USER_STATUS_OPTIONS,
@@ -445,7 +453,7 @@ const columns = computed<CrudColumn[]>(() => {
     {
       prop: "operation",
       label: "操作",
-      width: 190,
+      width: 160,
       align: "center",
       fixed: "right",
     },
@@ -719,10 +727,10 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .erp-page {
-  padding: $base-padding;
+  padding: $base-page-padding;
 
   &__card {
-    margin-bottom: $base-padding;
+    margin-bottom: $base-page-padding;
   }
 
   &__toolbar {

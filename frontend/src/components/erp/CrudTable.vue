@@ -18,15 +18,16 @@
      也不要让内容变形（用户要的是「看得到」，不是「塞得下」）。
 -->
 <template>
-  <div class="crud-table">
+  <div class="crud-table" :class="{ 'crud-table--fill': fillHeight && !isPhone }">
+    <div v-if="!isPhone" ref="tableWrapRef" class="crud-table__table-wrap">
     <el-table
-      v-if="!isPhone"
       v-loading="loading"
       class="crud-table__table"
       :data="data"
       :row-key="resolveRowKey"
       :default-expand-all="defaultExpandAll"
       :tree-props="treeProps"
+      :max-height="tableMaxHeight"
       border
       stripe
       style="width: 100%"
@@ -104,6 +105,7 @@
         <el-empty class="crud-table__empty" :description="emptyText" :image-size="90" />
       </template>
     </el-table>
+    </div>
 
     <!--
       ★ 手机端（≤767）：一行表格 → 一张卡片
@@ -288,7 +290,7 @@
  *   纯展示组件，不自带任何取数逻辑 —— 数据由父页面通过 props 传入。
  *   列内容可用具名插槽覆盖：`<template #col-xxx="{ row, value }">`
  */
-import { computed, ref, type PropType } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type PropType } from "vue";
 import { useUserStore } from "@/stores/user";
 import { useViewport } from "./useViewport";
 import type { CrudColumn, TagType } from "./types";
@@ -402,6 +404,14 @@ const props = defineProps({
   treeProps: {
     type: Object,
     default: () => ({ children: "children" }),
+  },
+  /**
+   * 表格撑满父容器剩余高度：只让表格 body 内部滚动，分页/表头固定。
+   * 需要页面根容器配合（.erp-page--fill + 卡片 body 为纵向 flex）。
+   */
+  fillHeight: {
+    type: Boolean,
+    default: false,
   },
   /** 每页条数候选 */
   pageSizes: {
@@ -648,9 +658,74 @@ const handlePageChange = () => triggerQuery();
 const handleSizeChange = () => triggerQuery();
 
 const handleSelectionChange = (rows: any) => emit("selection-change", rows);
+
+/* ------------------------------------------------------------------
+ * ★ 表格内部滚动（fillHeight）：
+ *   表格外层高度由 flex 父容器分配，这里用 ResizeObserver 量出可用高度，
+ *   传给 el-table 的 max-height —— 表头/分页固定，只有表格 body 滚动。
+ * ------------------------------------------------------------------ */
+const tableWrapRef = ref<HTMLElement | null>(null);
+const tableMaxHeight = ref<number | undefined>(undefined);
+let tableResizeObserver: ResizeObserver | null = null;
+
+const updateTableMaxHeight = () => {
+  if (!props.fillHeight || isPhone.value || !tableWrapRef.value) {
+    tableMaxHeight.value = undefined;
+    return;
+  }
+  const height = Math.floor(tableWrapRef.value.clientHeight);
+  tableMaxHeight.value = height > 0 ? height : undefined;
+};
+
+onMounted(() => {
+  nextTick(updateTableMaxHeight);
+  if (typeof ResizeObserver !== "undefined" && tableWrapRef.value) {
+    tableResizeObserver = new ResizeObserver(() => updateTableMaxHeight());
+    tableResizeObserver.observe(tableWrapRef.value);
+  }
+  window.addEventListener("resize", updateTableMaxHeight, { passive: true });
+});
+
+onBeforeUnmount(() => {
+  tableResizeObserver?.disconnect();
+  tableResizeObserver = null;
+  window.removeEventListener("resize", updateTableMaxHeight);
+});
+
+watch(
+  () => [props.fillHeight, props.data?.length, props.size, props.total],
+  () => nextTick(updateTableMaxHeight)
+);
 </script>
 
 <style lang="scss" scoped>
+
+.crud-table__table-wrap {
+  width: 100%;
+}
+
+/*
+ * ★ 撑满剩余高度模式（配合页面 .erp-page--fill）：
+ *   整个页面固定一屏，只有表格 body 内部出现纵向滚动条，分页始终可见。
+ */
+.crud-table--fill {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+
+  .crud-table__table-wrap {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .crud-table__footer {
+    flex: 0 0 auto;
+  }
+}
+
 .crud-table__footer {
   display: flex;
   align-items: center;

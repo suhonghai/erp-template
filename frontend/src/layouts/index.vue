@@ -239,8 +239,9 @@ nextTick(() => {
 
       .main-padding {
         .app-main-container {
-          margin-top: $base-padding;
-          margin-bottom: $base-padding;
+          /* 页面内容自己已有 padding，这里不再额外加垂直外边距，避免顶部留白翻倍 */
+          margin-top: 0;
+          margin-bottom: 0;
           /* ★ A2：内容白面板用透明 —— 白底会把底板渐变整块挡掉，
              顶部/底部看起来就是两条白横带。 */
           background: transparent;
@@ -303,8 +304,9 @@ nextTick(() => {
         }
 
         .app-main-container {
-          width: calc(100% - #{$base-padding} - #{$base-padding});
-          margin: $base-padding auto;
+          width: calc(100% - #{$base-page-padding} - #{$base-page-padding});
+          /* 只保留左右自动居中；垂直间距交给页面自身的 padding，避免与标签栏之间叠加成双倍留白 */
+          margin: 0 auto;
           /* ★ A2：同上 —— 内容白面板透明化，渐变上下贯通。 */
           background: transparent;
           border-radius: $base-border-radius;
@@ -402,5 +404,78 @@ nextTick(() => {
       }
     }
   }
+
+}
+</style>
+
+<style lang="scss">
+/**
+ * ★ 列表页整屏布局（.erp-page--fill）—— 必须是非 scoped：
+ *   这些类名在子路由页面（.erp-page--fill / .erp-page__card / .el-card__body）上，
+ *   scoped 的 data-v 属性加不到子组件内部节点上，会整段不生效。
+ */
+/* ============================================================
+ * ★ 列表页整屏布局（.erp-page--fill）：
+ *   页面高度固定为一屏，搜索卡片/工具栏/分页/页脚固定，
+ *   只有 CrudTable 的表格 body 内部滚动。
+ * ============================================================ */
+.layout-container-vertical.fixed:has(.erp-page--fill),
+.layout-container-horizontal.fixed:has(.erp-page--fill) {
+  box-sizing: border-box;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.layout-container-vertical.fixed:has(.erp-page--fill) .erp-main,
+.layout-container-horizontal.fixed:has(.erp-page--fill) .erp-main {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.layout-container-vertical.fixed:has(.erp-page--fill) .app-main-container,
+.layout-container-horizontal.fixed:has(.erp-page--fill) .app-main-container {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.layout-container-vertical.fixed:has(.erp-page--fill) .erp-ad,
+.layout-container-horizontal.fixed:has(.erp-page--fill) .erp-ad {
+  flex: 0 0 auto;
+}
+
+.app-main-container > .erp-page--fill {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-height: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.app-main-container > .erp-page--fill > .erp-page__card:first-child {
+  flex: 0 0 auto;
+}
+
+.app-main-container > .erp-page--fill > .erp-page__card + .erp-page__card {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.app-main-container > .erp-page--fill > .erp-page__card + .erp-page__card .el-card__body {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 </style>

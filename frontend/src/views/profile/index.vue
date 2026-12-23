@@ -265,10 +265,10 @@ const handleSubmit = async () => {
 
 <style lang="scss" scoped>
 .erp-page {
-  padding: $base-padding;
+  padding: $base-page-padding;
 
   &__card {
-    margin-bottom: $base-padding;
+    margin-bottom: $base-page-padding;
   }
 
   /* ★ 窄屏：收窄内外边距，避免描述表格被撑出横向滚动 */

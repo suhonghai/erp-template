@@ -785,10 +785,10 @@ onMounted(fetchTree);
 
 <style lang="scss" scoped>
 .erp-page {
-  padding: $base-padding;
+  padding: $base-page-padding;
 
   &__card {
-    margin-bottom: $base-padding;
+    margin-bottom: $base-page-padding;
   }
 
   &__toolbar {
