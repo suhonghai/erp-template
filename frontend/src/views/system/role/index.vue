@@ -19,36 +19,13 @@
     <el-card shadow="never" class="erp-page__card">
       <template #header>
         <div class="erp-page__toolbar">
-          <!-- 电脑 / 平板：新增 + 批量删除 + 导出 -->
-          <el-space
+          <!-- 电脑 / 平板：公共组件按宽度自动折叠（放不下收进「更多」下拉） -->
+          <ErpOverflowActions
             v-if="!isPhone"
-            wrap
-            :size="8"
             class="erp-page__toolbar-left"
-          >
-            <el-button
-              v-permissions="'system:role:create'"
-              type="primary"
-              :icon="Plus"
-              @click="handleCreate"
-            >
-              新增
-            </el-button>
-            <el-button
-              v-permissions="'system:role:delete'"
-              type="danger"
-              :icon="Delete"
-              :disabled="!selection.length"
-              @click="handleBatchDelete"
-            >
-              批量删除
-            </el-button>
-            <excel-export-button
-              :columns="allColumns"
-              :data="list"
-              filename="角色管理"
-            />
-          </el-space>
+            :actions="toolbarActions"
+            trigger="hover"
+          />
 
           <!--
             ★ 手机端（≤767）：
@@ -141,78 +118,12 @@
             更多
             <el-icon><ArrowDown /></el-icon>
           </el-button>
-          <erp-dropdown
-            v-else-if="isCompact"
+          <ErpOverflowActions
+            v-else
+            variant="link"
+            :actions="rowActions(row)"
             trigger="click"
-            @command="(command: string) => handleRowCommand(command, row)"
-          >
-            <el-button type="primary" link>
-              更多
-              <el-icon><ArrowDown /></el-icon>
-            </el-button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item
-                  v-if="canUpdate"
-                  command="edit"
-                  :disabled="isSuperAdmin(row)"
-                >
-                  编辑
-                </el-dropdown-item>
-                <el-dropdown-item
-                  v-if="canDelete"
-                  command="delete"
-                  :disabled="isSuperAdmin(row)"
-                >
-                  删除
-                </el-dropdown-item>
-                <el-dropdown-item v-if="canAssignPermission" command="permission">
-                  分配权限
-                </el-dropdown-item>
-                <!-- ★ 后端驱动路由：给角色分配「菜单」 -->
-                <el-dropdown-item v-if="canAssignMenu" command="menu">
-                  分配菜单
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </erp-dropdown>
-          <template v-else>
-            <el-button
-              v-permissions="'system:role:update'"
-              type="primary"
-              link
-              :disabled="isSuperAdmin(row)"
-              @click="handleEdit(row)"
-            >
-              编辑
-            </el-button>
-            <el-button
-              v-permissions="'system:role:delete'"
-              type="danger"
-              link
-              :disabled="isSuperAdmin(row)"
-              @click="handleDelete(row)"
-            >
-              删除
-            </el-button>
-            <el-button
-              v-permissions="'system:role:assign-permission'"
-              type="primary"
-              link
-              @click="openPermission(row)"
-            >
-              分配权限
-            </el-button>
-            <!-- ★ 后端驱动路由：给角色分配「菜单」（菜单管理页管的是菜单表） -->
-            <el-button
-              v-permissions="'system:menu:assign'"
-              type="success"
-              link
-              @click="openMenuAssign(row)"
-            >
-              分配菜单
-            </el-button>
-          </template>
+          />
         </template>
       </crud-table>
     </el-card>
@@ -510,12 +421,12 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { ArrowDown, Delete, MoreFilled, Plus, Search } from "@element-plus/icons-vue";
+import { ArrowDown, Delete, Download, MoreFilled, Plus, Search } from "@element-plus/icons-vue";
 import CrudTable from "@/components/erp/CrudTable.vue";
 import PhysicsDrop from "@/components/erp/PhysicsDrop.vue";
 import SearchForm from "@/components/erp/SearchForm.vue";
 import ExcelExportButton from "@/components/erp/ExcelExportButton.vue";
-import ErpDropdown from "@/components/erp/ErpDropdown.vue";
+import ErpOverflowActions from "@/components/erp/ErpOverflowActions.vue";
 import MobileActionSheet from "../MobileActionSheet.vue";
 import {
   createRole,
@@ -530,9 +441,10 @@ import { getMenuTree, getRoleMenuIds, updateRoleMenus } from "@/api/menu";
 import { useUserStore } from "@/stores/user";
 import { useViewport } from "@/components/erp/useViewport";
 import { STATUS_OPTIONS } from "../constants";
-import type { CrudColumn, SearchField } from "@/components/erp/types";
+import type { CrudColumn, OverflowAction, SearchField } from "@/components/erp/types";
 import type { PermissionItem, RoleItem } from "@/api/role";
 import type { PhysicsTag } from "@/components/erp/PhysicsDrop.vue";
+import { exportToExcel } from "@/utils/xlsx";
 
 defineOptions({
   name: "SystemRole",
@@ -598,6 +510,26 @@ const allColumns: CrudColumn[] = [
     fixed: "right",
   },
 ];
+
+/** 工具栏「导出」（按钮被折叠进「更多」下拉时也走这里） */
+const handleExport = async () => {
+  if (!list.value.length) return;
+  const now = new Date();
+  const stamp = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+  try {
+    await exportToExcel({
+      filename: `角色管理_${stamp}`,
+      columns: allColumns,
+      data: list.value,
+    });
+  } catch (error: any) {
+    ElMessage.error(`导出失败：${error?.message || error}`);
+  }
+};
 
 const columns = computed<CrudColumn[]>(() => {
   if (isPhone.value) {
@@ -670,6 +602,75 @@ const canAssignPermission = computed(() =>
   userStore.hasPermission("system:role:assign-permission")
 );
 const canAssignMenu = computed(() => userStore.hasPermission("system:menu:assign"));
+
+/** 工具栏操作项（公共组件按宽度自动折叠） */
+const toolbarActions = computed<OverflowAction[]>(() => [
+  {
+    key: "create",
+    label: "新增",
+    type: "primary",
+    icon: Plus,
+    permission: "system:role:create",
+    onClick: handleCreate,
+  },
+  {
+    key: "batch-delete",
+    label: "批量删除",
+    type: "danger",
+    icon: Delete,
+    disabled: !selection.value.length,
+    permission: "system:role:delete",
+    onClick: () => {
+      void handleBatchDelete();
+    },
+  },
+  {
+    key: "export",
+    label: "导出",
+    type: "default",
+    icon: Download,
+    disabled: !list.value.length,
+    onClick: () => {
+      void handleExport();
+    },
+  },
+]);
+
+/** 表格行内操作项（公共组件按宽度自动折叠） */
+const rowActions = (row: any): OverflowAction[] => [
+  {
+    key: "edit",
+    label: "编辑",
+    type: "primary",
+    permission: "system:role:update",
+    disabled: isSuperAdmin(row),
+    onClick: () => handleEdit(row),
+  },
+  {
+    key: "delete",
+    label: "删除",
+    type: "danger",
+    permission: "system:role:delete",
+    disabled: isSuperAdmin(row),
+    onClick: () => {
+      void handleDelete(row);
+    },
+  },
+  {
+    key: "permission",
+    label: "分配权限",
+    type: "primary",
+    permission: "system:role:assign-permission",
+    onClick: () => openPermission(row),
+  },
+  {
+    key: "menu",
+    label: "分配菜单",
+    type: "success",
+    permission: "system:menu:assign",
+    onClick: () => openMenuAssign(row),
+  },
+];
 
 /** 状态文案 / 颜色（手机端显示在卡片标题旁） */
 const statusText = (row: any) => {

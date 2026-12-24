@@ -482,3 +482,11 @@ html {
     }
   }
 }
+
+/*
+ * ★ 查询表单（特别是 SearchForm 的「更多筛选」玻璃浮层）里展开的下拉/日期面板
+ *   需要压在 GlassPopover（z-index:3000）上面，否则选项会被浮层底板遮住。
+ */
+.el-popper.search-form-popover-popper {
+  z-index: 3100 !important;
+}

@@ -236,7 +236,8 @@ role（角色） → permission（权限码，如 system:user:create）
 | 组件 | 能力 | 关键 props | v-model / 事件 |
 |---|---|---|---|
 | `CrudTable.vue` | 表格 + 分页 + 加载态 + 空态 + 多选 + 树形行 | `columns`(`CrudColumn[]`)、`data`、`total`、`loading`、`rowKey`、`selection`、`showEdit`/`showDelete`、`edit-permission`/`delete-permission`、`treeProps`、`showPagination`、`pageSizes`、`emptyText`、`tagEffect` | `v-model:page` / `v-model:size`；事件 `query`、`refresh`、`row-edit`、`row-delete`、`selection-change`；插槽 `col-{prop}` |
-| `SearchForm.vue` | 查询表单（**只渲染表单，不取数**） | `fields`(`SearchField[]`)、`inline`、`loading` | `v-model`（整个查询条件对象）；事件 `search`、`reset` |
+| `SearchForm.vue` | 查询表单（**只渲染表单，不取数**）；条件多时按宽度自动折叠到「更多筛选」hover 浮层 | `fields`(`SearchField[]`)、`inline`、`loading`、`maxVisibleFields`（0=自动） | `v-model`（整个查询条件对象）；事件 `search`、`reset` |
+| `ErpOverflowActions.vue` | 按钮太多时按宽度自动折叠，多余收进「更多」下拉；适用于工具栏和表格操作列 | `actions`(`OverflowAction[]`)、`variant`(`button`\|`link`)、`trigger`、`placement`、`gap`、`maxVisible` | 事件 `select(action)`；操作项可带 `permission` / `disabled` / `icon` / `onClick` |
 | `TreeSelect.vue` | `el-tree-select` 封装 | `data`、`checkStrictly`、`multiple`、`clearable`、`labelKey`、`childrenKey`、`nodeKey` | `v-model`（`value` / `modelValue` 二选一） |
 | `FileUpload.vue` | 文件上传 | `action`（**必填**）、`limit`、`fileSize`、`accept`、`listType`、`tip` | `v-model`（`value` / `modelValue` 二选一） |
 | `ExcelExportButton.vue` | 前端导出（xlsx / csv） | `columns`、`data`、`filename`、`text`、`format`(`xlsx`\|`csv`)、`sheetName`、`size`、`disabled` | 无 v-model |
@@ -244,7 +245,7 @@ role（角色） → permission（权限码，如 system:user:create）
 | `RichTextEditor.vue` | wangEditor v5 富文本 | `placeholder`、`height`、`disabled`、`readonly`、`mode`(`default`\|`simple`)、`toolbar` | `v-model`（HTML 字符串）；用法见 `docs/rich-text.md` |
 
 ★ **类型定义统一在 `frontend/src/components/erp/types.ts`**（纯类型文件）：
-`CrudColumn`、`SearchField`、`SearchFieldOption`、`CrudColumnOption`、`TagType`。
+`CrudColumn`、`SearchField`、`SearchFieldOption`、`CrudColumnOption`、`OverflowAction`、`TagType`。
 组件与业务页面都从这里引，保证「组件声明的类型」和「页面传的数据」是同一份契约。
 
 ★ **`SearchField.type` 只支持 `input` / `select` / `date` / `daterange` / `tree`** ——

@@ -157,7 +157,7 @@
         ref="filterPopoverRef"
         trigger="hover"
         placement="bottom-end"
-        :width="620"
+        :width="popoverWidth"
         :offset="8"
         :max-height="460"
         hover-guard-selector=".el-popper"
@@ -172,7 +172,10 @@
         <div class="search-form__popover">
           <el-form
             class="search-form__popover-form"
-            label-width="88px"
+            :label-width="`${popoverLabelWidth}px`"
+            :style="{
+              gridTemplateColumns: `repeat(${popoverColumns}, minmax(0, 1fr))`,
+            }"
             @submit.prevent
           >
             <el-form-item
@@ -274,6 +277,8 @@ const { isPhone } = useViewport();
 const form = reactive<any>({});
 const filterPopoverRef = ref<any>(null);
 const formRef = ref<any>(null);
+/** 搜索表单可用宽度（浮层最大宽度不能超过它） */
+const formWidth = ref<number>(0);
 
 /* ------------------------------------------------------------------
  * ★ 条件折叠：按「一行放不放得下」动态计算
@@ -329,6 +334,7 @@ const measureVisibleFields = () => {
   const root = formRef.value?.$el as HTMLElement | undefined;
   if (!root) return;
   const containerWidth = root.clientWidth;
+  formWidth.value = containerWidth;
   // jsdom / 未布局环境量不到宽度：不做折叠，保持全部展示（测试环境也走这条）
   if (!containerWidth) {
     visibleCount.value = all.length;
@@ -414,6 +420,59 @@ const collapsedFields = computed<SearchField[]>(() => {
   const all = props.fields || [];
   if (!hasMoreFields.value) return [];
   return all.slice(visibleCount.value);
+});
+
+/** 浮层标签宽度：按最长 label 的字数估算，避免固定 88px 浪费宽度 */
+const popoverLabelWidth = computed(() => {
+  const maxLen = collapsedFields.value.reduce(
+    (max, field) => Math.max(max, String(field.label || "").length),
+    2
+  );
+  return Math.max(60, Math.min(104, maxLen * 14 + 24));
+});
+
+const POPOVER_COL_GAP = 16;
+const POPOVER_PADDING_X = 28; // 左右 padding 14 * 2
+const POPOVER_SIMPLE_CONTROL_WIDTH = 150;
+const POPOVER_WIDE_CONTROL_WIDTH = 280;
+
+/** 简单字段实际需要的列数（daterange 独占一行，不占列） */
+const popoverSimpleCount = computed(
+  () => collapsedFields.value.filter((field) => field.type !== "daterange").length
+);
+
+/** 根据列数与内容计算浮层期望宽度 */
+const desiredPopoverWidth = (cols: number) => {
+  const labelW = popoverLabelWidth.value;
+  const simpleFieldWidth = labelW + POPOVER_SIMPLE_CONTROL_WIDTH;
+  const simpleRowWidth =
+    cols * simpleFieldWidth + Math.max(0, cols - 1) * POPOVER_COL_GAP;
+  const hasWide = collapsedFields.value.some((field) => field.type === "daterange");
+  const wideRowWidth = hasWide ? labelW + POPOVER_WIDE_CONTROL_WIDTH : 0;
+  return Math.max(simpleRowWidth, wideRowWidth) + POPOVER_PADDING_X;
+};
+
+/**
+ * 浮层列数：按内部简单条件数量自适应（1 个 1 列、2 个 2 列、3 个及以上最多 3 列），
+ * 如果超出搜索表单可用宽度就自动降列。
+ */
+const popoverColumns = computed(() => {
+  const simple = popoverSimpleCount.value;
+  let cols = simple <= 0 ? 1 : Math.min(3, simple);
+  const max = formWidth.value > 0 ? Math.floor(formWidth.value) : Infinity;
+  while (cols > 1 && desiredPopoverWidth(cols) > max) {
+    cols -= 1;
+  }
+  return cols;
+});
+
+/**
+ * 浮层宽度：按内部条件数量/类型自适应，最多不超过搜索表单宽度。
+ */
+const popoverWidth = computed(() => {
+  const desired = desiredPopoverWidth(popoverColumns.value);
+  const formMax = formWidth.value > 0 ? Math.max(240, Math.floor(formWidth.value)) : desired;
+  return Math.min(desired, formMax);
 });
 
 const resetMeasurement = () => {
@@ -704,14 +763,14 @@ const handleSheetReset = () => {
 }
 
 .search-form__popover {
-  padding: 16px;
+  padding: 12px 14px;
 }
 
 .search-form__popover-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 20px;
-  row-gap: 12px;
+  column-gap: 16px;
+  row-gap: 10px;
 
   .el-form-item {
     margin-bottom: 0;

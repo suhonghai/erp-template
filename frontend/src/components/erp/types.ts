@@ -116,3 +116,28 @@ export interface ErpDropdownOption {
   /** 渲染成分隔线（不是菜单项） */
   divider?: boolean;
 }
+/**
+ * ★ ErpOverflowActions（按钮溢出折叠）的操作项
+ */
+export interface OverflowAction {
+  /** 唯一 key（下拉 command 用） */
+  key: string;
+  /** 文案 */
+  label: string;
+  /** 图标（Element Plus 图标组件或全局组件名） */
+  icon?: Component | string;
+  /** el-button 的 type **/
+  type?: "primary" | "success" | "warning" | "danger" | "info" | "default" | "text" | "";
+  /** 行内文字按钮样式（表格操作列用） */
+  link?: boolean;
+  /** 禁用 */
+  disabled?: boolean;
+  /** 危险项（下拉里红色） */
+  danger?: boolean;
+  /** 按钮级权限码；用户没有该权限时自动隐藏 */
+  permission?: string;
+  /** 点击回调（也同时 emit('select', action)） */
+  onClick?: () => void;
+  /** 原生 title 提示 */
+  title?: string;
+}

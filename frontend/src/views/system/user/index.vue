@@ -19,33 +19,18 @@
     <el-card shadow="never" class="erp-page__card">
       <template #header>
         <div class="erp-page__toolbar">
-          <el-space wrap :size="8" class="erp-page__toolbar-left">
-            <!--
-              ★ 工具栏
-                电脑 / 平板 —— 批量启用 / 批量禁用 / 导出 三个按钮；
-                手机（≤767）—— 批量操作挪到底部的「批量操作条」，
-                  工具栏只剩「导出」一个按钮，占满整行。
-            -->
-            <el-button
-              v-if="!isPhone"
-              v-permissions="'system:user:update'"
-              type="success"
-              :icon="CircleCheck"
-              :disabled="!selection.length"
-              @click="handleBatchStatus('ACTIVE')"
-            >
-              批量启用
-            </el-button>
-            <el-button
-              v-if="!isPhone"
-              v-permissions="'system:user:update'"
-              type="warning"
-              :icon="CircleClose"
-              :disabled="!selection.length"
-              @click="handleBatchStatus('DISABLED')"
-            >
-              批量禁用
-            </el-button>
+          <!--
+            ★ 工具栏：公共 ErpOverflowActions 自动按宽度折叠，按钮多了会收进「更多」下拉。
+              电脑 / 平板 —— 批量启用 / 批量禁用 / 导出（放不下自动折叠）；
+              手机（≤767）—— 批量操作挪到底部的「批量操作条」，工具栏只剩「导出」。
+          -->
+          <ErpOverflowActions
+            v-if="!isPhone"
+            class="erp-page__toolbar-left"
+            :actions="toolbarActions"
+            trigger="hover"
+          />
+          <el-space v-else wrap :size="8" class="erp-page__toolbar-left">
             <excel-export-button
               :columns="exportColumns"
               :data="list"
@@ -139,50 +124,12 @@
             更多
             <el-icon><ArrowDown /></el-icon>
           </el-button>
-          <erp-dropdown
-            v-else-if="isCompact"
+          <ErpOverflowActions
+            v-else
+            variant="link"
+            :actions="rowActions(row)"
             trigger="click"
-            @command="(command: string) => handleRowCommand(command, row)"
-          >
-            <el-button type="primary" link>
-              更多
-              <el-icon><ArrowDown /></el-icon>
-            </el-button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item
-                  v-if="canUpdate"
-                  command="role"
-                >
-                  分配角色
-                </el-dropdown-item>
-                <el-dropdown-item
-                  v-if="canUpdate"
-                  command="status"
-                >
-                  {{ isActive(row) ? "禁用" : "启用" }}
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </erp-dropdown>
-          <template v-else>
-            <el-button
-              v-permissions="'system:user:update'"
-              type="primary"
-              link
-              @click="handleEditRole(row)"
-            >
-              分配角色
-            </el-button>
-            <el-button
-              v-permissions="'system:user:update'"
-              :type="isActive(row) ? 'warning' : 'success'"
-              link
-              @click="handleToggleStatus(row)"
-            >
-              {{ isActive(row) ? "禁用" : "启用" }}
-            </el-button>
-          </template>
+          />
         </template>
       </crud-table>
     </el-card>
@@ -288,11 +235,11 @@
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { ArrowDown, CircleCheck, CircleClose } from "@element-plus/icons-vue";
+import { ArrowDown, CircleCheck, CircleClose, Download } from "@element-plus/icons-vue";
 import CrudTable from "@/components/erp/CrudTable.vue";
 import SearchForm from "@/components/erp/SearchForm.vue";
 import ExcelExportButton from "@/components/erp/ExcelExportButton.vue";
-import ErpDropdown from "@/components/erp/ErpDropdown.vue";
+import ErpOverflowActions from "@/components/erp/ErpOverflowActions.vue";
 import ErpSelect from "@/components/erp/ErpSelect.vue";
 import MobileActionSheet from "../MobileActionSheet.vue";
 import { getUserPage, updateUserRole, updateUserStatus } from "@/api/system";
@@ -300,8 +247,8 @@ import { getRolePage } from "@/api/role";
 import { useUserStore } from "@/stores/user";
 import { useViewport } from "@/components/erp/useViewport";
 import { USER_ROLE_OPTIONS, USER_STATUS_OPTIONS } from "../constants";
-import type { CrudColumn, SearchField } from "@/components/erp/types";
-import type { ExcelColumn } from "@/utils/xlsx";
+import type { CrudColumn, OverflowAction, SearchField } from "@/components/erp/types";
+import { exportToExcel, type ExcelColumn } from "@/utils/xlsx";
 
 defineOptions({
   name: "SystemUser",
@@ -320,36 +267,6 @@ const searchFields: SearchField[] = [
     type: "select",
     options: USER_STATUS_OPTIONS,
     placeholder: "请选择状态",
-  },
-  {
-    prop: "role",
-    label: "角色",
-    type: "select",
-    options: USER_ROLE_OPTIONS,
-    placeholder: "请选择角色",
-  },
-  // ★ 以下为演示/联调用扩展条件：超出 SearchForm 默认展示上限后会折叠进「更多筛选」浮层。
-  {
-    prop: "createdRange",
-    label: "创建时间",
-    type: "daterange",
-  },
-  {
-    prop: "source",
-    label: "用户来源",
-    type: "select",
-    options: [
-      { label: "本地注册", value: "LOCAL" },
-      { label: "OAuth", value: "OAUTH" },
-      { label: "内置账号", value: "BUILTIN" },
-    ],
-    placeholder: "请选择用户来源",
-  },
-  {
-    prop: "phone",
-    label: "手机号",
-    type: "input",
-    placeholder: "请输入手机号",
   },
 ];
 
@@ -498,6 +415,26 @@ const exportColumns: ExcelColumn[] = [
   { prop: "status", label: "状态", formatter: (row: any) => row.status || "" },
 ];
 
+/** 工具栏「导出」（按钮被折叠进「更多」下拉时也走这里） */
+const handleExport = async () => {
+  if (!list.value.length) return;
+  const now = new Date();
+  const stamp = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+  try {
+    await exportToExcel({
+      filename: `用户管理_${stamp}`,
+      columns: exportColumns,
+      data: list.value,
+    });
+  } catch (error: any) {
+    ElMessage.error(`导出失败：${error?.message || error}`);
+  }
+};
+
 const loading = ref<boolean>(false);
 const submitting = ref<boolean>(false);
 const list = ref<any[]>([]);
@@ -549,6 +486,57 @@ const statusType = (row: any) => {
 const userStore = useUserStore();
 /** 按钮级权限（下拉菜单项没法用 v-permissions 指令，只能走 store 判断） */
 const canUpdate = computed(() => userStore.hasPermission("system:user:update"));
+
+/** 工具栏操作项（公共组件按宽度自动折叠） */
+const toolbarActions = computed<OverflowAction[]>(() => [
+  {
+    key: "batch-enable",
+    label: "批量启用",
+    type: "success",
+    icon: CircleCheck,
+    disabled: !selection.value.length,
+    permission: "system:user:update",
+    onClick: () => handleBatchStatus("ACTIVE"),
+  },
+  {
+    key: "batch-disable",
+    label: "批量禁用",
+    type: "warning",
+    icon: CircleClose,
+    disabled: !selection.value.length,
+    permission: "system:user:update",
+    onClick: () => handleBatchStatus("DISABLED"),
+  },
+  {
+    key: "export",
+    label: "导出",
+    type: "default",
+    icon: Download,
+    disabled: !list.value.length,
+    onClick: () => {
+      void handleExport();
+    },
+  },
+]);
+
+/** 表格行内操作项（公共组件按宽度自动折叠） */
+const rowActions = (row: any): OverflowAction[] => [
+  {
+    key: "role",
+    label: "分配角色",
+    type: "primary",
+    permission: "system:user:update",
+    onClick: () => handleEditRole(row),
+  },
+  {
+    key: "status",
+    label: isActive(row) ? "禁用" : "启用",
+    type: isActive(row) ? "warning" : "success",
+    permission: "system:user:update",
+    onClick: () => handleToggleStatus(row),
+  },
+];
+
 
 /** 窄屏「更多」下拉的命令分发 */
 const handleRowCommand = (command: string, row: any) => {

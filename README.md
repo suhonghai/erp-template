@@ -171,14 +171,15 @@ cd frontend && pnpm install && pnpm dev
 | 组件 | 能力 | 关键 props |
 |---|---|---|
 | `CrudTable` | 表格 + 分页 + 加载态 + 多选 + 树形行 | `columns` / `data` / `total` / `page`+`size`(v-model) / `loading` / `rowKey` / `selection` / `treeProps` / `edit-permission` / `delete-permission`；插槽 `col-{prop}` |
-| `SearchForm` | 查询表单区（自己不取数） | `fields` / `modelValue`(v-model) / `inline` / `loading`；发 `search` 事件；`type` ∈ input/select/date/daterange/tree |
+| `SearchForm` | 查询表单区（自己不取数）；条件多时按宽度自动折叠到「更多筛选」hover 浮层 | `fields` / `modelValue`(v-model) / `inline` / `loading` / `maxVisibleFields`(0=自动)；发 `search` 事件；`type` ∈ input/select/date/daterange/tree |
+| `ErpOverflowActions` | 按钮多时按宽度自动折叠进「更多」下拉（工具栏 / 表格操作列通用） | `actions`(`OverflowAction[]`) / `variant`(button\|link) / `trigger` / `placement` / `gap` / `maxVisible`；发 `select` 事件 |
 | `TreeSelect` | `el-tree-select` 封装 | `data` / `value`+`modelValue` / `checkStrictly` / `multiple` / `clearable` / `labelKey` / `childrenKey` / `nodeKey`（节点主键字段名，默认 `id`） |
 | `FileUpload` | 文件上传 | `action`(必填) / `value`+`modelValue` / `limit` / `fileSize` / `accept` / `listType` / `tip` |
 | `ExcelExportButton` | 前端导出 | `columns` / `data` / `filename` / `format`(xlsx\|csv) / `sheetName` / `disabled` |
 | `ExcelImportButton` | 导入 + 字段映射弹窗 + 模板下载 | `columns`(`{prop,label,required,type,example}`) / `accept` / `loading` |
 | `RichTextEditor` | 富文本（wangEditor v5），v-model 是 HTML | `modelValue`+`value` / `placeholder` / `height` / `disabled` / `readonly` / `toolbar` |
 
-`types.ts` 里是这些组件共享的类型（`CrudColumn` / `SearchField` / `CrudColumnOption` / `TagType`）—— **组件声明的类型和页面传的数据是同一份契约**，改这里两边同时生效。
+`types.ts` 里是这些组件共享的类型（`CrudColumn` / `SearchField` / `CrudColumnOption` / `OverflowAction` / `TagType`）—— **组件声明的类型和页面传的数据是同一份契约**，改这里两边同时生效。
 
 用法示例看 `frontend/src/views/system/**` 三个页面（用户 / 角色 / 菜单），它们把这套组件用全了。
 

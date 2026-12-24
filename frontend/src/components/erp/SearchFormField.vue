@@ -10,6 +10,7 @@
     v-else-if="field.type === 'select'"
     :model-value="modelValue"
     :placeholder="field.placeholder || `请选择${field.label}`"
+    popper-class="search-form-popover-popper"
     clearable
     filterable
     @update:model-value="emit('update:modelValue', $event)"
@@ -26,6 +27,7 @@
     :model-value="modelValue"
     type="date"
     value-format="YYYY-MM-DD"
+    popper-class="search-form-popover-popper"
     :placeholder="field.placeholder || `请选择${field.label}`"
     clearable
     @update:model-value="emit('update:modelValue', $event)"
@@ -35,6 +37,7 @@
     :model-value="modelValue"
     type="daterange"
     value-format="YYYY-MM-DD"
+    popper-class="search-form-popover-popper"
     range-separator="至"
     start-placeholder="开始日期"
     end-placeholder="结束日期"
@@ -44,6 +47,7 @@
   <tree-select
     v-else-if="field.type === 'tree'"
     :model-value="modelValue"
+    popper-class="search-form-popover-popper"
     :data="field.data || []"
     :placeholder="field.placeholder || `请选择${field.label}`"
     @update:model-value="emit('update:modelValue', $event)"
