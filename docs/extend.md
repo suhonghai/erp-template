@@ -235,9 +235,10 @@ role（角色） → permission（权限码，如 system:user:create）
 
 | 组件 | 能力 | 关键 props | v-model / 事件 |
 |---|---|---|---|
-| `CrudTable.vue` | 表格 + 分页 + 加载态 + 空态 + 多选 + 树形行 | `columns`(`CrudColumn[]`)、`data`、`total`、`loading`、`rowKey`、`selection`、`showEdit`/`showDelete`、`edit-permission`/`delete-permission`、`treeProps`、`showPagination`、`pageSizes`、`emptyText`、`tagEffect` | `v-model:page` / `v-model:size`；事件 `query`、`refresh`、`row-edit`、`row-delete`、`selection-change`；插槽 `col-{prop}` |
-| `SearchForm.vue` | 查询表单（**只渲染表单，不取数**）；条件多时按宽度自动折叠到「更多筛选」hover 浮层 | `fields`(`SearchField[]`)、`inline`、`loading`、`maxVisibleFields`（0=自动） | `v-model`（整个查询条件对象）；事件 `search`、`reset` |
-| `ErpOverflowActions.vue` | 按钮太多时按宽度自动折叠，多余收进「更多」下拉；适用于工具栏和表格操作列 | `actions`(`OverflowAction[]`)、`variant`(`button`\|`link`)、`trigger`、`placement`、`gap`、`maxVisible` | 事件 `select(action)`；操作项可带 `permission` / `disabled` / `icon` / `onClick` |
+| `CrudTable.vue` | 表格 + 分页 + 加载态 + 空态 + 多选 + 树形行；`fill-height` 时固定整页高度、表头/分页固定、只有表格 body 内部滚动 | `columns`(`CrudColumn[]`)、`data`、`total`、`loading`、`rowKey`、`selection`、`showEdit`/`showDelete`、`edit-permission`/`delete-permission`、`treeProps`、`showPagination`、`pageSizes`、`emptyText`、`tagEffect`、`fillHeight` | `v-model:page` / `v-model:size`；事件 `query`、`refresh`、`row-edit`、`row-delete`、`selection-change`；插槽 `col-{prop}` |
+| `SearchForm.vue` | 查询表单（**只渲染表单，不取数**）；按实际宽度自动折叠，放不下的条件鼠标悬停「更多筛选」显示在玻璃浮层里（浮层宽度按折叠条件数量和类型自适应、最多不超过表单宽度）；面板里只展示未在外面出现的条件；手机端为底部筛选面板 | `fields`(`SearchField[]`)、`inline`、`loading`、`maxVisibleFields`（默认 0=纯自动按宽度） | `v-model`（整个查询条件对象）；事件 `search`、`reset` |
+| `SearchFormField.vue` | 单个查询字段控件（SearchForm 内部复用，可单独用）；统一 input/select/date/daterange/tree，并给下拉/日期面板加高层级类名避免被浮层遮挡 | `field`(`SearchField`)、`modelValue` | 事件 `update:modelValue` |
+| `ErpOverflowActions.vue` | 按钮太多时按宽度自动折叠，多余收进「更多」下拉（复用 ErpDropdown）；适用于工具栏和表格操作列 | `actions`(`OverflowAction[]`)、`variant`(`button`\|`link`)、`trigger`、`placement`、`gap`、`maxVisible` | 事件 `select(action)`；操作项可带 `permission` / `disabled` / `icon` / `type` / `danger` / `onClick` |
 | `TreeSelect.vue` | `el-tree-select` 封装 | `data`、`checkStrictly`、`multiple`、`clearable`、`labelKey`、`childrenKey`、`nodeKey` | `v-model`（`value` / `modelValue` 二选一） |
 | `FileUpload.vue` | 文件上传 | `action`（**必填**）、`limit`、`fileSize`、`accept`、`listType`、`tip` | `v-model`（`value` / `modelValue` 二选一） |
 | `ExcelExportButton.vue` | 前端导出（xlsx / csv） | `columns`、`data`、`filename`、`text`、`format`(`xlsx`\|`csv`)、`sheetName`、`size`、`disabled` | 无 v-model |
@@ -255,8 +256,19 @@ role（角色） → permission（权限码，如 system:user:create）
 ★ **`SearchForm` 不发请求**：查询条件回传给父组件，父组件自己调接口、再调
 `CrudTable` 的 `@query` 刷新。参考 `frontend/src/views/system/user/index.vue`。
 
+★ **自适应折叠约定**：
+- `SearchForm`：默认按搜索表单实际可用宽度测量字段；放得下全部展示，放不下才出现「更多筛选」；浮层里只列被折叠的条件，列数按条件数量取 1/2/3 列，宽度不超过表单宽度。浮层基于 `GlassPopover`，已配置 `hoverGuardSelector` / `ignoreOutsideSelector` 防止浮层内下拉、日期面板被误关闭或层级被盖住。
+- `ErpOverflowActions`：按容器宽度自动决定直接展示哪些按钮，其余进「更多」下拉；工具栏用 `variant="button"`，表格操作列用 `variant="link"`；操作项的 `permission` 自动走用户权限过滤。
+
+```vue
+<!-- 工具栏 -->
+<erp-overflow-actions :actions="toolbarActions" trigger="hover" />
+<!-- 表格操作列 -->
+<erp-overflow-actions variant="link" :actions="rowActions(row)" />
+```
+
 ★ **看真实的用法示例**（模板里没有组件示例页，示例在业务页里）：
-`frontend/src/views/system/user/index.vue`（CrudTable + SearchForm + ExcelExportButton +
+`frontend/src/views/system/user/index.vue`（CrudTable + SearchForm + ErpOverflowActions +
 列插槽）、`frontend/src/views/system/role/index.vue`、`frontend/src/views/system/menu/index.vue`（树形表格）。
 
 ---

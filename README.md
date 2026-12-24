@@ -170,9 +170,10 @@ cd frontend && pnpm install && pnpm dev
 
 | 组件 | 能力 | 关键 props |
 |---|---|---|
-| `CrudTable` | 表格 + 分页 + 加载态 + 多选 + 树形行 | `columns` / `data` / `total` / `page`+`size`(v-model) / `loading` / `rowKey` / `selection` / `treeProps` / `edit-permission` / `delete-permission`；插槽 `col-{prop}` |
-| `SearchForm` | 查询表单区（自己不取数）；条件多时按宽度自动折叠到「更多筛选」hover 浮层 | `fields` / `modelValue`(v-model) / `inline` / `loading` / `maxVisibleFields`(0=自动)；发 `search` 事件；`type` ∈ input/select/date/daterange/tree |
-| `ErpOverflowActions` | 按钮多时按宽度自动折叠进「更多」下拉（工具栏 / 表格操作列通用） | `actions`(`OverflowAction[]`) / `variant`(button\|link) / `trigger` / `placement` / `gap` / `maxVisible`；发 `select` 事件 |
+| `CrudTable` | 表格 + 分页 + 加载态 + 多选 + 树形行；`fill-height` 时固定整页高度、只有表格 body 内部滚动 | `columns` / `data` / `total` / `page`+`size`(v-model) / `loading` / `rowKey` / `selection` / `treeProps` / `edit-permission` / `delete-permission` / `fill-height`；插槽 `col-{prop}` |
+| `SearchForm` | 查询表单区（自己不取数）；按实际宽度自动折叠，放不下的条件鼠标悬停「更多筛选」时显示在玻璃浮层里（宽度按条件数量自适应且不超过表单宽度）；手机端为底部筛选面板 | `fields` / `modelValue`(v-model) / `inline` / `loading` / `maxVisibleFields`(0=自动)；发 `search` 事件；`type` ∈ input/select/date/daterange/tree |
+| `SearchFormField` | 单个查询字段控件（SearchForm 内部复用，也处理浮层内下拉/日期 popper 层级） | `field`(`SearchField`) / `modelValue`；发 `update:modelValue` |
+| `ErpOverflowActions` | 按钮多时按宽度自动折叠进「更多」下拉（工具栏 / 表格操作列通用）；支持权限过滤、禁用、图标 | `actions`(`OverflowAction[]`) / `variant`(button\|link) / `trigger` / `placement` / `gap` / `maxVisible`；发 `select` 事件；`OverflowAction` 支持 `key` / `label` / `icon` / `type` / `disabled` / `permission` / `danger` / `onClick` |
 | `TreeSelect` | `el-tree-select` 封装 | `data` / `value`+`modelValue` / `checkStrictly` / `multiple` / `clearable` / `labelKey` / `childrenKey` / `nodeKey`（节点主键字段名，默认 `id`） |
 | `FileUpload` | 文件上传 | `action`(必填) / `value`+`modelValue` / `limit` / `fileSize` / `accept` / `listType` / `tip` |
 | `ExcelExportButton` | 前端导出 | `columns` / `data` / `filename` / `format`(xlsx\|csv) / `sheetName` / `disabled` |
@@ -181,7 +182,10 @@ cd frontend && pnpm install && pnpm dev
 
 `types.ts` 里是这些组件共享的类型（`CrudColumn` / `SearchField` / `CrudColumnOption` / `OverflowAction` / `TagType`）—— **组件声明的类型和页面传的数据是同一份契约**，改这里两边同时生效。
 
-用法示例看 `frontend/src/views/system/**` 三个页面（用户 / 角色 / 菜单），它们把这套组件用全了。
+用法示例看 `frontend/src/views/system/**` 三个页面（用户 / 角色 / 菜单），它们把这套组件用全了
+（用户 / 角色页的工具栏和操作列已接入 `ErpOverflowActions` 自动折叠）。
+
+> 公共玻璃浮层 `src/components/GlassPopover.vue` 额外提供 `hoverGuardSelector`（浮层内打开下拉/日期面板时鼠标移出不关闭）和 `ignoreOutsideSelector`（点击被 Teleport 出去的子弹层不算点击外部），SearchForm 的「更多筛选」浮层已使用。
 
 ---
 

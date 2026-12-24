@@ -29,7 +29,8 @@
 frontend/
 ├── src/                       ← 业务代码在这
 │   ├── views/                 页面：index / login / register / profile / system(user·role·menu)
-│   ├── components/erp/        ★ 前端公用组件（CrudTable / SearchForm / TreeSelect /
+│   ├── components/erp/        ★ 前端公用组件（CrudTable / SearchForm / SearchFormField /
+│   │                            ErpOverflowActions / ErpSelect / ErpDropdown / TreeSelect /
 │   │                            FileUpload / ExcelExportButton / ExcelImportButton /
 │   │                            RichTextEditor）+ types.ts
 │   ├── api/                   接口封装（按业务分文件，system.ts 等）

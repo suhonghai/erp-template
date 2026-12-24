@@ -24,6 +24,9 @@
 | 能力 | 落在哪 | 效果 |
 |---|---|---|
 | 表格操作列的固定方式 | `CrudTable` 的 `actionFixed` prop（默认 `'auto'`） | 宽屏固定右侧、窄屏自动取消 |
+| 列表页整屏 / 表格内部滚动 | 页面根加 `erp-page--fill` + `CrudTable` 的 `fillHeight` | 页面不出现整页纵向滚动，只有表格 body 滚动、表头分页固定 |
+| 查询条件自动折叠 | `SearchForm` 按宽度测量，超出的条件进「更多筛选」hover 浮层 | 一行放不下才折叠；浮层宽度自适应且不超过表单宽度 |
+| 工具栏 / 操作列按钮自动折叠 | `ErpOverflowActions`（`button` / `link` 两种形态） | 按实际宽度保留能放下的按钮，其余收进「更多」下拉 |
 | 查询表单的窄屏布局 | `SearchForm` 组件内置媒体查询 | ≤768 标签在上/控件在下；中宽控件限宽 |
 | 分页区、工具条按钮间距 | `CrudTable` / `ExcelExportButton` 组件内 | 窄屏换行、间距不双倍 |
 | 视口断点 | `components/erp/useViewport.ts` | 组件与页面的唯一来源，避免两套断点打架 |
