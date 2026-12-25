@@ -112,6 +112,8 @@ let W = 0;
 let H = 0;
 let engine: Matter.Engine | null = null;
 let world: Matter.World | null = null;
+let walls: Matter.Body[] = [];
+let resizeObserver: ResizeObserver | null = null;
 let started = false;
 let running = false;
 let raf = 0;
@@ -331,29 +333,110 @@ const stop = () => {
   cancelAnimationFrame(raf);
 };
 
+/** 边界墙内缩一点，标签滚到舞台边上时不会被 overflow:hidden 切掉半个角 */
+const WALL_MARGIN = 8;
+const WALL_OPTIONS = { isStatic: true, friction: 0.5, restitution: 0.25 };
+
+/** 重建边界墙（舞台尺寸变化时调用，否则旧的物理边界会和新的 DOM 高度对不上） */
+const rebuildWalls = () => {
+  if (!world) return;
+  if (walls.length) Composite.remove(world, walls);
+  walls = [
+    // 底部地板 + 左右侧墙（比舞台大一圈，标签甩出去也能弹回来）
+    Bodies.rectangle(
+      W / 2,
+      H - WALL_MARGIN + 40,
+      W + 400,
+      80,
+      WALL_OPTIONS
+    ),
+    Bodies.rectangle(
+      WALL_MARGIN - 40,
+      H / 2 - 400,
+      80,
+      H + 1400,
+      WALL_OPTIONS
+    ),
+    Bodies.rectangle(
+      W - WALL_MARGIN + 40,
+      H / 2 - 400,
+      80,
+      H + 1400,
+      WALL_OPTIONS
+    ),
+  ];
+  Composite.add(world, walls);
+};
+
+/** 舞台变小后把越界的标签推回可见区域，避免停在新的地板下面 */
+const clampBodiesToBounds = () => {
+  for (const item of items.values()) {
+    if (item.body.collisionFilter.mask === 0) continue;
+    const { body, w, h } = item;
+    const minX = Math.min(w / 2 + WALL_MARGIN, W / 2);
+    const maxX = Math.max(W - w / 2 - WALL_MARGIN, W / 2);
+    const maxY = Math.max(H - h / 2 - WALL_MARGIN, H / 2);
+    const x = Math.min(Math.max(body.position.x, minX), maxX);
+    const y = body.position.y > maxY ? maxY : body.position.y;
+    if (x !== body.position.x || y !== body.position.y) {
+      Body.setPosition(body, { x, y });
+      Body.setVelocity(body, { x: 0, y: 0 });
+      Body.setAngularVelocity(body, 0);
+    }
+  }
+};
+
+/** 舞台尺寸变化：重新测量并同步物理边界 */
+const handleBoxResize = () => {
+  if (!box) return;
+  const nw = box.clientWidth;
+  const nh = box.clientHeight;
+  if (!nw || !nh) return;
+  if (reducedMotion()) {
+    W = nw;
+    H = nh;
+    layoutReducedMotion();
+    return;
+  }
+  if (!engine || !world) return;
+  if (nw === W && nh === H) return;
+  W = nw;
+  H = nh;
+  rebuildWalls();
+  clampBodiesToBounds();
+  start();
+};
+
 /** 初始化物理世界：只做一次（标签变化走 syncTags，不再重建世界） */
 const setupPhysics = () => {
   box = stage.value;
   if (!box) return;
   W = box.clientWidth;
   H = box.clientHeight;
-  if (!W || !H) return;
+  if (!W || !H) {
+    // 抽屉还没完成布局时先不建世界，等容器有真实尺寸再初始化
+    resizeObserver?.disconnect();
+    resizeObserver = new ResizeObserver(() => {
+      if (!box || !box.clientWidth || !box.clientHeight) return;
+      resizeObserver?.disconnect();
+      resizeObserver = null;
+      setupPhysics();
+    });
+    resizeObserver.observe(box);
+    return;
+  }
 
   if (reducedMotion()) {
     layoutReducedMotion();
+    resizeObserver?.disconnect();
+    resizeObserver = new ResizeObserver(handleBoxResize);
+    resizeObserver.observe(box);
     return;
   }
 
   engine = Engine.create({ gravity: { x: 0, y: 2.5 } });
   world = engine.world;
-  // 边界墙带一点弹性：往上下左右扔都能弹回舞台里，而不是贴死在边上
-  const wall = { isStatic: true, friction: 0.5, restitution: 0.25 };
-  Composite.add(world, [
-    // 底部地板 + 左右侧墙（比舞台大一圈，标签甩出去也能弹回来）
-    Bodies.rectangle(W / 2, H + 40, W + 400, 80, wall),
-    Bodies.rectangle(-40, H / 2 - 400, 80, H + 1400, wall),
-    Bodies.rectangle(W + 40, H / 2 - 400, 80, H + 1400, wall),
-  ]);
+  rebuildWalls();
 
   mountNewBodies();
 
@@ -366,6 +449,11 @@ const setupPhysics = () => {
   observers.push(io);
   // 抽屉里打开即可见：不等 IntersectionObserver 回调，立刻开始掉
   start();
+
+  // 菜单树异步加载、横竖屏切换都会改变舞台高度 → 监听并重建物理边界
+  resizeObserver?.disconnect();
+  resizeObserver = new ResizeObserver(handleBoxResize);
+  resizeObserver.observe(box);
 
   // ★ 用鼠标 / 手指抓：抓到的位置挂一根弹簧，拉着物体走
   const point = (e: PointerEvent) => {
@@ -570,8 +658,11 @@ watch(
 
 onBeforeUnmount(() => {
   stop();
+  resizeObserver?.disconnect();
+  resizeObserver = null;
   observers.forEach((io) => io.disconnect());
   observers.length = 0;
+  walls = [];
   leaveTimers.forEach((timer) => clearTimeout(timer));
   leaveTimers.clear();
   cleanups.forEach((fn) => fn());

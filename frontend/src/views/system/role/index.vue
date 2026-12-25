@@ -1692,17 +1692,23 @@ onMounted(fetchList);
 @media screen and (max-width: 768px) {
   .menu-drawer {
     flex-direction: column;
+    /* ★ 抽屉正文高度固定，内部用 flex 分配：「已选菜单」舞台必须完整落在
+       可视区域内，否则短屏手机上标签堆在舞台底部，被抽屉 footer 挡住看不见。 */
+    height: 100%;
     min-height: 0;
 
     &__tree {
-      max-height: 40vh;
+      flex: 0 1 auto;
+      min-height: 0;
+      max-height: min(38vh, 260px);
     }
 
     &__selected {
-      flex: none;
+      flex: 1 1 auto;
+      min-height: 0;
       width: 100%;
       max-height: none;
-      overflow: visible;
+      overflow: hidden;
       padding-left: 0;
       padding-top: 12px;
       border-left: none;
@@ -1710,8 +1716,9 @@ onMounted(fetchList);
     }
 
     &__drop {
-      height: 280px;
-      min-height: 220px;
+      flex: 1 1 auto;
+      height: auto;
+      min-height: 140px;
     }
   }
 }

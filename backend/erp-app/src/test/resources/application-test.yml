@@ -1,4 +1,6 @@
 spring:
+  session:
+    store-type: none
   main:
     allow-bean-definition-overriding: true
     banner-mode: "off"
@@ -21,6 +23,9 @@ spring:
       port: 6379
   autoconfigure:
     exclude:
+      # Boot 4 拆分模块后的会话自动配置（测试用 TestRedisConfig 的 mock 会话，不走 Redis）
+      - org.springframework.boot.session.autoconfigure.SessionAutoConfiguration
+      - org.springframework.boot.session.data.redis.autoconfigure.SessionDataRedisAutoConfiguration
       - org.springframework.boot.autoconfigure.session.SessionAutoConfiguration
       - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
       - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration

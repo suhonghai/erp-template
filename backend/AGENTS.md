@@ -33,6 +33,8 @@
 - 代码仍使用 Jackson 2 的 `com.fasterxml.jackson.databind.ObjectMapper`，靠 `spring-boot-jackson2` 保留自动配置（Boot 4 默认是 Jackson 3）
 - 测试切片拆成独立模块：`spring-boot-webmvc-test`（新的 `AutoConfigureMockMvc` 包名）/ `spring-boot-data-jpa-test`；`@MockBean` 已移除，改用 `@MockitoBean`
 - Spring Security 7 移除了 `AntPathRequestMatcher`，路由规则改用 `PathPatternRequestMatcher.pathPattern(...)`
+- Spring Session Redis 自动配置在 `spring-boot-starter-session-data-redis`（`erp-app` 已引入）；只引 `spring-session-data-redis` 不会启用 Redis 会话，会退回 Tomcat `JSESSIONID`
+
 
 ---
 

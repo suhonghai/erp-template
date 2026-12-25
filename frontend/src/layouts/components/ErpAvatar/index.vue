@@ -345,7 +345,7 @@ const logout = async () => {
     padding: 5px 6px !important;
 
     .avatar-wrapper {
-      margin-right: 6px;
+      margin-right: 2px;
 
       /* 视觉圆：34px 直径（border-box，含 2px 描边） */
       .user-avatar {

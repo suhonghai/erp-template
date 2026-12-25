@@ -32,14 +32,6 @@
       </div>
       <button
         type="button"
-        class="search-form__query"
-        :disabled="loading"
-        @click="emit('search')"
-      >
-        查询
-      </button>
-      <button
-        type="button"
         class="search-form__filter erp-filter-toggle"
         @click="openSheet"
       >
@@ -48,6 +40,14 @@
         <span v-if="activeChips.length" class="search-form__filter-count">
           {{ activeChips.length }}
         </span>
+      </button>
+      <button
+        type="button"
+        class="search-form__query"
+        :disabled="loading"
+        @click="emit('search')"
+      >
+        查询
       </button>
     </div>
 
@@ -71,7 +71,7 @@
         <div v-if="sheetOpen" class="erp-sheet">
           <div class="erp-sheet__mask" @click="closeSheet" />
           <div
-            class="erp-sheet__panel"
+            class="erp-sheet__panel search-form__sheet"
             role="dialog"
             aria-label="筛选条件"
           >
@@ -514,6 +514,7 @@ onBeforeUnmount(() => {
   resizeObserver?.disconnect();
   resizeObserver = null;
   window.removeEventListener("resize", measureVisibleFields);
+  unlockPageScroll();
 });
 
 /** 把外部查询条件同步进本地表单 */
@@ -552,6 +553,32 @@ const handleReset = () => {
 
 /** 筛选面板是否打开 */
 const sheetOpen = ref(false);
+
+/**
+ * 筛选面板打开时锁住后面页面的滚动：
+ * 只允许面板内部滚动（.erp-sheet__body），关闭/卸载时恢复。
+ */
+let savedBodyOverflow = "";
+let savedHtmlOverflow = "";
+let pageScrollLocked = false;
+const lockPageScroll = () => {
+  if (pageScrollLocked || typeof document === "undefined") return;
+  savedBodyOverflow = document.body.style.overflow;
+  savedHtmlOverflow = document.documentElement.style.overflow;
+  document.body.style.overflow = "hidden";
+  document.documentElement.style.overflow = "hidden";
+  pageScrollLocked = true;
+};
+const unlockPageScroll = () => {
+  if (!pageScrollLocked || typeof document === "undefined") return;
+  document.body.style.overflow = savedBodyOverflow;
+  document.documentElement.style.overflow = savedHtmlOverflow;
+  pageScrollLocked = false;
+};
+watch(sheetOpen, (open) => {
+  if (open) lockPageScroll();
+  else unlockPageScroll();
+});
 
 /** 第一个字段当关键词（留在外面的那一个） */
 const keywordField = computed<SearchField | undefined>(() =>

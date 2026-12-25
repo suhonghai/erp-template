@@ -12,7 +12,7 @@
     :placeholder="field.placeholder || `请选择${field.label}`"
     popper-class="search-form-popover-popper"
     clearable
-    filterable
+    :filterable="!isPhone"
     @update:model-value="emit('update:modelValue', $event)"
   >
     <el-option
@@ -63,6 +63,7 @@
 import { computed, type PropType } from "vue";
 import TreeSelect from "./TreeSelect.vue";
 import ErpSelect from "./ErpSelect.vue";
+import { useViewport } from "./useViewport";
 import type { SearchField, SearchFieldOption } from "./types";
 
 defineOptions({
@@ -81,6 +82,8 @@ const props = defineProps({
 });
 
 const emit = defineEmits(["update:modelValue"]);
+
+const { isPhone } = useViewport();
 
 /** 统一兼容 [{label,value}] 与 ['a','b'] 两种 options 写法 */
 const normalizedOptions = computed<SearchFieldOption[]>(() => {

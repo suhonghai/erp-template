@@ -13,27 +13,37 @@
               新增
             </el-button>
           </el-space>
-          <el-input
-            v-model="keyword"
-            :prefix-icon="Search"
-            placeholder="搜索菜单名称"
-            clearable
-            class="erp-page__search"
-          />
-          <!--
-            ★ 手机端：关键词留在外面，其余条件（菜单类型）收进底部筛选面板。
-              （电脑 / 平板没有这个按钮 —— 那边是行内搜索框。）
-          -->
-          <button
-            v-if="isPhone"
-            type="button"
-            class="erp-filter-toggle erp-page__filter"
-            @click="filterOpen = true"
-          >
-            <Filter class="erp-page__filter-icon" />
-            <span>筛选</span>
-            <span v-if="typeFilter" class="erp-page__filter-count">1</span>
-          </button>
+          <div class="erp-page__toolbar-right">
+            <!--
+              ★ 电脑 / 平板：菜单类型直接行内下拉筛选；
+                手机端放不下，收进「筛选」按钮的底部面板。
+            -->
+            <ErpSelect
+              v-if="!isPhone"
+              v-model="typeFilter"
+              :options="MENU_TYPE_FILTER_OPTIONS"
+              placeholder="全部类型"
+              clearable
+              class="erp-page__type-filter"
+            />
+            <el-input
+              v-model="keyword"
+              :prefix-icon="Search"
+              placeholder="搜索菜单名称"
+              clearable
+              class="erp-page__search"
+            />
+            <button
+              v-if="isPhone"
+              type="button"
+              class="erp-filter-toggle erp-page__filter"
+              @click="filterOpen = true"
+            >
+              <Filter class="erp-page__filter-icon" />
+              <span>筛选</span>
+              <span v-if="typeFilter" class="erp-page__filter-count">1</span>
+            </button>
+          </div>
         </div>
       </template>
 
@@ -412,6 +422,7 @@ import {
 import { useUserStore } from "@/stores/user";
 import { useViewport } from "@/components/erp/useViewport";
 import ErpDropdown from "@/components/erp/ErpDropdown.vue";
+import ErpSelect from "@/components/erp/ErpSelect.vue";
 import { STATUS_OPTIONS } from "../constants";
 import MobileActionSheet from "../MobileActionSheet.vue";
 
@@ -435,6 +446,13 @@ const userStore = useUserStore();
 const canCreate = computed(() => userStore.hasPermission("system:menu:create"));
 const canUpdate = computed(() => userStore.hasPermission("system:menu:update"));
 const canDelete = computed(() => userStore.hasPermission("system:menu:delete"));
+
+/** 菜单类型筛选选项 */
+const MENU_TYPE_FILTER_OPTIONS = [
+  { label: "目录", value: "M" },
+  { label: "菜单", value: "C" },
+  { label: "按钮", value: "F" },
+];
 
 /** 菜单类型 → 中文 */
 const MENU_TYPE_TEXT: Record<string, string> = {
@@ -813,6 +831,19 @@ onMounted(fetchTree);
     max-width: 100%;
   }
 
+  /* 工具栏右侧：类型筛选 + 搜索框 + 手机端筛选按钮 */
+  &__toolbar-right {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  &__type-filter {
+    width: 132px;
+  }
+
   /* 搜索框：PC 固定 220px，窄屏撑满一行 */
   &__search {
     width: 220px;
@@ -987,6 +1018,10 @@ onMounted(fetchTree);
     :deep(.el-button) {
       width: 100%;
     }
+  }
+
+  .erp-page__toolbar-right {
+    width: 100%;
   }
 
   .erp-page__search {

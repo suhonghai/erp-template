@@ -21,6 +21,7 @@
   <div class="crud-table" :class="{ 'crud-table--fill': fillHeight && !isPhone }">
     <div v-if="!isPhone" ref="tableWrapRef" class="crud-table__table-wrap">
     <el-table
+      ref="tableRef"
       v-loading="loading"
       class="crud-table__table"
       :data="data"
@@ -659,11 +660,29 @@ const handleSizeChange = () => triggerQuery();
 
 const handleSelectionChange = (rows: any) => emit("selection-change", rows);
 
+/**
+ * ★ 列表数据变化（查询 / 重置 / 翻页 / 刷新 / 删除后）时清空选中：
+ *   手机端卡片模式的选中态是组件内部 phoneSelected 维护的，必须主动清空并
+ *   通知父页面，否则旧选中行还在，底部「已选 N 项」会残留；
+ *   桌面端同时调用 el-table.clearSelection()。
+ */
+watch(
+  () => props.data,
+  () => {
+    if (phoneSelected.value.length) {
+      phoneSelected.value = [];
+      emit("selection-change", []);
+    }
+    tableRef.value?.clearSelection?.();
+  }
+);
+
 /* ------------------------------------------------------------------
  * ★ 表格内部滚动（fillHeight）：
  *   表格外层高度由 flex 父容器分配，这里用 ResizeObserver 量出可用高度，
  *   传给 el-table 的 max-height —— 表头/分页固定，只有表格 body 滚动。
  * ------------------------------------------------------------------ */
+const tableRef = ref<any>(null);
 const tableWrapRef = ref<HTMLElement | null>(null);
 const tableMaxHeight = ref<number | undefined>(undefined);
 let tableResizeObserver: ResizeObserver | null = null;

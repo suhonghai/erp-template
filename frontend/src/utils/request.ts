@@ -89,7 +89,11 @@ const handleCode = (code: any, msg: any, url: any) => {
       handleSessionExpired();
       break;
     case noPermissionCode:
-      router.push({ path: "/401" }).catch(() => {});
+      // ★ 403 是「当前操作没有权限」而不是会话过期：
+      //   直接在页面弹出后端的中文提示即可，不要强制跳 /401 页面
+      //   （例如 USER_ADMIN 越权分配 SUPER_ADMIN 角色时，后端返回
+      //   「只有 SUPER_ADMIN 可以分配 SUPER_ADMIN 角色」—— 弹提示、留在原页）。
+      if (!isLogin) ElMessage.error(msg || "没有权限执行该操作");
       break;
     default:
       if (!isLogin) ElMessage.error(msg || `后端接口${code}异常`);

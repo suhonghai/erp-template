@@ -325,14 +325,31 @@ onBeforeUnmount(() => {
       height: 52px;
     }
 
-    /* 图标之间拉开一点（4px 太挤，44px 的方块连成一片） */
-    .right-panel {
-      gap: 8px;
+    /*
+     * 手机端收紧密度：图标本身已有 44px 热区，之间再叠 gap + nav-icon
+     * 的左右 margin 会显得间距过大；这里把按钮间空隙收紧，视觉更紧凑。
+     */
+    .left-panel {
+      gap: 4px;
     }
 
-    /* 全屏按钮外面那个角标壳子右移 15px，手机上省掉 */
-    :deep(.el-badge) {
-      margin-right: 4px;
+    .right-panel {
+      gap: 2px;
+
+      /* nav-icons.scss 里的 icon 左右 margin 在手机上清零，避免与 gap 叠加 */
+      :deep(.nav-icon) {
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+      }
+
+      :deep(.avatar-dropdown-icon) {
+        margin-left: 2px !important;
+      }
+
+      /* 全屏按钮外面那个角标壳子右移 15px，手机上省掉 */
+      :deep(.el-badge) {
+        margin-right: 0;
+      }
     }
   }
 }

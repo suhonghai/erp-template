@@ -21,6 +21,7 @@
 .erp-sheet {
   position: fixed;
   inset: 0;
+  overscroll-behavior: contain;
   /*
    * ★ z-index 必须是 1999，不能写 3000：
    *   Element Plus 的浮层（下拉框、日期选择器）是从 2000 开始往上排的，
@@ -38,6 +39,8 @@
     inset: 0;
     background: rgba(15, 23, 42, 0.42);
     backdrop-filter: blur(2px);
+    /* 点/滑遮罩时不要触发后面的页面滚动 */
+    touch-action: none;
   }
 
   &__panel {
@@ -95,6 +98,7 @@
     align-items: center;
     justify-content: space-between;
     flex: 0 0 auto;
+    touch-action: none;
     height: 52px;
     padding: 0 8px 0 16px;
     border-bottom: 1px solid rgba(38, 51, 84, 0.08);
@@ -135,6 +139,8 @@
     flex: 1 1 auto;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
     padding: 16px 16px 4px;
 
     /* 面板里的表单项：标签在上、控件在下、一行一个 */
@@ -181,11 +187,27 @@
       min-height: 44px;
       font-size: 16px;
     }
+
+    /* placeholder 是 absolute 定位的块级元素，高度 44px 时文字会靠上 */
+    .el-select__placeholder {
+      display: flex;
+      align-items: center;
+    }
+
+    /*
+     * 手机端下拉不做输入搜索（filterable=false），
+     * 禁掉内部 input 的点击命中，避免 iOS 点击时聚焦输入框把页面顶起/弹键盘；
+     * 点击事件仍由 .el-select__wrapper 接收，下拉能正常展开。
+     */
+    .el-select__input {
+      pointer-events: none;
+    }
   }
 
   /* 底部固定的操作条 */
   &__foot {
     flex: 0 0 auto;
+    touch-action: none;
     display: flex;
     gap: 12px;
     padding: 12px 16px;
@@ -237,6 +259,18 @@
       background: var(--el-color-primary);
     }
   }
+}
+
+/*
+ * ★ 筛选条件面板（SearchForm 专用）：手机端高度占满整个屏幕，
+ *   避免条件多时只能露出一半；内容区可滚动、底部确定/重置按钮固定。
+ */
+.erp-sheet__panel.search-form__sheet {
+  /* 顶部留 12px 呼吸距离，不贴屏幕边缘 */
+  height: calc(100vh - 12px);
+  height: calc(100dvh - 12px);
+  max-height: calc(100vh - 12px);
+  max-height: calc(100dvh - 12px);
 }
 
 /* 玻璃降级：不支持 backdrop-filter / 系统减弱透明度 → 回落实心底，绝不留透明 */
@@ -816,6 +850,15 @@
   .el-backtop {
     width: 48px;
     height: 48px;
+  }
+
+  /*
+   * ★ 手机端选中行后底部会有固定批量操作条（.erp-batch，高约 64px + 安全区），
+   *   返回顶部按钮不能压在它下面：整体抬高到操作条上方。
+   */
+  body:has(.erp-batch) .el-backtop {
+    bottom: calc(88px + env(safe-area-inset-bottom)) !important;
+    right: 16px !important;
   }
 
   /* 主题配置抽屉：默认宽度是屏幕的 30%，手机上窄得没法用 */
