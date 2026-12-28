@@ -20,6 +20,7 @@ import {
   setAccessToken as persistAccessToken,
 } from '@/utils/accessToken'
 import { resetRouter } from '@/router'
+import { useTabsBarStore } from '@/stores/tabsBar'
 import { title } from '@/config'
 import { ElMessage } from 'element-plus'
 
@@ -104,6 +105,14 @@ export interface UserState {
    *   复位动作和「置位」动作在同一处（login action），不用做循环 import。
    */
   relogining: boolean
+  /**
+   * ★ 路由/权限是否已经初始化完成：用户信息与动态路由只加载一次。
+   *
+   *   不能用 `permissions.length > 0` 当判据 —— 新注册用户 permissions 为空数组，
+   *   每次导航都会重新请求 /auth/me、/auth/menu 并重复 addRoute。
+   *   登录成功 / 退出登录 / 会话过期都会复位为 false。
+   */
+  loaded: boolean
 }
 
 /**
@@ -129,6 +138,7 @@ export const useUserStore = defineStore('user', {
     permissionCodes: [],
     userInfo: null,
     relogining: false,
+    loaded: false,
   }),
 
   /**
@@ -181,6 +191,11 @@ export const useUserStore = defineStore('user', {
       this.permissionCodes = codes
     },
 
+    /** 标记路由/权限是否已初始化（由路由守卫在动态路由注册完成后置位） */
+    setLoaded(loaded: boolean) {
+      this.loaded = loaded
+    },
+
     /**
      * 登录：成功后写入登录态标记并给出欢迎提示。
      * @returns 恒为 true；接口异常时抛错
@@ -196,6 +211,8 @@ export const useUserStore = defineStore('user', {
       // ★ 复位「会话过期」标志位：上一次会话过期时置过位，
       //   不复位的话下一次会话过期就不会再弹提示、也不会跳登录页了。
       this.relogining = false
+      // ★ 新会话：路由/权限需要重新加载一次
+      this.loaded = false
       const hour = new Date().getHours()
       const thisTime =
         hour < 8
@@ -274,7 +291,7 @@ export const useUserStore = defineStore('user', {
       // 先把整个登出过程登记成 logoutInFlight：调用方（头像）会立即跳登录页，
       // 登录页的 captcha 请求通过 waitForLogout() 等这里把 cookie 清掉再发
       const task = (async () => {
-        await resetRouter()
+        resetRouter()
         try {
           await logoutApi()
         } catch (error) {
@@ -302,6 +319,13 @@ export const useUserStore = defineStore('user', {
       this.setUsername('')
       this.setAvatar('')
       this.userInfo = null
+      this.loaded = false
+      // ★ 退出登录（含会话过期）时清掉多标签页状态，避免把上一用户/上一会话的页面带回
+      try {
+        useTabsBarStore().visitedRoutes = []
+      } catch {
+        // 极端情况下 Pinia 尚未激活（如模块初始化），忽略即可
+      }
       removeAccessToken()
     },
   },

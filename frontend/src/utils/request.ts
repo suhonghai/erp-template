@@ -29,6 +29,67 @@ const isLoginApi = (url: any) =>
   typeof url === "string" && url.indexOf("/v1/auth/local/login") !== -1;
 
 /**
+ * @description 注册接口：与登录接口一样属于「表单提交」，
+ * 失败提示统一交给注册页自己给，拦截器不再重复弹一次。
+ */
+const isRegisterApi = (url: any) =>
+  typeof url === "string" && url.indexOf("/v1/auth/local/register") !== -1;
+
+/** 登录 / 注册这类表单接口：拦截器不弹全局提示，由页面统一展示 */
+const isAuthFormApi = (url: any) => isLoginApi(url) || isRegisterApi(url);
+
+/**
+ * @description Spring Security CSRF：CookieCsrfTokenRepository 默认
+ *   cookie 名 `XSRF-TOKEN`、header 名 `X-XSRF-TOKEN`。
+ *   写方法需要把 cookie 值回填到 header，否则会被 403 拦掉。
+ */
+const CSRF_COOKIE_NAME = "XSRF-TOKEN";
+const CSRF_HEADER_NAME = "X-XSRF-TOKEN";
+
+/** 从 document.cookie 读取指定名字的 cookie 值（读不到返回空串） */
+const readCookie = (name: string): string => {
+  if (typeof document === "undefined" || !document.cookie) return "";
+  const prefix = `${name}=`;
+  const parts = document.cookie.split("; ");
+  for (const part of parts) {
+    if (part.startsWith(prefix)) {
+      try {
+        return decodeURIComponent(part.slice(prefix.length));
+      } catch {
+        return part.slice(prefix.length);
+      }
+    }
+  }
+  return "";
+};
+
+let csrfBootstrap: Promise<void> | null = null;
+
+/**
+ * ★ 确保写请求前 CSRF cookie 已经存在。
+ *   Spring 的 CsrfFilter 会在任意一个未豁免的 GET 响应上下发 XSRF-TOKEN cookie；
+ *   注册页没有「登录前 GET」，所以这里主动发一个轻量匿名 GET（/v1/auth/methods）
+ *   来触发下发。用裸 axios 发，避免再次进入本文件的拦截器（也不会弹全局提示）。
+ *   读不到 cookie（例如后端还没启用 CSRF / 请求失败）时静默返回，不影响业务请求。
+ */
+export async function ensureCsrfCookie(): Promise<void> {
+  if (readCookie(CSRF_COOKIE_NAME)) return;
+  if (!csrfBootstrap) {
+    csrfBootstrap = axios
+      .get(`${baseURL}/v1/auth/methods`, {
+        withCredentials: true,
+        timeout: requestTimeout,
+      })
+      .then(() => undefined)
+      .catch(() => undefined)
+      .finally(() => {
+        csrfBootstrap = null;
+      });
+  }
+  await csrfBootstrap;
+}
+
+/**
  * @description 静默接口：后端登出是 302 跳回站点根路径，最终响应可能是 404/HTML，
  * 这里不做业务码校验、不弹错误提示（登出失败也不影响前端清理登录态）。
  */
@@ -77,14 +138,12 @@ const handleSessionExpired = () => {
  * @param url 请求地址
  */
 const handleCode = (code: any, msg: any, url: any) => {
-  // ★ 登录接口的失败提示统一交给登录页给（见 views/login/index.vue）：
-  //   一来避免同一个失败弹两次，二来登录页的提示是「最后一道」，
-  //   即使这里的 ElMessage 被浏览器扩展打断，登录页也还能补一条。
-  const isLogin = isLoginApi(url);
+  // ★ 登录/注册接口的失败提示统一交给页面给：避免同一个失败弹两次
+  const isAuthForm = isAuthFormApi(url);
   switch (code) {
     case invalidCode:
-      // ★ 登录接口的 401 是「账号密码错」，不是「会话过期」，交给登录页处理
-      if (isLogin) break;
+      // ★ 登录/注册接口的 401 是「账号密码错」/表单失败，不是「会话过期」，交给页面处理
+      if (isAuthForm) break;
       // ★ 401 = 会话已失效 → 走统一出口（中文提示 + 只跳一次）
       handleSessionExpired();
       break;
@@ -93,10 +152,10 @@ const handleCode = (code: any, msg: any, url: any) => {
       //   直接在页面弹出后端的中文提示即可，不要强制跳 /401 页面
       //   （例如 USER_ADMIN 越权分配 SUPER_ADMIN 角色时，后端返回
       //   「只有 SUPER_ADMIN 可以分配 SUPER_ADMIN 角色」—— 弹提示、留在原页）。
-      if (!isLogin) ElMessage.error(msg || "没有权限执行该操作");
+      if (!isAuthForm) ElMessage.error(msg || "没有权限执行该操作");
       break;
     default:
-      if (!isLogin) ElMessage.error(msg || `后端接口${code}异常`);
+      if (!isAuthForm) ElMessage.error(msg || `后端接口${code}异常`);
       break;
   }
 };
@@ -171,6 +230,15 @@ instance.interceptors.request.use(
       config.withCredentials = true;
     }
 
+    // ★ CSRF：写方法回填 X-XSRF-TOKEN header（值取自 XSRF-TOKEN cookie）
+    const method = (config.method || "get").toUpperCase();
+    if (["POST", "PUT", "DELETE", "PATCH"].includes(method)) {
+      const csrfToken = readCookie(CSRF_COOKIE_NAME);
+      if (csrfToken && !config.headers[CSRF_HEADER_NAME]) {
+        config.headers[CSRF_HEADER_NAME] = csrfToken;
+      }
+    }
+
     // ★★ 修复早期埋的数据丢失 bug：
     //   原实现是 `pickBy(config.data, identity)`，lodash 的 identity 是
     //   「返回第一个真值参数的函数」，所以值为 0 / false / "" 的字段会被**静默剔除**。
@@ -223,7 +291,9 @@ instance.interceptors.response.use(
 
     // 判断data是否为undefined或null
     if (data === undefined || data === null) {
-      ElMessage.error("后端接口返回数据为空");
+      if (!isAuthFormApi(config && config.url)) {
+        ElMessage.error("后端接口返回数据为空");
+      }
       return Promise.reject("后端接口返回数据为空");
     }
 
@@ -245,8 +315,8 @@ instance.interceptors.response.use(
     if (code !== null && codeVerificationArray.includes(code)) {
       return data;
     } else {
-      // ★ 登录接口：先把失败原因存成纯字符串，再交给 handleCode
-      if (isLoginApi(config && config.url)) {
+      // ★ 登录/注册接口：先把失败原因存成纯字符串，再交给 handleCode
+      if (isAuthFormApi(config && config.url)) {
         loginFailure = {
           status: 0,
           code: plainCode(code),
@@ -314,10 +384,10 @@ instance.interceptors.response.use(
     const { response, message } = error;
     if (response && response.data) {
       const { status, data } = response;
-      // ★ 登录接口：先把失败原因存成纯字符串（状态码 + 后端 msg），
+      // ★ 登录/注册接口：先把失败原因存成纯字符串（状态码 + 后端 msg），
       //   再走 handleCode —— 这样即使弹提示那一步被浏览器扩展打断，
-      //   登录页也还能拿到「为什么失败」。
-      if (isLoginApi(config && config.url)) {
+      //   页面也还能拿到「为什么失败」。
+      if (isAuthFormApi(config && config.url)) {
         loginFailure = {
           status: plainCode(status),
           code: plainCode(data?.code),
@@ -350,9 +420,11 @@ instance.interceptors.response.use(
         }
       }
 
-      ElMessage.error(errorMsg);
-      // ★ 登录接口：网络层失败（超时/断网）也要留一条原因给登录页
-      if (isLoginApi(config && config.url)) {
+      if (!isAuthFormApi(config && config.url)) {
+        ElMessage.error(errorMsg);
+      }
+      // ★ 登录/注册接口：网络层失败（超时/断网）也要留一条原因给页面
+      if (isAuthFormApi(config && config.url)) {
         loginFailure = { status: 0, code: 0, msg: errorMsg };
       }
       return Promise.reject(error);

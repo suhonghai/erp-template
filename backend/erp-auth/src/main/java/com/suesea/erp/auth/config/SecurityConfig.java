@@ -28,10 +28,15 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.util.function.Supplier;
 
 /**
  * Central Spring Security configuration for browser sessions, API tokens, and
@@ -98,8 +103,23 @@ public class SecurityConfig {
      */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        var csrfHandler = new CsrfTokenRequestAttributeHandler();
-        csrfHandler.setCsrfRequestAttributeName(null);
+        var csrfHandlerDelegate = new CsrfTokenRequestAttributeHandler();
+        csrfHandlerDelegate.setCsrfRequestAttributeName(null);
+        // ★ 强制在每次（未豁免的）请求上加载 CSRF token，这样首次 GET（如 /auth/captcha、
+        //   /auth/me）就会写回 XSRF-TOKEN cookie，前端登录后立刻能读到并在后续
+        //   POST/PUT/PATCH/DELETE 上带 X-XSRF-TOKEN 头。
+        CsrfTokenRequestHandler csrfHandler = new CsrfTokenRequestHandler() {
+            @Override
+            public void handle(HttpServletRequest request, HttpServletResponse response, Supplier<CsrfToken> csrfToken) {
+                csrfToken.get();
+                csrfHandlerDelegate.handle(request, response, csrfToken);
+            }
+
+            @Override
+            public String resolveCsrfTokenValue(HttpServletRequest request, CsrfToken csrfToken) {
+                return csrfHandlerDelegate.resolveCsrfTokenValue(request, csrfToken);
+            }
+        };
         RequestMatcher csrfIgnoreMatcher = request -> {
             String path = request.getRequestURI();
             String authorization = request.getHeader("Authorization");

@@ -9,6 +9,7 @@ import com.suesea.erp.dto.PageResponse;
 import com.suesea.erp.dto.ProfileReviewMutationResponse;
 import com.suesea.erp.dto.ProfileReviewRejectRequest;
 import com.suesea.erp.dto.ProfileReviewSummaryResponse;
+import com.suesea.erp.ratelimit.ClientIpResolver;
 import com.suesea.erp.service.AdminProfileReviewAppService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -28,13 +29,16 @@ public class AdminProfileReviewController extends BaseApiController {
 
     private final AdminProfileReviewAppService appService;
     private final ProfileReviewService reviewService;
+    private final ClientIpResolver clientIpResolver;
 
     public AdminProfileReviewController(ApiResponseFactory responseFactory,
                                         AdminProfileReviewAppService appService,
-                                        ProfileReviewService reviewService) {
+                                        ProfileReviewService reviewService,
+                                        ClientIpResolver clientIpResolver) {
         super(responseFactory);
         this.appService = appService;
         this.reviewService = reviewService;
+        this.clientIpResolver = clientIpResolver;
     }
 
     /** List profile change requests filtered by status (default: PENDING). */
@@ -59,7 +63,7 @@ public class AdminProfileReviewController extends BaseApiController {
                 id,
                 principal.userId(),
                 httpRequest.getHeader("X-Request-Id"),
-                resolveClientIp(httpRequest),
+                clientIpResolver.resolve(httpRequest),
                 httpRequest.getHeader("User-Agent"));
         return ok("response.success.updated",
                 new ProfileReviewMutationResponse(result.getId(), result.getStatus().name()));
@@ -78,23 +82,9 @@ public class AdminProfileReviewController extends BaseApiController {
                 principal.userId(),
                 request.comment(),
                 httpRequest.getHeader("X-Request-Id"),
-                resolveClientIp(httpRequest),
+                clientIpResolver.resolve(httpRequest),
                 httpRequest.getHeader("User-Agent"));
         return ok("response.success.updated",
                 new ProfileReviewMutationResponse(result.getId(), result.getStatus().name()));
-    }
-
-    private String resolveClientIp(HttpServletRequest request) {
-        var ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("X-Real-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip;
     }
 }

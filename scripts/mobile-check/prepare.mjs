@@ -69,6 +69,21 @@ async function login() {
     if (m) cookies[m[1].trim()] = m[2].trim();
   }
   if (!cookies.SESSION) fail(`登录成功但没拿到 SESSION Cookie，后端登录方式可能变了。`);
+  // CSRF：首次 GET /auth/me 会下发 XSRF-TOKEN（双提交 cookie），后续写操作前端要带 X-XSRF-TOKEN 头
+  if (!cookies['XSRF-TOKEN']) {
+    try {
+      const meRes = await fetch(`${API}/api/v1/auth/me`, { headers: { Cookie: `SESSION=${cookies.SESSION}` } });
+      const meCookies = typeof meRes.headers.getSetCookie === 'function'
+        ? meRes.headers.getSetCookie()
+        : [meRes.headers.get('set-cookie')].filter(Boolean);
+      for (const line of meCookies) {
+        const m = /^([^=]+)=([^;]*)/.exec(line);
+        if (m) cookies[m[1].trim()] = m[2].trim();
+      }
+    } catch (e) {
+      // 拿不到 CSRF cookie 不阻断：仅影响后续写操作
+    }
+  }
   return cookies;
 }
 

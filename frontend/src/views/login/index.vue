@@ -85,13 +85,12 @@
           </el-form-item>
 
           <div class="form-actions">
-            <el-checkbox v-model="rememberMe">记住我</el-checkbox>
             <a href="javascript:;" class="forgot-password">忘记密码?</a>
           </div>
 
           <el-button
             :loading="loading"
-            :disabled="loading"
+            :disabled="loading || !captchaReady"
             type="primary"
             class="login-button"
             @click.prevent="handleLogin"
@@ -135,7 +134,6 @@ import { useRouter } from "vue-router";
 // ★ 用 Pinia
 import { useUserStore, waitForLogout } from "@/stores/user";
 import { title } from "@/config";
-import { isPassword } from "@/utils/validate";
 import { ElMessage } from "element-plus";
 import { Hide, View, User, Lock, Key } from "@element-plus/icons-vue";
 import { getCaptcha } from "@/api/user";
@@ -228,18 +226,10 @@ const state = reactive({
   },
   rules: {
     username: [{ required: true, trigger: "blur", message: "请输入用户名" }],
+    // ★ 登录只校验必填：后端登录仅 @NotBlank，历史账号可能是弱密码，
+    //   不能套用注册时的密码策略校验（否则老账号被前端拦死）。
     password: [
       { required: true, trigger: "blur", message: "请输入密码" },
-      {
-        validator: (rule, value, callback) => {
-          if (!isPassword(value)) {
-            callback(new Error("密码至少 8 位，且需包含 3 种字符类型"));
-          } else {
-            callback();
-          }
-        },
-        trigger: "blur",
-      },
     ],
     captcha: [{ required: true, trigger: "blur", message: "请输入验证码" }],
   },
@@ -254,8 +244,15 @@ const state = reactive({
 const captchaImage = ref("");
 const captchaId = ref("");
 const captchaLoading = ref(false);
+// 验证码未加载成功时禁止提交（后端强制校验验证码）
+const captchaReady = computed(
+  () => Boolean(captchaImage.value && captchaId.value)
+);
 
-/** 拉取一张新验证码；失败不阻塞登录（后端对缺省验证码是放行的） */
+/**
+ * 拉取一张新验证码。
+ * ★ 后端登录已强制校验验证码：拿不到验证码时禁止提交，页面提供「获取」按钮重新加载。
+ */
 const refreshCaptcha = async () => {
   captchaLoading.value = true;
   try {
@@ -266,11 +263,20 @@ const refreshCaptcha = async () => {
     const data = (res && res.data) || {};
     captchaId.value = data.captchaId || "";
     const image = data.image || "";
-    captchaImage.value = image.startsWith("data:")
-      ? image
-      : image
-        ? `data:image/${data.imageType || "png"};base64,${image}`
-        : "";
+    if (image.startsWith("data:")) {
+      captchaImage.value = image;
+    } else if (image) {
+      // ★ SVG 的 MIME 必须是 image/svg+xml（早期漏了 +xml，浏览器不显示）
+      const rawType = String(data.imageType || "png").toLowerCase();
+      const mimeType = rawType.includes("/")
+        ? rawType
+        : rawType === "svg" || rawType === "svg+xml"
+          ? "svg+xml"
+          : rawType;
+      captchaImage.value = `data:image/${mimeType};base64,${image}`;
+    } else {
+      captchaImage.value = "";
+    }
     state.form.captcha = "";
   } catch (error) {
     captchaImage.value = "";
@@ -283,7 +289,6 @@ const refreshCaptcha = async () => {
 // 使用refs获取表单DOM引用
 const loginForm = ref(null);
 const password = ref(null);
-const rememberMe = ref(false);
 
 // 计算属性
 const otherQuery = computed(() => {
@@ -324,9 +329,12 @@ const handleLogin = () => {
 
   loginForm.value?.validate(async (valid) => {
     if (valid) {
-      if (!isPassword(state.form.password)) {
-        ElMessage.error("密码至少 8 位，且需包含 3 种字符类型");
+      // ★ 验证码未加载成功（captchaId / 图片缺失）时禁止提交 —— 后端已强制校验，
+      //   空验证码提交只会白挨一次失败。提示用户点击「获取」重新加载。
+      if (!captchaId.value || !captchaImage.value || !state.form.captcha) {
+        ElMessage.warning("验证码未加载，请点击「获取」重新加载后再试");
         state.loading = false;
+        if (!captchaId.value || !captchaImage.value) refreshCaptcha();
         return;
       }
 
@@ -348,10 +356,15 @@ const handleLogin = () => {
         const rawRedirect = Array.isArray(query.redirect)
           ? query.redirect[0]
           : query.redirect;
+        // ★ 校验 redirect：只接受站内路径，且不能是固定页（避免旧 redirect 把用户带回登录/错误页）
+        const fixedPaths = ["/login", "/register", "/401", "/404"];
+        const redirectPath =
+          typeof rawRedirect === "string" ? rawRedirect.split("?")[0] : "";
         const targetPath =
           typeof rawRedirect === "string" &&
-          rawRedirect &&
-          rawRedirect !== "/login"
+          rawRedirect.startsWith("/") &&
+          !rawRedirect.startsWith("//") &&
+          !fixedPaths.includes(redirectPath)
             ? rawRedirect
             : "/";
         // redirect 可能自带 query（如 /system/menu?page=2），先解析再把其他 query 合并进去
@@ -391,7 +404,7 @@ const handleLogin = () => {
           // 控制台被扩展搞挂了也不能影响流程
         }
 
-        // 界面提示：登录失败的原因由登录页统一给出（拦截器已不再为登录接口弹提示）
+        // 界面提示：登录失败的原因由登录页统一给出（拦截器已不再为登录/注册接口弹提示）
         try {
           ElMessage.error(info.reason);
         } catch {
@@ -570,7 +583,7 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
 
 .form-actions {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   margin-bottom: 20px;
   /* ★ 记住我文案改墨色 */
   color: rgba(29, 36, 54, 0.72);
@@ -973,11 +986,11 @@ const { form, rules, loading, passwordType, redirect } = toRefs(state);
     height: 44px;
   }
 
-  // 「记住我 / 忘记密码」一行放得下
+  // 「忘记密码」一行放得下
   .form-actions {
     flex-direction: row;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     width: 100%;
     margin-bottom: 16px;
     font-size: 14px;

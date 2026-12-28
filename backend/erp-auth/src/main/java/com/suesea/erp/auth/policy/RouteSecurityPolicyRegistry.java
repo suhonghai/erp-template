@@ -102,8 +102,28 @@ public class RouteSecurityPolicyRegistry {
         if (path == null) {
             return false;
         }
-        return path.startsWith("/api/");
+        // ★ 仅豁免真正不需要 CSRF 的匿名入口（登录 / 注册 / 验证码 / 密码重置 / 直接登录 /
+        //   会话引导 / 设备授权流）。其余 /api/**（包括 logout、改密码等状态变更接口）
+        //   都必须携带 X-XSRF-TOKEN 请求头。
+        for (String exempt : CSRF_EXEMPT_PATTERNS) {
+            if (pathMatcher.match(exempt, path)) {
+                return true;
+            }
+        }
+        return false;
     }
+
+    /**
+     * 匿名入口白名单（无用户会话可攻击，且部分客户端首次请求时尚无 CSRF cookie）。
+     */
+    private static final List<String> CSRF_EXEMPT_PATTERNS = List.of(
+            "/api/v1/auth/local/login",
+            "/api/v1/auth/local/register",
+            "/api/v1/auth/local/password-reset/request",
+            "/api/v1/auth/local/password-reset/confirm",
+            "/api/v1/auth/direct/login",
+            "/api/v1/auth/session/bootstrap",
+            "/api/v1/auth/device/**");
 
     /**
      * ★ 这些接口**不依赖登录上下文**，解析 session 反而有害。

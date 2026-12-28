@@ -23,11 +23,13 @@ const keepAliveMeta = (componentPath) => {
 export const constantRoutes = [
   {
     path: "/login",
+    name: "Login",
     component: () => import("@/views/login/index.vue"),
     hidden: true,
   },
   {
     path: "/register",
+    name: "Register",
     component: () => import("@/views/register/index.vue"),
     hidden: true,
   },
@@ -206,12 +208,20 @@ const router = createRouter({
   },
 });
 
+/**
+ * ★ 固定路由（常量路由）的名字白名单：
+ *   resetRouter 只能删动态注册的路由，不能把 /login /register /401 /404 删掉。
+ *   （早期只保留 name==='Login'，而 /login 当时根本没写 name，导致 /401、/404
+ *   具名路由在退出登录后被删且无法恢复。）
+ */
+const FIXED_ROUTE_NAMES = new Set(["Login", "Register", "401", "404"]);
+
 export function resetRouter() {
   // 注意：所有动态路由路由必须带有name属性，否则可能会不能完全重置干净
   try {
     router.getRoutes().forEach((route) => {
       const { name } = route;
-      if (name && name !== "Login") {
+      if (name && !FIXED_ROUTE_NAMES.has(name)) {
         router.hasRoute(name) && router.removeRoute(name);
       }
     });

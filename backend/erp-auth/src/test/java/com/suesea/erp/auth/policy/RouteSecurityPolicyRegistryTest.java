@@ -110,11 +110,33 @@ class RouteSecurityPolicyRegistryTest {
         assertTrue(matched);
     }
 
+    /**
+     * ★ CSRF 豁免的新契约：只有真正不需要 CSRF 的匿名入口才豁免，
+     *   其余 /api/**（含受保护的写接口）都必须携带 X-XSRF-TOKEN。
+     *   断言用的路径取自 RouteSecurityPolicyRegistry.CSRF_EXEMPT_PATTERNS。
+     */
     @Test
-    void shouldIgnoreCsrf_forBearerAndApiPaths() {
-        assertTrue(registry.shouldIgnoreCsrf("/api/v1/admin/users", null));
+    void shouldIgnoreCsrf_exemptsOnlyAnonymousEntryPointsAndBearerRequests() {
+        // 白名单内的匿名入口 → 豁免
+        assertTrue(registry.shouldIgnoreCsrf("/api/v1/auth/local/login", null));
+        assertTrue(registry.shouldIgnoreCsrf("/api/v1/auth/local/register", null));
+        assertTrue(registry.shouldIgnoreCsrf("/api/v1/auth/local/password-reset/request", null));
+        assertTrue(registry.shouldIgnoreCsrf("/api/v1/auth/local/password-reset/confirm", null));
+        assertTrue(registry.shouldIgnoreCsrf("/api/v1/auth/direct/login", null));
+        assertTrue(registry.shouldIgnoreCsrf("/api/v1/auth/session/bootstrap", null));
+        assertTrue(registry.shouldIgnoreCsrf("/api/v1/auth/device/code", null));
+
+        // 普通受保护接口不再被豁免 → 必须带 CSRF 头
+        assertFalse(registry.shouldIgnoreCsrf("/api/v1/admin/users", null));
+        assertFalse(registry.shouldIgnoreCsrf("/api/v1/auth/local/change-password", null));
+
+        // Bearer 认证的请求与路径无关，一律豁免
+        assertTrue(registry.shouldIgnoreCsrf("/api/v1/admin/users", "Bearer token"));
         assertTrue(registry.shouldIgnoreCsrf("/not-api", "Bearer token"));
+
+        // 非 API 路径 / 空路径 → 不豁免
         assertFalse(registry.shouldIgnoreCsrf("/ui/settings", null));
+        assertFalse(registry.shouldIgnoreCsrf(null, null));
     }
 
     @Test

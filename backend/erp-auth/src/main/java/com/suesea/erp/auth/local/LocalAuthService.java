@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -30,8 +31,6 @@ public class LocalAuthService {
 
     private static final Pattern USERNAME_PATTERN = Pattern.compile("^[A-Za-z0-9_]{3,64}$");
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
-    private static final int MAX_FAILED_ATTEMPTS = 5;
-    private static final Duration LOCK_DURATION = Duration.ofMinutes(15);
     // Precomputed BCrypt hash for "erp-local-auth-dummy". Used to blur timing
     // differences between existing and non-existing usernames during login.
     private static final String DUMMY_PASSWORD_HASH =
@@ -43,14 +42,23 @@ public class LocalAuthService {
     private final GlobalNamespaceMembershipService globalNamespaceMembershipService;
     private final PasswordPolicyValidator passwordPolicyValidator;
     private final PasswordEncoder passwordEncoder;
+    private final LocalCredentialFailureService credentialFailureService;
     private final Clock clock;
 
+    /**
+     * 全部依赖走构造器注入 —— 尤其是 {@link LocalCredentialFailureService}：
+     * 必须是容器里的代理对象，它内部的 {@code REQUIRES_NEW} 事务才会生效。
+     * 曾经在内部 {@code new} 出一个非代理实例，导致失败计数随登录事务一起回滚，
+     * 连错 5 次也锁不上号；不要再引入这种绕过代理的构造器。
+     */
+    @Autowired
     public LocalAuthService(LocalCredentialRepository credentialRepository,
                             UserAccountRepository userAccountRepository,
                             UserRoleBindingRepository userRoleBindingRepository,
                             GlobalNamespaceMembershipService globalNamespaceMembershipService,
                             PasswordPolicyValidator passwordPolicyValidator,
                             PasswordEncoder passwordEncoder,
+                            LocalCredentialFailureService credentialFailureService,
                             Clock clock) {
         this.credentialRepository = credentialRepository;
         this.userAccountRepository = userAccountRepository;
@@ -58,6 +66,7 @@ public class LocalAuthService {
         this.globalNamespaceMembershipService = globalNamespaceMembershipService;
         this.passwordPolicyValidator = passwordPolicyValidator;
         this.passwordEncoder = passwordEncoder;
+        this.credentialFailureService = credentialFailureService;
         this.clock = clock;
     }
 
@@ -126,7 +135,9 @@ public class LocalAuthService {
         ensureNotLocked(credential);
 
         if (!passwordEncoder.matches(password, credential.getPasswordHash())) {
-            handleFailedLogin(credential);
+            // ★ 必须走 REQUIRES_NEW 独立事务：本方法抛出的 AuthFlowException 会回滚当前事务，
+            //   失败计数/锁定状态若写在同一个事务里永远落不了库。
+            credentialFailureService.recordFailedAttempt(credential.getUserId(), credential);
             throw invalidCredentials();
         }
 
@@ -192,15 +203,6 @@ public class LocalAuthService {
             long minutes = Math.max(1, Duration.between(now, credential.getLockedUntil()).toMinutes());
             throw new AuthFlowException(HttpStatus.LOCKED, "error.auth.local.locked", minutes);
         }
-    }
-
-    private void handleFailedLogin(LocalCredential credential) {
-        int failedAttempts = credential.getFailedAttempts() + 1;
-        credential.setFailedAttempts(failedAttempts);
-        if (failedAttempts >= MAX_FAILED_ATTEMPTS) {
-            credential.setLockedUntil(currentTime().plus(LOCK_DURATION));
-        }
-        credentialRepository.save(credential);
     }
 
     private Instant currentTime() {

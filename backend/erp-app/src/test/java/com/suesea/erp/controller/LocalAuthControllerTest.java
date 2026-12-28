@@ -32,11 +32,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+// ★ 测试 profile 默认关闭图形验证码（application-test.yml），
+//   而这个用例类测的正是验证码分支 —— 这里显式打开。
+@TestPropertySource(properties = "erp.auth.captcha.enabled=true")
 class LocalAuthControllerTest {
 
     @Autowired

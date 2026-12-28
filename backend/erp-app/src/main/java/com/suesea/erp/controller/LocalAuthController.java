@@ -16,11 +16,14 @@ import com.suesea.erp.dto.PasswordResetConfirmRequest;
 import com.suesea.erp.dto.PasswordResetRequestDto;
 import com.suesea.erp.exception.UnauthorizedException;
 import com.suesea.erp.metrics.ErpMetrics;
+import com.suesea.erp.ratelimit.ClientIpResolver;
 import com.suesea.erp.service.CaptchaService;
+import com.suesea.erp.service.PlatformSessionInvalidationService;
 import com.suesea.erp.ratelimit.RateLimit;
 import com.suesea.erp.security.AuthFailureThrottleService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,6 +45,9 @@ public class LocalAuthController extends BaseApiController {
     private final PasswordResetService passwordResetService;
     private final CaptchaService captchaService;
     private final RbacService rbacService;
+    private final ClientIpResolver clientIpResolver;
+    private final PlatformSessionInvalidationService sessionInvalidationService;
+    private final boolean captchaEnabled;
 
     public LocalAuthController(ApiResponseFactory responseFactory,
                                LocalAuthService localAuthService,
@@ -50,7 +56,10 @@ public class LocalAuthController extends BaseApiController {
                                AuthFailureThrottleService authFailureThrottleService,
                                PasswordResetService passwordResetService,
                                CaptchaService captchaService,
-                               RbacService rbacService) {
+                               RbacService rbacService,
+                               ClientIpResolver clientIpResolver,
+                               PlatformSessionInvalidationService sessionInvalidationService,
+                               @Value("${erp.auth.captcha.enabled:true}") boolean captchaEnabled) {
         super(responseFactory);
         this.localAuthService = localAuthService;
         this.erpMetrics = erpMetrics;
@@ -59,6 +68,9 @@ public class LocalAuthController extends BaseApiController {
         this.passwordResetService = passwordResetService;
         this.captchaService = captchaService;
         this.rbacService = rbacService;
+        this.clientIpResolver = clientIpResolver;
+        this.sessionInvalidationService = sessionInvalidationService;
+        this.captchaEnabled = captchaEnabled;
     }
 
     @PostMapping("/register")
@@ -106,6 +118,8 @@ public class LocalAuthController extends BaseApiController {
             throw new UnauthorizedException("error.auth.required");
         }
         localAuthService.changePassword(principal.userId(), request.currentPassword(), request.newPassword());
+        // 改密后作废该用户的其他会话（保留当前会话）
+        sessionInvalidationService.invalidateOtherSessionsOf(principal.userId());
         return ok("response.success.updated", null);
     }
 
@@ -124,29 +138,18 @@ public class LocalAuthController extends BaseApiController {
     }
 
     /**
-     * Validates the captcha answer when the client submitted one. Both fields
-     * are optional, so a request without them skips the check entirely.
+     * Validates the captcha answer. Missing fields are rejected too — the check
+     * can only be disabled through the controlled {@code erp.auth.captcha.enabled}
+     * switch (defaults to true outside local/test profiles).
      */
     private void verifyCaptcha(LocalLoginRequest request) {
-        boolean hasId = request.captchaId() != null && !request.captchaId().isBlank();
-        boolean hasAnswer = request.captcha() != null && !request.captcha().isBlank();
-        if (!hasId && !hasAnswer) {
+        if (!captchaEnabled) {
             return;
         }
         captchaService.verify(request.captchaId(), request.captcha());
     }
 
     private String resolveClientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("X-Real-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip;
+        return clientIpResolver.resolve(request);
     }
 }

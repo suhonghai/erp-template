@@ -10,9 +10,11 @@ import com.suesea.erp.metrics.ErpMetrics;
 import com.suesea.erp.security.SensitiveLogSanitizer;
 import com.suesea.erp.storage.StorageAccessException;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -84,6 +86,72 @@ public class GlobalExceptionHandler {
             messageCode = messageCode.substring(1, messageCode.length() - 1);
         }
         return ResponseEntity.badRequest().body(apiResponseFactory.error(400, messageCode));
+    }
+
+    /**
+     * 并发「先查后存」撞上数据库唯一约束（如注册时用户名/邮箱重复）：
+     * 兜底转成 409 业务冲突，而不是 500。
+     *
+     * <p>★ 只有能确认是「唯一键冲突」且冲突列是 username / email 时才转 409；
+     * 其它完整性冲突（外键、非空约束、其它业务唯一键）一律走 500 兜底 ——
+     * 否则邮箱重复、FK 冲突都会被误报成「用户名已存在」。
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDataIntegrityViolation(DataIntegrityViolationException ex,
+                                                                          HttpServletRequest request) {
+        String messageCode = resolveIntegrityConflictCode(ex);
+        if (messageCode == null) {
+            // 认不出来的完整性冲突 → 走通用兜底（500），不误报成用户名冲突
+            return handleGlobalException(ex, request);
+        }
+        logHandledException(HttpStatus.CONFLICT, messageCode, request);
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(apiResponseFactory.error(409, messageCode));
+    }
+
+    /**
+     * 判断完整性冲突是不是「用户名/邮箱重复」，是则返回对应的消息 key，否则返回 {@code null}。
+     */
+    private String resolveIntegrityConflictCode(DataIntegrityViolationException ex) {
+        String detail = collectExceptionDetail(ex);
+        // 只认唯一键冲突：外键 / 非空 / check 约束的报错形态不一样
+        boolean uniqueViolation = detail.contains("duplicate key")
+                || detail.contains("unique constraint")
+                || detail.contains("unique index")
+                || detail.contains("unique violation")
+                || detail.contains("violates unique")
+                || detail.contains("primary key violation");
+        if (!uniqueViolation) {
+            return null;
+        }
+        if (detail.contains("username")) {
+            return "error.auth.local.username.exists";
+        }
+        if (detail.contains("email")) {
+            return "error.auth.local.email.exists";
+        }
+        // local_credential 表上的唯一冲突，只有命中 username / email 列才算「用户名/邮箱已存在」；
+        // 其余（local_credential_pkey 主键冲突等）认不出来 → 交兜底 500，别误报成用户名冲突
+        if (detail.contains("local_credential")
+                && (detail.contains("username") || detail.contains("email"))) {
+            return detail.contains("email")
+                    ? "error.auth.local.email.exists"
+                    : "error.auth.local.username.exists";
+        }
+        return null;
+    }
+
+    /** 把整条异常链的 message 拼起来（小写），供约束识别用。 */
+    private String collectExceptionDetail(Throwable ex) {
+        StringBuilder detail = new StringBuilder();
+        Throwable current = ex;
+        int depth = 0;
+        while (current != null && depth++ < 10) {
+            if (current.getMessage() != null) {
+                detail.append(current.getMessage()).append('\n');
+            }
+            current = current.getCause();
+        }
+        return detail.toString().toLowerCase(Locale.ROOT);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

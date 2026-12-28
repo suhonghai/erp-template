@@ -5,8 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 /**
  * Local login payload.
  *
- * <p>The captcha fields are optional: when both are absent the captcha check
- * is skipped so existing clients keep working.
+ * <p>The captcha fields are required unless the controlled
+ * {@code erp.auth.captcha.enabled} switch is turned off.
  */
 public record LocalLoginRequest(
     @NotBlank(message = "{validation.auth.local.username.notBlank}")

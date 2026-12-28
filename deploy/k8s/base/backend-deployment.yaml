@@ -73,6 +73,11 @@ spec:
                   name: erp-config
                   key: session-cookie-secure
 
+            # Auth
+            # ★ 生产显式开启图形验证码（挡撞库的第一道防线），别只靠应用默认值兜底
+            - name: ERP_AUTH_CAPTCHA_ENABLED
+              value: "true"
+
             # Bootstrap Admin (non-sensitive from ConfigMap)
             - name: BOOTSTRAP_ADMIN_ENABLED
               valueFrom:

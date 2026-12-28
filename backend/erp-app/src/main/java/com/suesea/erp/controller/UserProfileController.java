@@ -21,6 +21,7 @@ import com.suesea.erp.dto.UpdateProfileRequest;
 import com.suesea.erp.dto.UpdateProfileResponse;
 import com.suesea.erp.dto.UserProfileResponse;
 import com.suesea.erp.exception.UnauthorizedException;
+import com.suesea.erp.ratelimit.ClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.security.core.Authentication;
@@ -53,19 +54,22 @@ public class UserProfileController extends BaseApiController {
     private final ProfileChangeRequestRepository changeRequestRepository;
     private final PlatformSessionService platformSessionService;
     private final ProfileFieldPolicyConfig fieldPolicyConfig;
+    private final ClientIpResolver clientIpResolver;
 
     public UserProfileController(ApiResponseFactory responseFactory,
                                   UserProfileService userProfileService,
                                   UserAccountRepository userAccountRepository,
                                   ProfileChangeRequestRepository changeRequestRepository,
                                   PlatformSessionService platformSessionService,
-                                  ProfileFieldPolicyConfig fieldPolicyConfig) {
+                                  ProfileFieldPolicyConfig fieldPolicyConfig,
+                                  ClientIpResolver clientIpResolver) {
         super(responseFactory);
         this.userProfileService = userProfileService;
         this.userAccountRepository = userAccountRepository;
         this.changeRequestRepository = changeRequestRepository;
         this.platformSessionService = platformSessionService;
         this.fieldPolicyConfig = fieldPolicyConfig;
+        this.clientIpResolver = clientIpResolver;
     }
 
     /**
@@ -144,7 +148,7 @@ public class UserProfileController extends BaseApiController {
                 principal.userId(),
                 changes,
                 httpRequest.getHeader("X-Request-Id"),
-                resolveClientIp(httpRequest),
+                clientIpResolver.resolve(httpRequest),
                 httpRequest.getHeader("User-Agent")
         );
 
@@ -216,21 +220,6 @@ public class UserProfileController extends BaseApiController {
             // Malformed JSON in DB — return null rather than breaking the GET endpoint
             return null;
         }
-    }
-
-    /** Resolve client IP from proxy headers or direct connection. */
-    private String resolveClientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("X-Real-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip;
     }
 
     /** Guard — throw 401 if principal is missing. */

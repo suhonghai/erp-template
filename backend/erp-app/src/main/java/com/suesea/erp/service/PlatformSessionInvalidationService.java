@@ -65,7 +65,7 @@ public class PlatformSessionInvalidationService {
     @Autowired
     public PlatformSessionInvalidationService(ObjectProvider<SessionRepository<? extends Session>> sessionRepositoryProvider,
                                               ObjectProvider<StringRedisTemplate> redisTemplateProvider,
-                                              @Value("${spring.session.redis.namespace:spring:session}")
+                                              @Value("${spring.session.data.redis.namespace:erp:session}")
                                               String sessionNamespace) {
         this(sessionRepositoryProvider.getIfAvailable(),
                 redisTemplateProvider.getIfAvailable(),
@@ -88,7 +88,7 @@ public class PlatformSessionInvalidationService {
      */
     PlatformSessionInvalidationService() {
         // 显式转型消歧：下面还有一个 (ObjectProvider, ObjectProvider, String) 构造器
-        this((SessionRepository<? extends Session>) null, (StringRedisTemplate) null, "spring:session");
+        this((SessionRepository<? extends Session>) null, (StringRedisTemplate) null, "erp:session");
     }
 
     /**
@@ -101,6 +101,18 @@ public class PlatformSessionInvalidationService {
      * @return 实际作废的会话数
      */
     public int invalidateSessionsOf(String userId) {
+        return invalidateUserSessions(userId, true);
+    }
+
+    /**
+     * 改密码后调用：作废该用户的**其他**会话，保留当前请求正在用的会话
+     * （不销毁也不摘身份 —— 当前用户刚改完密码，应该继续停留在系统里）。
+     */
+    public int invalidateOtherSessionsOf(String userId) {
+        return invalidateUserSessions(userId, false);
+    }
+
+    private int invalidateUserSessions(String userId, boolean detachCurrent) {
         if (!StringUtils.hasText(userId) || sessionRepository == null || redisTemplate == null) {
             return 0;
         }
@@ -131,9 +143,12 @@ public class PlatformSessionInvalidationService {
                     continue;
                 }
                 if (sessionId.equals(currentSessionId)) {
-                    // 目标就是操作者自己（管理员给自己降权）：
-                    // 只摘身份，不销毁会话 —— 销毁会把本次响应顶掉。
-                    detachIdentity(currentHttpSession);
+                    if (detachCurrent) {
+                        // 目标就是操作者自己（管理员给自己降权）：
+                        // 只摘身份，不销毁会话 —— 销毁会把本次响应顶掉。
+                        detachIdentity(currentHttpSession);
+                    }
+                    // 改密码场景：当前会话原样保留
                     continue;
                 }
                 try {
@@ -143,8 +158,12 @@ public class PlatformSessionInvalidationService {
                     log.warn("作废会话失败 userId={} sessionId={}", userId, sessionId, ex);
                 }
             }
+        } catch (RuntimeException ex) {
+            // Redis 不可达时不让会话扫描异常拖垮调用方（如改密码已落库）
+            log.warn("扫描会话失败 userId={}", userId, ex);
         }
-        log.info("角色变更后处理会话 userId={} scanned={} invalidated={}", userId, scanned, invalidated);
+        log.info("处理用户会话 userId={} detachCurrent={} scanned={} invalidated={}",
+                userId, detachCurrent, scanned, invalidated);
         return invalidated;
     }
 

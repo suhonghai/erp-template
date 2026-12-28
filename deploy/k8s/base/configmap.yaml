@@ -26,8 +26,8 @@ data:
   bootstrap-admin-email: admin@example.com
 
   # Session 配置
-  # HTTP 环境设为 false，HTTPS 环境设为 true
-  session-cookie-secure: "false"
+  # ★ K8s 生产按 HTTPS 部署 —— Secure Cookie 必须为 true（与 compose 收紧后的目标一致）
+  session-cookie-secure: "true"
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

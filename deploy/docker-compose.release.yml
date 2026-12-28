@@ -59,7 +59,13 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-erp_demo}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      # ★ 生产默认 Secure（只允许 HTTPS 传输 session cookie）。
+      #   纯 HTTP 的本地/内网调试才显式设 false —— 否则浏览器收到 Secure cookie
+      #   后在 HTTP 下不回传，表现为「登录 200 但立刻被踢回登录页」。
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+      # ★ 生产默认开启图形验证码（挡撞库）。
+      #   只有本地/验证环境才显式设 false —— 见 deploy/.env。
+      ERP_AUTH_CAPTCHA_ENABLED: ${ERP_AUTH_CAPTCHA_ENABLED:-true}
       ERP_PUBLIC_BASE_URL: ${ERP_PUBLIC_BASE_URL:-}
       DEVICE_AUTH_VERIFICATION_URI: ${DEVICE_AUTH_VERIFICATION_URI:-}
       ERP_STORAGE_PROVIDER: ${ERP_STORAGE_PROVIDER:-local}

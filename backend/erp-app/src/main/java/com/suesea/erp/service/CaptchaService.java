@@ -46,6 +46,9 @@ public class CaptchaService {
     /** Fallback store used when Redis cannot be reached. */
     private final Map<String, FallbackEntry> fallbackStore = new ConcurrentHashMap<>();
 
+    /** Opportunistic cleanup kicks in once the fallback store grows past this size. */
+    private static final int FALLBACK_CLEANUP_THRESHOLD = 64;
+
     public CaptchaService(StringRedisTemplate redisTemplate) {
         this.redisTemplate = redisTemplate;
     }
@@ -91,15 +94,30 @@ public class CaptchaService {
             // Redis is unavailable — fall through to the in-memory store.
         }
         fallbackStore.put(captchaId, new FallbackEntry(code, Instant.now().plusSeconds(EXPIRES_IN_SECONDS)));
+        // Redis 不可达时过期条目不会被自动清理 → 机会式清理，避免内存无限增长
+        if (fallbackStore.size() > FALLBACK_CLEANUP_THRESHOLD) {
+            cleanupExpiredFallbackEntries();
+        }
+    }
+
+    private void cleanupExpiredFallbackEntries() {
+        Instant now = Instant.now();
+        fallbackStore.entrySet().removeIf(entry -> !entry.getValue().expiresAt().isAfter(now));
     }
 
     private String consume(String captchaId) {
         String key = KEY_PREFIX + captchaId;
         try {
-            String value = redisTemplate.opsForValue().get(key);
+            // GETDEL（Redis 6.2+，项目要求 Redis 7）：读取与删除原子完成，防并发重复消费
+            String value = redisTemplate.opsForValue().getAndDelete(key);
             if (value != null) {
-                redisTemplate.delete(key);
                 return value;
+            }
+            // 兼容 getAndDelete 不可用（旧 Redis / 测试 mock）的情况：键未被删除时才回退 get+delete
+            String legacy = redisTemplate.opsForValue().get(key);
+            if (legacy != null) {
+                redisTemplate.delete(key);
+                return legacy;
             }
         } catch (RuntimeException ignored) {
             // Redis is unavailable — fall through to the in-memory store.

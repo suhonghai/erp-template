@@ -42,7 +42,7 @@
 
           <el-form-item prop="password">
             <el-input
-              v-model.trim="form.password"
+              v-model="form.password"
               placeholder="设置密码"
               type="password"
             >
@@ -60,7 +60,8 @@
           <el-button
             class="register-btn"
             type="primary"
-            :disabled="!agreeTerms"
+            :loading="submitting"
+            :disabled="!agreeTerms || submitting"
             @click.native.prevent="handleReister"
           >
             立即注册
@@ -96,6 +97,7 @@ import {
 } from "vue";
 import { isPassword } from "@/utils/validate";
 import { register } from "@/api/user";
+import { getLoginFailure, clearLoginFailure } from "@/utils/request";
 import { ElMessage } from "element-plus";
 import { User, Message, Lock } from "@element-plus/icons-vue";
 import { useRouter } from "vue-router";
@@ -103,9 +105,25 @@ import { useRouter } from "vue-router";
 import { mountIridescentSilk } from "@/utils/iridescentSilk";
 import { mountLiquidFluid } from "@/utils/liquidFluid";
 
-/** 把 error 收敛成纯字符串，避免把循环引用对象交给 console/Devtools */
+/**
+ * ★ 把 error 收敛成纯字符串，绝不把「请求异常拦截:{...}」原始 JSON 展示给用户。
+ *   优先取拦截器记下的失败原因快照（后端权威 msg），再尝试从错误对象 / 字符串里提取 msg。
+ */
 const safeErrorText = (error) => {
-  if (typeof error === "string") return error;
+  const failure = getLoginFailure();
+  if (failure.msg) return failure.msg;
+  if (typeof error === "string") {
+    const jsonStart = error.indexOf("{");
+    if (jsonStart >= 0) {
+      try {
+        const parsed = JSON.parse(error.slice(jsonStart));
+        if (parsed && parsed.msg) return String(parsed.msg);
+      } catch {
+        // 不是 JSON，按普通字符串处理
+      }
+    }
+    return error;
+  }
   const data = error?.response?.data;
   if (data?.msg) return String(data.msg);
   if (error?.message) return String(error.message);
@@ -154,9 +172,11 @@ const state = reactive({
       { required: true, trigger: "blur", message: "请输入密码" },
       {
         validator: (rule, value, callback) => {
-          // ★ 规则与后端 PasswordPolicyValidator 一致：≥8 位 + ≥3 种字符类型
+          // ★ 规则与后端 PasswordPolicyValidator 一致：8~128 位 + ≥3 种字符类型
           if (!value || value.length < 8) {
             callback(new Error("密码至少需要 8 位"));
+          } else if (value.length > 128) {
+            callback(new Error("密码不能超过 128 位"));
           } else if (!isPassword(value)) {
             callback(new Error("密码需包含数字、大小写字母、符号中的至少 3 种"));
           } else {
@@ -171,27 +191,38 @@ const state = reactive({
 
 const registerForm = ref(null);
 const agreeTerms = ref(false);
+const submitting = ref(false);
 const router = useRouter();
 
 // 处理注册
 const handleReister = () => {
-  registerForm.value?.validate(async (valid) => {
-    if (valid) {
-      const param = {
-        username: state.form.username,
-        password: state.form.password,
-        email: state.form.email,
-      };
-      try {
-        const { msg } = await register(param);
-        ElMessage.success(msg || "注册成功");
-        // 注册成功后跳转到登录页
-        setTimeout(() => {
-          router.push("/login");
-        }, 1500);
-      } catch (error) {
-        ElMessage.error(safeErrorText(error));
-      }
+  // ★ 同步防重锁：validate 是异步的，必须在最前面置位，连点只提交一次
+  if (submitting.value) return;
+  if (!registerForm.value) return;
+  submitting.value = true;
+  registerForm.value.validate(async (valid) => {
+    if (!valid) {
+      submitting.value = false;
+      return;
+    }
+    const param = {
+      username: state.form.username,
+      password: state.form.password,
+      email: state.form.email,
+    };
+    try {
+      // ★ 清掉上一次失败原因，避免串味
+      clearLoginFailure();
+      const { msg } = await register(param);
+      ElMessage.success(msg || "注册成功");
+      // 注册成功后跳转到登录页（保持 submitting 锁住，避免重复提交）
+      setTimeout(() => {
+        router.push("/login");
+      }, 1500);
+    } catch (error) {
+      // 拦截器已不再为注册接口弹全局提示，这里统一弹一次（用后端 msg，不展示原始 JSON）
+      ElMessage.error(safeErrorText(error));
+      submitting.value = false;
     }
   });
 };

@@ -109,10 +109,12 @@ router.beforeEach(async (to, from) => {
       if (progressBar) ErpProgress.done();
       return { path: "/" };
     } else {
-      const hasPermissions =
-        userStore.permissions && userStore.permissions.length > 0;
-      if (hasPermissions) {
-        // 权限已就绪 → 放行（next()）
+      // ★ 用 loaded 标志（而不是 permissions.length > 0）判断是否已初始化：
+      //   新注册用户的 permissions 可能为空数组（[] 为真值但 length>0 恒假），
+      //   用权限数量判断会导致每次导航重复请求 /auth/me、/auth/menu 并重复 addRoute。
+      const hasLoaded = Boolean(userStore.loaded);
+      if (hasLoaded) {
+        // 权限/动态路由已就绪 → 放行（next()）
         return true;
       } else {
         try {
@@ -130,7 +132,7 @@ router.beforeEach(async (to, from) => {
               //   直接清登录态 + 回登录页（不能 throw —— 抛出去会被下面的 catch 接住再弹一次）。
               userStore.resetAccessToken();
               if (progressBar) ErpProgress.done();
-              return `/login?redirect=${to.path}`;
+              return `/login?redirect=${encodeURIComponent(to.fullPath)}`;
             }
           }
 
@@ -166,6 +168,9 @@ router.beforeEach(async (to, from) => {
             router.addRoute(item);
           });
 
+          // ★ 动态路由已注册 → 标记初始化完成，后续导航不再重复拉取/注册
+          userStore.setLoaded(true);
+
           // 确保路由添加完成后，跳转到目标页面
           // ★ 这里必须是 return（而不是 next）—— 动态路由是运行时 addRoute 加进去的，
           //   目标路径在守卫执行前还没注册，return 会让 vue-router 重新解析一次，
@@ -185,7 +190,7 @@ router.beforeEach(async (to, from) => {
           }
           userStore.resetAccessToken();
           if (progressBar) ErpProgress.done();
-          return `/login?redirect=${to.path}`;
+          return `/login?redirect=${encodeURIComponent(to.fullPath)}`;
         }
       }
     }
@@ -214,7 +219,9 @@ router.beforeEach(async (to, from) => {
 
     if (progressBar) ErpProgress.done();
     if (pass) return true;
-    return recordRoute ? `/login?redirect=${to.path}` : "/login";
+    return recordRoute
+      ? `/login?redirect=${encodeURIComponent(to.fullPath)}`
+      : "/login";
   }
 });
 

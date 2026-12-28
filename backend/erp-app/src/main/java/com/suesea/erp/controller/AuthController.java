@@ -20,6 +20,7 @@ import com.suesea.erp.auth.exception.AuthFlowException;
 import com.suesea.erp.service.AuthMethodCatalog;
 import com.suesea.erp.service.DirectAuthService;
 import com.suesea.erp.service.SessionBootstrapService;
+import com.suesea.erp.ratelimit.ClientIpResolver;
 import com.suesea.erp.ratelimit.RateLimit;
 import com.suesea.erp.security.AuthFailureThrottleService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -58,6 +59,7 @@ public class AuthController extends BaseApiController {
     private final PlatformSessionService platformSessionService;
     private final UserAccountRepository userAccountRepository;
     private final RbacService rbacService;
+    private final ClientIpResolver clientIpResolver;
 
     public AuthController(ApiResponseFactory responseFactory,
                           AuthMethodCatalog authMethodCatalog,
@@ -67,7 +69,8 @@ public class AuthController extends BaseApiController {
                           UserRoleBindingRepository userRoleBindingRepository,
                           PlatformSessionService platformSessionService,
                           UserAccountRepository userAccountRepository,
-                          RbacService rbacService) {
+                          RbacService rbacService,
+                          ClientIpResolver clientIpResolver) {
         super(responseFactory);
         this.authMethodCatalog = authMethodCatalog;
         this.sessionBootstrapService = sessionBootstrapService;
@@ -77,6 +80,7 @@ public class AuthController extends BaseApiController {
         this.platformSessionService = platformSessionService;
         this.userAccountRepository = userAccountRepository;
         this.rbacService = rbacService;
+        this.clientIpResolver = clientIpResolver;
     }
 
     /**
@@ -188,17 +192,7 @@ public class AuthController extends BaseApiController {
     }
 
     private String resolveClientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("X-Real-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip;
+        return clientIpResolver.resolve(request);
     }
 
 }

@@ -50,13 +50,11 @@
 
 <script setup>
 import { computed, ref } from "vue";
-import { useRouter, useRoute } from "vue-router";
+import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import { recordRoute } from "@/config";
 // ★ 用 Pinia
 import { useUserStore } from "@/stores/user";
 import { useSettingsStore } from "@/stores/settings";
-import { resetRouter } from "@/router";
 import {
   ArrowDown,
   User,
@@ -72,7 +70,6 @@ defineOptions({
 const userStore = useUserStore();
 const settingsStore = useSettingsStore();
 const router = useRouter();
-const route = useRoute();
 
 // 浮层实例（选中菜单项后主动收起）
 const popoverRef = ref(null);
@@ -153,9 +150,9 @@ const logout = async () => {
   const logoutTask = userStore.logout().catch(() => {
     /* 后端登出失败无所谓，本地登录态已经清了 */
   });
-  resetRouter();
-  const target = recordRoute ? `/login?redirect=${route.fullPath}` : "/login";
-  router.push(target);
+  // ★ 主动退出不携带 redirect：避免换号登录时把上一用户的页面带给下一用户，
+  //   落到新账号无权访问的路径变成 404。resetRouter 已由 userStore.logout() 调用。
+  router.push("/login");
   await logoutTask;
 };
 </script>

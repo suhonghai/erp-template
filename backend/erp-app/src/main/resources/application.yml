@@ -10,7 +10,8 @@ server:
       timeout: ${SERVER_SERVLET_SESSION_TIMEOUT:8h}
       cookie:
         http-only: true
-        secure: ${SESSION_COOKIE_SECURE:false}
+        # 生产默认 Secure；本地 http 开发在 application-local.yml 里覆盖为 false
+        secure: ${SESSION_COOKIE_SECURE:true}
         same-site: lax
 
 spring:
@@ -46,9 +47,9 @@ spring:
       port: ${SPRING_DATA_REDIS_PORT:${REDIS_PORT:6379}}
       password: ${SPRING_DATA_REDIS_PASSWORD:${REDIS_PASSWORD:}}
   session:
-    store-type: redis
-    redis:
-      namespace: ${SESSION_REDIS_NAMESPACE:erp:session}
+    data:
+      redis:
+        namespace: ${SESSION_REDIS_NAMESPACE:erp:session}
   security:
     oauth2:
       client:
@@ -97,6 +98,9 @@ spring:
 
 erp:
   auth:
+    captcha:
+      # 登录强制校验图形验证码；仅本地开发/测试可显式关闭（生产保持 true）
+      enabled: ${ERP_AUTH_CAPTCHA_ENABLED:true}
     mock:
       enabled: ${ERP_AUTH_MOCK_ENABLED:false}
     direct:
@@ -139,6 +143,10 @@ erp:
       candidate-multiplier: 8
       max-candidates: 120
   ratelimit:
+    # ★ 只有来自受信代理的转发头才采信 —— 否则 X-Forwarded-For 可被客户端伪造，
+    #   直接绕过登录限流 / 频率限制。取值：逗号分隔的 IP 或 CIDR。
+    #   生产若部署在 nginx / LB 之后，把代理网段加进来（如 10.0.0.0/8）。
+    trusted-proxies: "${ERP_RATELIMIT_TRUSTED_PROXIES:127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}"
     download:
       anonymous-cookie-name: ${ERP_DOWNLOAD_ANON_COOKIE_NAME:erp_anon_dl}
       anonymous-cookie-max-age: ${ERP_DOWNLOAD_ANON_COOKIE_MAX_AGE:P30D}

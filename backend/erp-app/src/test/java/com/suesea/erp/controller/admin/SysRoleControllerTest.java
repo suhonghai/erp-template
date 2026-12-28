@@ -27,6 +27,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -102,6 +103,7 @@ class SysRoleControllerTest {
 
         mockMvc.perform(put("/api/v1/admin/roles/1/permissions")
                         .with(authentication(adminAuth("USER_ADMIN")))
+                        .with(csrf())
                         .contentType("application/json")
                         .content("{\"permissions\":[\"system:user:list\"]}"))
                 .andExpect(status().isOk())

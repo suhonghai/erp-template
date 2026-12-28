@@ -1,4 +1,4 @@
-import request from "@/utils/request";
+import request, { ensureCsrfCookie } from "@/utils/request";
 import type { ApiResponse } from "@/types/api";
 
 /**
@@ -10,6 +10,7 @@ import type { ApiResponse } from "@/types/api";
 
 /** 本地账号登录 —— POST /api/v1/auth/local/login */
 export async function login(data: Record<string, any>): Promise<ApiResponse<any>> {
+  await ensureCsrfCookie();
   return request({
     url: "/v1/auth/local/login",
     method: "post",
@@ -37,7 +38,8 @@ export function getCaptcha(): Promise<ApiResponse<any>> {
 }
 
 /** 登出 —— POST /api/v1/auth/logout（Spring Security 的 logoutUrl） */
-export function logout(): Promise<ApiResponse<any>> {
+export async function logout(): Promise<ApiResponse<any>> {
+  await ensureCsrfCookie();
   return request({
     url: "/v1/auth/logout",
     method: "post",
@@ -45,7 +47,8 @@ export function logout(): Promise<ApiResponse<any>> {
 }
 
 /** 本地账号注册 —— POST /api/v1/auth/local/register */
-export function register(data: Record<string, any>): Promise<ApiResponse<any>> {
+export async function register(data: Record<string, any>): Promise<ApiResponse<any>> {
+  await ensureCsrfCookie();
   return request({
     url: "/v1/auth/local/register",
     method: "post",

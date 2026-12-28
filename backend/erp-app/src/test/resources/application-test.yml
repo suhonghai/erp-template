@@ -1,6 +1,4 @@
 spring:
-  session:
-    store-type: none
   main:
     allow-bean-definition-overriding: true
     banner-mode: "off"
@@ -44,6 +42,10 @@ spring:
 erp:
   auth:
     enforce-active-user-check: false
+    captcha:
+      # ★ 测试环境显式关闭图形验证码：主配置（application.yml）默认是开启的，
+      #   不显式关掉的话，走真实登录链路的用例会直接被验证码 400 挡掉。
+      enabled: false
   access-policy:
     mode: OPEN
 

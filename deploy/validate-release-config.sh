@@ -110,6 +110,7 @@ validate_boolean SESSION_COOKIE_SECURE
 validate_boolean ERP_BOOTSTRAP_ADMIN_ENABLED
 validate_boolean ERP_STORAGE_S3_FORCE_PATH_STYLE
 validate_boolean ERP_STORAGE_S3_AUTO_CREATE_BUCKET
+validate_boolean ERP_AUTH_CAPTCHA_ENABLED
 
 validate_port POSTGRES_PORT
 validate_port REDIS_PORT
@@ -175,6 +176,12 @@ fi
 
 if [ "${SESSION_COOKIE_SECURE:-true}" != "true" ]; then
   warn "SESSION_COOKIE_SECURE is not true; only acceptable behind plain HTTP during temporary local verification"
+fi
+
+# ★ 图形验证码是挡撞库的第一道防线，生产必须开着；
+#   只有本地 HTTP 调试才允许关 —— 那条路不走这个发布校验。
+if [ "${ERP_AUTH_CAPTCHA_ENABLED:-true}" != "true" ]; then
+  error "ERP_AUTH_CAPTCHA_ENABLED must be true in production"
 fi
 
 if [ "${POSTGRES_BIND_ADDRESS:-127.0.0.1}" != "127.0.0.1" ]; then

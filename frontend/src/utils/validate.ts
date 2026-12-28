@@ -15,17 +15,23 @@ export function isExternal(path: string): boolean {
 /**
  * 判断密码是否符合后端的密码策略。
  *
- * ★ 与后端 `PasswordPolicyValidator` 保持一致：**至少 8 位 + 至少 3 种字符类型**
- *   （数字 / 小写字母 / 大写字母 / 符号）。
- *   判 6 位会让前端放行、后端拒绝 —— 用户点了才知道密码不合规，
- *   还伴随 3 次无意义重试。
+ * ★ 与后端 `PasswordPolicyValidator` 逐字对齐：
+ *   - 长度 8 ~ 128（Java String.length = JS string.length，均按 UTF-16 计）
+ *   - 至少 3 种字符类型：小写字母 / 大写字母 / 数字 / 非字母数字（符号）
+ *   - 字符分类用 Unicode 属性（Java 的 Character.isLowerCase/isUpperCase/isDigit/isLetterOrDigit）：
+ *     中文等 Unicode 字母**不算符号**（是字母，但不属于大小写/数字/符号任何一类），
+ *     与后端「`!Character.isLetterOrDigit` 才算符号」保持一致。
  */
 export function isPassword(str: string): boolean {
-  if (!str || str.length < 8) return false;
-  const types = [/[0-9]/, /[a-z]/, /[A-Z]/, /[^0-9a-zA-Z]/].filter((re) =>
-    re.test(str)
-  ).length;
-  return types >= 3;
+  if (typeof str !== "string" || str.length < 8 || str.length > 128) return false;
+  const types = [
+    /\p{Ll}/u, // 小写字母（Character.isLowerCase）
+    /\p{Lu}/u, // 大写字母（Character.isUpperCase）
+    /\p{Nd}/u, // 数字（Character.isDigit）
+  ].filter((re) => re.test(str)).length;
+  // 非字母数字字符才算符号；逐字符判断（surrogate pair 也不误判）
+  const hasSymbol = Array.from(str).some((ch) => !/[\p{L}\p{Nd}]/u.test(ch));
+  return types + (hasSymbol ? 1 : 0) >= 3;
 }
 
 /**

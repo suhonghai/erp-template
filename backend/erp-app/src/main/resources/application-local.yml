@@ -1,3 +1,10 @@
+server:
+  servlet:
+    session:
+      cookie:
+        # 本地开发走 http://localhost，脚本/curl 不一定接受 Secure cookie
+        secure: ${SESSION_COOKIE_SECURE:false}
+
 spring:
   jpa:
     hibernate:
@@ -13,8 +20,6 @@ spring:
     redis:
       host: localhost
       port: 6379
-  session:
-    store-type: redis
   security:
     oauth2:
       client:
@@ -25,6 +30,9 @@ spring:
 
 erp:
   auth:
+    captcha:
+      # 本地开发脚本 / mobile-check 直接调登录接口；可用 ERP_AUTH_CAPTCHA_ENABLED=true 打开
+      enabled: ${ERP_AUTH_CAPTCHA_ENABLED:false}
     mock:
       enabled: true
   notification:

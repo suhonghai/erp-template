@@ -55,6 +55,8 @@ class LocalAuthServiceTest {
 
     @BeforeEach
     void setUp() {
+        // 失败计数服务改为「外部注入」：生产环境注入的是 Spring 代理对象
+        // （REQUIRES_NEW 只有走代理才生效）；单元测试里注入裸实例即可。
         service = new LocalAuthService(
             credentialRepository,
             userAccountRepository,
@@ -62,6 +64,7 @@ class LocalAuthServiceTest {
             globalNamespaceMembershipService,
             new PasswordPolicyValidator(),
             passwordEncoder,
+            new LocalCredentialFailureService(credentialRepository, CLOCK),
             CLOCK
         );
     }

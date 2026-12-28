@@ -10,6 +10,7 @@ import com.suesea.erp.domain.user.UserAccount;
 import com.suesea.erp.domain.user.UserAccountRepository;
 import com.suesea.erp.domain.user.UserProfileService;
 import com.suesea.erp.dto.ApiResponseFactory;
+import com.suesea.erp.ratelimit.ClientIpResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -64,7 +65,8 @@ class UserProfileControllerUnitTest {
                 userAccountRepository,
                 changeRequestRepository,
                 platformSessionService,
-                fieldPolicyConfig
+                fieldPolicyConfig,
+                new ClientIpResolver("127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16")
         );
         given(fieldPolicyConfig.fieldPolicies()).willReturn(Map.of(
                 "displayName", new ProfileFieldPolicyConfig.FieldPolicy(true, false),

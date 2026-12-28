@@ -105,6 +105,14 @@ run_api() {
     return
   fi
 
+  # ★ 图形验证码在生产是必须开着的 —— 本地冒烟环境要在 deploy/.env 里显式关掉，
+  #   否则登录接口直接返回 400（下面那行提示会指出来源）。
+  local captcha_env
+  captcha_env=$(grep -E '^ERP_AUTH_CAPTCHA_ENABLED' "$ROOT/deploy/.env" 2>/dev/null | cut -d= -f2 | tr -d "[:space:]'\"")
+  if [ -n "$captcha_env" ] && [ "$captcha_env" != "false" ]; then
+    skip "deploy/.env 的 ERP_AUTH_CAPTCHA_ENABLED=$captcha_env —— 登录可能会被验证码 400 挡掉"
+  fi
+
   local cookie=/tmp/erp-verify-cookie
   rm -f "$cookie"
   local code
@@ -112,7 +120,12 @@ run_api() {
     -X POST "$BASE_URL/api/v1/auth/local/login" \
     -H 'Content-Type: application/json' \
     -d "{\"username\":\"$user\",\"password\":\"$pass\"}")
-  if [ "$code" = "200" ]; then ok "登录 200"; else bad "登录返回 $code"; return; fi
+  if [ "$code" = "200" ]; then ok "登录 200"; else bad "登录返回 $code（若已启用图形验证码，请在 deploy/.env 里设 ERP_AUTH_CAPTCHA_ENABLED=false 后重启后端）"; return; fi
+
+  # CSRF 双提交：首次 GET /auth/me 会写回 XSRF-TOKEN cookie；后续非安全方法要带 X-XSRF-TOKEN 头
+  curl -s -b "$cookie" -c "$cookie" -o /dev/null "$BASE_URL/api/v1/auth/me" || true
+  local xsrf
+  xsrf=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$cookie" | tail -1)
 
   # 登录响应里必须带权限码（前端页面/按钮鉴权依赖它）
   local perm_count
@@ -172,7 +185,7 @@ except Exception:
   # 附件上传 → 下载
   echo "erp verify $(date +%s)" > /tmp/erp-verify.txt
   local att_id
-  att_id=$(curl -s -b "$cookie" -F "file=@/tmp/erp-verify.txt;type=text/plain" \
+  att_id=$(curl -s -b "$cookie" -H "X-XSRF-TOKEN: $xsrf" -F "file=@/tmp/erp-verify.txt;type=text/plain" \
     "$BASE_URL/api/v1/attachments" | python3 -c "
 import json,sys
 try:
