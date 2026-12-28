@@ -197,6 +197,20 @@ export const useUserStore = defineStore('user', {
     },
 
     /**
+     * 写入登录态标记（新会话）。
+     * 后端不返回 token：登录 / 注册成功即代表 SESSION cookie 已经建立，
+     * 前端只要一个「已登录」标记 + 复位会话过期标志 + 让路由与权限重新加载一次。
+     */
+    enterSession() {
+      this.setAccessToken(SESSION_TOKEN)
+      // ★ 复位「会话过期」标志位：上一次会话过期时置过位，
+      //   不复位的话下一次会话过期就不会再弹提示、也不会跳登录页了。
+      this.relogining = false
+      // ★ 新会话：路由/权限需要重新加载一次
+      this.loaded = false
+    },
+
+    /**
      * 登录：成功后写入登录态标记并给出欢迎提示。
      * @returns 恒为 true；接口异常时抛错
      */
@@ -206,13 +220,7 @@ export const useUserStore = defineStore('user', {
         ElMessage.error('登录接口异常，未正确返回用户信息')
         throw new Error('登录接口异常')
       }
-      // 后端不返回 token：登录成功即代表 SESSION cookie 已经建立
-      this.setAccessToken(SESSION_TOKEN)
-      // ★ 复位「会话过期」标志位：上一次会话过期时置过位，
-      //   不复位的话下一次会话过期就不会再弹提示、也不会跳登录页了。
-      this.relogining = false
-      // ★ 新会话：路由/权限需要重新加载一次
-      this.loaded = false
+      this.enterSession()
       const hour = new Date().getHours()
       const thisTime =
         hour < 8

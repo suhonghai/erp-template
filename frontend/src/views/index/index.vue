@@ -38,13 +38,13 @@
     </section>
 
     <!-- ============ 快捷入口 ============ -->
-    <el-card shadow="never" class="section-card erp-glass-card">
+    <el-card v-if="visibleShortcuts.length" shadow="never" class="section-card erp-glass-card">
       <template #header>
         <span class="section-title">快捷入口</span>
       </template>
       <el-row :gutter="16">
         <el-col
-          v-for="item in shortcuts"
+          v-for="item in visibleShortcuts"
           :key="item.path"
           :xs="12"
           :sm="8"
@@ -231,10 +231,17 @@ async function checkHealth() {
 
 /* ---------------------------------------------------------------- 快捷入口 */
 const shortcuts = [
-  { name: '用户管理', desc: '账号与角色', path: '/system/user', icon: User },
-  { name: '角色权限', desc: '角色与菜单分配', path: '/system/role', icon: Key },
-  { name: '菜单管理', desc: '侧边栏菜单配置', path: '/system/menu', icon: List },
+  { name: '用户管理', desc: '账号与角色', path: '/system/user', icon: User, permission: 'system:user:list' },
+  { name: '角色权限', desc: '角色与菜单分配', path: '/system/role', icon: Key, permission: 'system:role:list' },
+  { name: '菜单管理', desc: '侧边栏菜单配置', path: '/system/menu', icon: List, permission: 'system:menu:list' },
 ]
+
+// ★ 快捷入口必须跟侧边栏用同一套权限口径：侧边栏按 sys_menu.permission_code 过滤，
+//   这里写死不过滤就会出现「侧边栏没有这个菜单、首页却有入口」且点进去 403 的割裂。
+//   权限码与 V2 种子里 sys_menu 的 permission_code 一一对应。
+const visibleShortcuts = computed(() =>
+  shortcuts.filter((item) => !item.permission || userStore.hasPermission(item.permission))
+)
 
 function go(item: { name: string; path: string }) {
   router.push(item.path).catch(() => {

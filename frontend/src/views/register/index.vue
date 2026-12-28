@@ -97,6 +97,7 @@ import {
 } from "vue";
 import { isPassword } from "@/utils/validate";
 import { register } from "@/api/user";
+import { useUserStore } from "@/stores/user";
 import { getLoginFailure, clearLoginFailure } from "@/utils/request";
 import { ElMessage } from "element-plus";
 import { User, Message, Lock } from "@element-plus/icons-vue";
@@ -193,6 +194,7 @@ const registerForm = ref(null);
 const agreeTerms = ref(false);
 const submitting = ref(false);
 const router = useRouter();
+const userStore = useUserStore();
 
 // 处理注册
 const handleReister = () => {
@@ -215,10 +217,11 @@ const handleReister = () => {
       clearLoginFailure();
       const { msg } = await register(param);
       ElMessage.success(msg || "注册成功");
-      // 注册成功后跳转到登录页（保持 submitting 锁住，避免重复提交）
-      setTimeout(() => {
-        router.push("/login");
-      }, 1500);
+      // ★ 注册即登录：后端 register 接口已经建立好 SESSION（establishSession），
+      //   所以这里不用再跳登录页 —— 写入登录态标记后直接进主页，
+      //   菜单与动态路由由路由守卫在 loaded=false 时统一加载。
+      userStore.enterSession();
+      router.replace("/");
     } catch (error) {
       // 拦截器已不再为注册接口弹全局提示，这里统一弹一次（用后端 msg，不展示原始 JSON）
       ElMessage.error(safeErrorText(error));
