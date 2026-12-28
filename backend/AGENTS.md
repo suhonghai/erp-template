@@ -66,7 +66,7 @@ backend/
 │           ├── application.yml     主配置（端口/PG/Redis/会话/存储/搜索/限流）
 │           ├── application-local.yml
 │           ├── messages.properties / messages_zh.properties   国际化文案
-│           └── db/migration/       ★ Flyway 迁移（V1 基线 + V2 种子 + V3 首页合并，见硬约束 1）
+│           └── db/migration/       ★ Flyway 迁移（V1 基线 + V2 种子 + V3 首页合并 + V4 唯一约束 + V5 凭证唯一约束，见硬约束 1）
 ├── erp-domain/             领域层：实体 + 状态枚举 + **仓储端口接口** + 领域服务
 ├── erp-auth/               认证授权：local / oauth / device / session / rbac / policy / token
 ├── erp-infra/              基础设施：jpa（端口实现）+ http（WebClient 封装，Boot 4 用 spring-boot-starter-webclient）
@@ -133,7 +133,7 @@ erp-storage ───→ （无内部依赖，只依赖 AWS SDK / snakeyaml）
 （`Validate failed: Migrations have failed validation`）。
 要补充说明就**新增一个迁移**，不要动老文件。
 > 仓库里已有前车之鉴：曾因直接修改已执行迁移（包括注释）导致校验失败、服务起不来。
-> 当前迁移已 squash 成 V1/V2/V3，规则同样适用于这三份文件。
+> 当前迁移共 V1/V2/V3/V4/V5 五份文件，规则同样适用于它们。
 
 ### 2. 迁移版本号必须**连续**，不能跳号
 ★ **内容一个字都不能改** —— 改任何字节（含注释）→ checksum mismatch → **服务起不来**。
@@ -149,10 +149,10 @@ cd backend && ./mvnw -pl erp-app flyway:repair \
 ```
 ★ 改完还要 **`mvn clean`** —— `target/classes` 里留着旧文件副本会让 Flyway 报
 `Found more than one migration with version N`。
-当前是 **V1…V3**，共 3 个文件（`V1__baseline.sql` + `V2__seed_data.sql` + `V3__merge_home_menu.sql`）。
+当前是 **V1…V5**，共 5 个文件（`V1__baseline.sql` + `V2__seed_data.sql` + `V3__merge_home_menu.sql` + `V4__unique_username_email.sql` + `V5__unique_local_credential_user_id.sql`）。
 `FlywayMigrationGuardrailTest` 会检查：版本唯一、版本连续、文件名符合 `V<数字>__<描述>.sql`
 （**不允许** `R__` 重复迁移、不允许小写 `v`）。
-新增迁移 → 用 **V4**，同时要保证前面没有空洞。
+新增迁移 → 用 **V6**，同时要保证前面没有空洞。
 
 ### 3. domain 端口接口的 `save` 返回类型**不能写 `void`**
 底层是 `JpaRepository`，签名是 `<S extends T> S save(S entity)`。
@@ -305,10 +305,12 @@ cd backend && ./mvnw -pl erp-app -am -Ppitest test
 10. **`erp-search` 只是骨架**：`SearchQueryService` / `SearchRebuildService` **没有实现类**，
     也没有任何 Controller 提供搜索端点（注册表里的 `/api/v1/search` 是历史残留）。
     需要搜索能力要自己实现端口 + 建端点。
-11. **当前迁移共三个文件**：`V1__baseline.sql`（当前 schema 的完整快照）
+11. **当前迁移共五个文件**：`V1__baseline.sql`（当前 schema 的完整快照）
     + `V2__seed_data.sql`（菜单 / 权限 / 角色 / 内置账号 / 命名空间）
-    + `V3__merge_home_menu.sql`（合并重复的首页菜单）。
-    后续新增业务表从 **V4** 开始写增量迁移。
+    + `V3__merge_home_menu.sql`（合并重复的首页菜单）
+    + `V4__unique_username_email.sql`（username / email 唯一约束）
+    + `V5__unique_local_credential_user_id.sql`（凭证 user_id 唯一约束）。
+    后续新增业务表从 **V6** 开始写增量迁移。
     ★ **已有部署不能直接升级到这套迁移** —— 它的 flyway_schema_history 里记着
     另一套版本链的 checksum，与本基线对不上，Flyway 会拒绝启动。
     已有部署请继续用原有的迁移；新部署从基线开始。

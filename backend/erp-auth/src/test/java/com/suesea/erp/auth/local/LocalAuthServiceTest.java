@@ -250,4 +250,26 @@ class LocalAuthServiceTest {
             .isInstanceOf(AuthFlowException.class)
             .hasMessageContaining("validation.auth.local.email.notBlank");
     }
+
+    @Test
+    void register_withDuplicateUsername_returnsConflict() {
+        given(credentialRepository.existsByUsernameIgnoreCase("alice")).willReturn(true);
+
+        assertThatThrownBy(() -> service.register("Alice", "Abcd123!", "alice@example.com"))
+            .isInstanceOf(AuthFlowException.class)
+            .extracting("status")
+            .isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void register_withDuplicateEmail_returnsConflict() {
+        given(credentialRepository.existsByUsernameIgnoreCase("alice")).willReturn(false);
+        given(userAccountRepository.findByEmailIgnoreCase("alice@example.com"))
+            .willReturn(Optional.of(new UserAccount("usr_1", "alice", "alice@example.com", null)));
+
+        assertThatThrownBy(() -> service.register("Alice", "Abcd123!", "alice@example.com"))
+            .isInstanceOf(AuthFlowException.class)
+            .extracting("status")
+            .isEqualTo(HttpStatus.CONFLICT);
+    }
 }

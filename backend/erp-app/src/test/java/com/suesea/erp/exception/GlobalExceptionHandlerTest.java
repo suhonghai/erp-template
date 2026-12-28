@@ -18,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.support.StaticMessageSource;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -106,5 +107,39 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().code()).isEqualTo(404);
+    }
+
+    @Test
+    void handleDataIntegrityViolation_shouldReturn409ForDuplicateUsernameConstraint() {
+        // Postgres 撞唯一索引时的原始报错形态（V4 建的 local_credential_username_key）
+        DataIntegrityViolationException ex = new DataIntegrityViolationException(
+            "could not execute statement [ERROR: duplicate key value violates unique constraint \"local_credential_username_key\"\n"
+                + "DETAIL:  Key (upper(username::text))=(alice) already exists.\n"
+                + "insert into local_credential (user_id,username,password_hash,failed_attempts,created_at,updated_at) values (?,?,?,?,?,?)]"
+        );
+
+        ResponseEntity<ApiResponse<Void>> response = handler.handleDataIntegrityViolation(ex, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().code()).isEqualTo(409);
+        assertThat(response.getBody().msg()).isEqualTo("error.auth.local.username.exists");
+    }
+
+    @Test
+    void handleDataIntegrityViolation_shouldReturn409ForDuplicateEmailConstraint() {
+        // Postgres 撞唯一索引时的原始报错形态（V4 建的 user_account_email_key）
+        DataIntegrityViolationException ex = new DataIntegrityViolationException(
+            "could not execute statement [ERROR: duplicate key value violates unique constraint \"user_account_email_key\"\n"
+                + "DETAIL:  Key (upper(email::text))=(alice@example.com) already exists.\n"
+                + "insert into user_account (id,display_name,email,avatar_url,status,created_at,updated_at,system_account) values (?,?,?,?,?,?,?,?)]"
+        );
+
+        ResponseEntity<ApiResponse<Void>> response = handler.handleDataIntegrityViolation(ex, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().code()).isEqualTo(409);
+        assertThat(response.getBody().msg()).isEqualTo("error.auth.local.email.exists");
     }
 }

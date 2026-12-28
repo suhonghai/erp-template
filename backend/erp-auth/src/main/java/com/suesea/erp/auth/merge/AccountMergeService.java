@@ -150,15 +150,18 @@ public class AccountMergeService {
         migrateNamespaceMemberships(primaryUser.getId(), secondaryUser.getId());
         migrateLocalCredential(primaryUser.getId(), secondaryUser.getId());
 
+        // ★ 顺序很重要：先把次账号落成 MERGED（并 flush），再把它的邮箱交接给主账号。
+        //   user_account.email 上有唯一约束（user_account_email_key，只约束未被合并的账号）。
+        //   次账号没落成 MERGED 之前，它那行仍占着这个邮箱，主账号一写入就撞唯一约束。
+        secondaryUser.setStatus(UserStatus.MERGED);
+        secondaryUser.setMergedToUserId(primaryUser.getId());
+        userAccountRepository.saveAndFlush(secondaryUser);
+
         if ((primaryUser.getEmail() == null || primaryUser.getEmail().isBlank())
             && secondaryUser.getEmail() != null && !secondaryUser.getEmail().isBlank()) {
             primaryUser.setEmail(secondaryUser.getEmail());
         }
         userAccountRepository.save(primaryUser);
-
-        secondaryUser.setStatus(UserStatus.MERGED);
-        secondaryUser.setMergedToUserId(primaryUser.getId());
-        userAccountRepository.save(secondaryUser);
 
         request.setStatus(AccountMergeRequest.STATUS_COMPLETED);
         request.setCompletedAt(currentTime());

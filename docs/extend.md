@@ -78,7 +78,7 @@
 
 | 东西 | 约定 | 例（都是真实存在的类） |
 |---|---|---|
-| Flyway 迁移 | `V{序号}__{snake_case 描述}.sql` | `V4__sys_sales_order.sql` |
+| Flyway 迁移 | `V{序号}__{snake_case 描述}.sql` | `V6__sys_sales_order.sql` |
 | 领域包 | 小写单数 | `salesorder` |
 | 领域实体 | `<名>.java` | `SysMenu.java`、`SysRoleMenu.java` |
 | 状态枚举 | `<名>Status.java` | `SysMenuType.java` |
@@ -276,7 +276,7 @@ role（角色） → permission（权限码，如 system:user:create）
 ## 六、Flyway 迁移怎么写
 
 ```sql
--- V4__sys_sales_order.sql
+-- V6__sys_sales_order.sql
 CREATE TABLE sys_sales_order (
     id            BIGSERIAL PRIMARY KEY,
     order_no     VARCHAR(64)  NOT NULL,
@@ -293,8 +293,8 @@ CREATE UNIQUE INDEX uk_sys_sales_order_no ON sys_sales_order (order_no);
 ★ 规矩：
 - **只写 `CREATE` / `ALTER`**
 - 迁移文件名序号接着上一个 —— 查 `db/migration/` 里最大的 V 号
-  （★ 当前最大是 **V3**（`V3__merge_home_menu.sql`，合并重复的首页菜单）；
-  **下一个业务模块从 V4 开始**）
+  （★ 当前最大是 **V5**（`V5__unique_local_credential_user_id.sql`，凭证 user_id 唯一约束）；
+  **下一个业务模块从 V6 开始**）
 - **已执行的迁移一个字都不能改**（Flyway 校验 checksum，改了启动即崩），
   要改结构就**追加新迁移**
 - 版本号必须**连续**（`FlywayMigrationGuardrailTest` 会守：跳号、重号、命名不规范都直接失败）
@@ -382,7 +382,7 @@ GET /api/v1/auth/menu（当前用户可见的 M/C 菜单树）
 
 | # | 做什么 | 落在哪 | 漏了会怎样 |
 |---|---|---|---|
-| 1 | 写 Flyway 迁移（版本号连续，已执行的不能改） | `backend/erp-app/src/main/resources/db/migration/V4__*.sql` | 表不存在 / 启动即崩 |
+| 1 | 写 Flyway 迁移（版本号连续，已执行的不能改） | `backend/erp-app/src/main/resources/db/migration/V6__*.sql` | 表不存在 / 启动即崩 |
 | 2 | 领域实体 + 端口（+ 状态枚举、领域服务） | `backend/erp-domain/.../domain/<模块>/` | 编译不过 |
 | 3 | infra 的 JPA 实现（端口实现） | `backend/erp-infra/.../infra/jpa/<模块>JpaRepository.java` | 装配不起来 |
 | 4 | AppService + Controller + DTO | `backend/erp-app/.../service/`、`.../dto/`、`.../controller/admin/` | 编译不过 |
@@ -455,7 +455,7 @@ bash scripts/contract-check.sh            # 漂移检查 + 跑契约测试
 2. **照抄现有的 `sys_*` 模块写法** —— 找 `SysMenuService` / `SysMenuController`，
    照它的结构写，不要自创风格
 3. **必须带测试** —— 单元测试放 `backend/erp-app/src/test/`
-4. **迁移脚本序号不能重、不能跳号** —— 先查 `db/migration/` 最大 V 号（当前 V2，下一个 V3）
+4. **迁移脚本序号不能重、不能跳号** —— 先查 `db/migration/` 最大 V 号（当前 V5，下一个 V6）
 5. **不加新依赖** —— 需要新依赖先问
 6. **前端用 Pinia + TypeScript** —— 不要引入别的状态管理库，不要新写 `.js`
 7. **复用 `frontend/src/components/erp/` 的通用组件** —— 不要重写 CRUD 表格
