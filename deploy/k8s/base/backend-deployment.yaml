@@ -73,6 +73,16 @@ spec:
                   name: erp-config
                   key: session-cookie-secure
 
+            # 受信代理网段：只有这些网段发来的 X-Forwarded-For 才采信。
+            # ★ 填实际 ingress controller / LB 的出口网段（见 configmap 里的注释）。
+            #   留空 = 后端回落到代码默认（回环 + 私网）。
+            - name: ERP_RATELIMIT_TRUSTED_PROXIES
+              valueFrom:
+                configMapKeyRef:
+                  name: erp-config
+                  key: ratelimit-trusted-proxies
+                  optional: true
+
             # Auth
             # ★ 生产显式开启图形验证码（挡撞库的第一道防线），别只靠应用默认值兜底
             - name: ERP_AUTH_CAPTCHA_ENABLED

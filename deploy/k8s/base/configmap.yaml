@@ -28,6 +28,13 @@ data:
   # Session 配置
   # ★ K8s 生产按 HTTPS 部署 —— Secure Cookie 必须为 true（与 compose 收紧后的目标一致）
   session-cookie-secure: "true"
+
+  # 受信代理网段（限流 / 登录限流取真实客户端 IP 用）
+  # ★ 填实际 ingress controller / LB 的出口网段（多个用逗号分隔），例如 10.20.0.0/16
+  #   只有来自这些网段的请求才采信 X-Forwarded-For。
+  #   留空 = 回落到代码默认（127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16）。
+  #   ⚠ 不填且 ingress 走公网出口时，所有人会被算成同一个 IP → 全员撞上限流。
+  ratelimit-trusted-proxies: ""
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

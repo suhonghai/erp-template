@@ -29,7 +29,30 @@ public class ClientIpResolver {
 
     public ClientIpResolver(
             @Value("${erp.ratelimit.trusted-proxies:" + DEFAULT_TRUSTED_PROXIES + "}") String trustedProxies) {
-        this.trustedRanges = parseTrustedProxies(trustedProxies);
+        this.trustedRanges = resolveTrustedRanges(trustedProxies);
+    }
+
+    /**
+     * 解析受信代理网段。
+     *
+     * <p>★ 空值 / 空串 / 只有逗号 → **回落到代码默认（回环 + 私网）**。
+     *
+     * <p>为什么必须回落：生产常把 {@code ERP_RATELIMIT_TRUSTED_PROXIES} 配成空串
+     * （compose 里用 {@code ${VAR:-}} 传空、k8s ConfigMap 里写 {@code ""}），
+     * 而 Spring 的 {@code ${ENV:默认值}} 占位符只在属性**缺失**时用默认值 ——
+     * 属性存在但为空串时拿到的是空串。此时若回落成「不信任任何代理」，
+     * {@link #resolve(HttpServletRequest)} 会一律返回 TCP 对端地址：
+     * 前面挂 LB 时所有人都是同一个 IP，直接撞上登录限流（anonymous 10/分）
+     * 和 IP 限 30 —— 全员被误限。空值不是「关闭信任」，是「用默认信任」。
+     */
+    private static List<TrustedRange> resolveTrustedRanges(String config) {
+        if (config != null && !config.isBlank()) {
+            List<TrustedRange> parsed = parseTrustedProxies(config);
+            if (!parsed.isEmpty()) {
+                return parsed;
+            }
+        }
+        return parseTrustedProxies(DEFAULT_TRUSTED_PROXIES);
     }
 
     public String resolve(HttpServletRequest request) {

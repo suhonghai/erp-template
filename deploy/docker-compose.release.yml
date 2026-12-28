@@ -59,10 +59,21 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-erp_demo}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      # ★ 生产默认 Secure（只允许 HTTPS 传输 session cookie）。
-      #   纯 HTTP 的本地/内网调试才显式设 false —— 否则浏览器收到 Secure cookie
-      #   后在 HTTP 下不回传，表现为「登录 200 但立刻被踢回登录页」。
-      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+      # ★ Session cookie 是否带 Secure 属性（= 只允许 HTTPS 传输）。
+      #   本编排**只出 HTTP**（web 容器映射的是 80 端口）：TLS 由上游终止 ——
+      #   路线 A 宿主机 nginx（scripts/server-init.sh）/ 路线 B 容器内 nginx
+      #   （叠加 deploy/docker-compose.https.yml）。见 docs/deploy.md 第五节。
+      #   所以这里的**兜底默认值是 false**：浏览器直连 http:// 时，
+      #   带 Secure 的 cookie 不会被回传 → 表现为「登录 200 但立刻被踢回登录页」。
+      #   走 HTTPS 部署时在 deploy/.env 里**显式设 true**
+      #   （.env.release.example 默认就是 true —— 生产必须是 HTTPS）。
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      # ★ 受信代理网段：只有来自这些网段的请求才采信 X-Forwarded-For 等转发头。
+      #   生产在 nginx / LB 之后时**必须填实际 LB/反代的出口网段**（多个用逗号分隔，
+      #   例如 10.20.0.0/16,192.168.1.5）—— 否则所有人的请求都会被算成同一个 IP，
+      #   全员撞上登录限流（10/分）和 IP 限 30。
+      #   留空 = 回落到代码默认（127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16）。
+      ERP_RATELIMIT_TRUSTED_PROXIES: ${ERP_RATELIMIT_TRUSTED_PROXIES:-}
       # ★ 生产默认开启图形验证码（挡撞库）。
       #   只有本地/验证环境才显式设 false —— 见 deploy/.env。
       ERP_AUTH_CAPTCHA_ENABLED: ${ERP_AUTH_CAPTCHA_ENABLED:-true}

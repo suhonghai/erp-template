@@ -64,13 +64,33 @@ const readCookie = (name: string): string => {
 };
 
 let csrfBootstrap: Promise<void> | null = null;
+/** CSRF 令牌缺失的提示只弹一次，避免每次提交都刷屏 */
+let csrfWarned = false;
+
+/**
+ * ★ 取不到 XSRF-TOKEN 时给用户一句可见提示。
+ *   静默继续的话，后续写请求会被 Spring 的 CsrfFilter 拦成 403，
+ *   界面上只剩一句「请求失败」，用户完全不知道原因。
+ */
+const warnCsrfMissing = () => {
+  if (csrfWarned) return;
+  csrfWarned = true;
+  try {
+    ElMessage.warning(
+      "安全校验令牌（CSRF）获取失败，本次提交可能被服务器拒绝，请刷新页面后重试"
+    );
+  } catch {
+    // 提示组件都坏了就别再抛
+  }
+};
 
 /**
  * ★ 确保写请求前 CSRF cookie 已经存在。
  *   Spring 的 CsrfFilter 会在任意一个未豁免的 GET 响应上下发 XSRF-TOKEN cookie；
  *   注册页没有「登录前 GET」，所以这里主动发一个轻量匿名 GET（/v1/auth/methods）
  *   来触发下发。用裸 axios 发，避免再次进入本文件的拦截器（也不会弹全局提示）。
- *   读不到 cookie（例如后端还没启用 CSRF / 请求失败）时静默返回，不影响业务请求。
+ *   ★ 读不到 cookie 时**不再静默**：给一次可见提示（见 warnCsrfMissing），
+ *     否则用户只会在写请求上看到一个没头没脑的 403。
  */
 export async function ensureCsrfCookie(): Promise<void> {
   if (readCookie(CSRF_COOKIE_NAME)) return;
@@ -87,6 +107,10 @@ export async function ensureCsrfCookie(): Promise<void> {
       });
   }
   await csrfBootstrap;
+  // 兜底请求跑完了还是拿不到 cookie → 明确告诉用户，别让他对着 403 猜
+  if (!readCookie(CSRF_COOKIE_NAME)) {
+    warnCsrfMissing();
+  }
 }
 
 /**
@@ -401,8 +425,10 @@ instance.interceptors.response.use(
     } else {
       // ★ 401 且响应体为空（后端没回 JSON）时，也要走「会话过期」统一出口，
       //   否则这里会弹一条「后端接口未知异常」，和拦截器那条重复。
-      //   ★ 登录接口不走这里 —— 它要继续往下走，把失败原因存给登录页。
-      if (errorStatus === 401 && !isLoginApi(config && config.url)) {
+      // ★ 登录 / 注册这类表单接口不走这里 —— 它们要继续往下走，
+      //   把失败原因存给页面（注册接口返回 401 空体时，会被误判成「登录已过期」
+      //   → 误弹提示 + 误清登录态）。
+      if (errorStatus === 401 && !isAuthFormApi(config && config.url)) {
         handleSessionExpired();
         return Promise.reject(error);
       }
@@ -425,7 +451,12 @@ instance.interceptors.response.use(
       }
       // ★ 登录/注册接口：网络层失败（超时/断网）也要留一条原因给页面
       if (isAuthFormApi(config && config.url)) {
-        loginFailure = { status: 0, code: 0, msg: errorMsg };
+        // ★ 带上真实状态码（如 401 空体）—— 页面据此判断是「会话过期」还是「表单失败」
+        loginFailure = {
+          status: plainCode(errorStatus),
+          code: 0,
+          msg: errorMsg,
+        };
       }
       return Promise.reject(error);
     }

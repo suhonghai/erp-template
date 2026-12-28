@@ -72,13 +72,13 @@
               class="captcha-image"
               alt="点击刷新验证码"
               title="点击刷新"
-              @click="refreshCaptcha"
+              @click="refreshCaptcha()"
             />
             <el-button
               v-else
               class="captcha-image captcha-image--placeholder"
               :loading="captchaLoading"
-              @click="refreshCaptcha"
+              @click="refreshCaptcha()"
             >
               获取
             </el-button>
@@ -245,15 +245,23 @@ const captchaImage = ref("");
 const captchaId = ref("");
 const captchaLoading = ref(false);
 // 验证码未加载成功时禁止提交（后端强制校验验证码）
+// ★ 换图期间也视为「未就绪」：换图时手里的 captchaId 已经被后端消费掉了，
+//   这时候提交必然报「验证码错误或已过期」—— 不如先拦住。
 const captchaReady = computed(
-  () => Boolean(captchaImage.value && captchaId.value)
+  () =>
+    Boolean(captchaImage.value && captchaId.value) && !captchaLoading.value
 );
 
 /**
  * 拉取一张新验证码。
  * ★ 后端登录已强制校验验证码：拿不到验证码时禁止提交，页面提供「获取」按钮重新加载。
+ *
+ * @param notify 是否给用户可见反馈。
+ *   登录失败后自动换图时传 true（用户需要知道「码换了，请重新输入」）；
+ *   页面初次加载 / 用户手动点图换图时传 false —— 图变了本身就是反馈。
+ * @returns 是否成功拿到验证码
  */
-const refreshCaptcha = async () => {
+const refreshCaptcha = async (notify = false) => {
   captchaLoading.value = true;
   try {
     // ★ 刚退出登录时后端登出请求可能还在飞：等它清掉 SESSION cookie 再取验证码，
@@ -278,9 +286,30 @@ const refreshCaptcha = async () => {
       captchaImage.value = "";
     }
     state.form.captcha = "";
+    // ★ 图片与 captchaId 必须**成对**更新：只换图不换 id（或反之），
+    //   提交时带的是已经被消费的旧 id → 必然报「验证码错误或已过期」。
+    if (!captchaId.value || !captchaImage.value) {
+      throw new Error("验证码数据不完整");
+    }
+    if (notify) {
+      try {
+        ElMessage.success("验证码已刷新，请重新输入");
+      } catch {
+        // 提示组件被扩展搞挂了也不能影响流程
+      }
+    }
+    return true;
   } catch (error) {
     captchaImage.value = "";
     captchaId.value = "";
+    if (notify) {
+      try {
+        ElMessage.error("验证码刷新失败，请点击验证码区域重新获取");
+      } catch {
+        showPlainToast("验证码刷新失败，请点击验证码区域重新获取");
+      }
+    }
+    return false;
   } finally {
     captchaLoading.value = false;
   }
@@ -384,8 +413,12 @@ const handleLogin = () => {
         //   的 hook 打断并抛出异常 —— 一旦它们把状态复位挡住，
         //   登录按钮会永久停在 loading，用户看着就像「登录失败且再也点不了」。
         state.loading = false;
-        // ★ 验证码是一次性的，登录失败后必须换一张
-        refreshCaptcha();
+        // ★ 验证码是一次性的：后端登录「先验码后验密」，CaptchaService 用 GETDEL
+        //   一次性消费 —— 登录请求只要发出（哪怕密码是错的）这张码就作废了。
+        //   所以失败后**必须**换一张，否则第二次提交必然报「验证码错误或已过期」。
+        //   这里不区分业务失败 / 网络异常：只要没登录成功就换一张，最稳。
+        //   notify=true → 换完给用户一句可见反馈（新图 + 提示），不静默失败。
+        refreshCaptcha(true);
 
         const info = describeLoginError(error);
 

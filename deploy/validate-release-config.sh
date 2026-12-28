@@ -174,8 +174,11 @@ if [ -n "${DEVICE_AUTH_VERIFICATION_URI:-}" ]; then
   validate_url DEVICE_AUTH_VERIFICATION_URI
 fi
 
-if [ "${SESSION_COOKIE_SECURE:-true}" != "true" ]; then
-  warn "SESSION_COOKIE_SECURE is not true; only acceptable behind plain HTTP during temporary local verification"
+# ★ 未设置时按编排的兜底默认值（false）算 —— docker-compose.release.yml 只出 HTTP，
+#   浏览器直连 http:// 时，带 Secure 的 cookie 不会被回传（登录后立刻掉线）。
+#   生产走 HTTPS（docs/deploy.md 第五节两条路线）应在 deploy/.env 里显式设 true。
+if [ "${SESSION_COOKIE_SECURE:-false}" != "true" ]; then
+  warn "SESSION_COOKIE_SECURE is not true — 生产按 HTTPS 部署应设 true（只有纯 HTTP 部署才用 false）"
 fi
 
 # ★ 图形验证码是挡撞库的第一道防线，生产必须开着；
