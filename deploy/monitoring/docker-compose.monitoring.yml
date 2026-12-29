@@ -5,6 +5,8 @@ services:
       - "9090:9090"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks:
+      - erp_net
 
   grafana:
     image: ${GRAFANA_IMAGE:-grafana/grafana:latest}
@@ -15,3 +17,16 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: admin
     depends_on:
       - prometheus
+    networks:
+      - erp_net
+
+# ★ 这套监控是**独立**的 compose 项目（不在 deploy/docker-compose.release.yml 里），
+#   所以要显式挂到 ERP 的那张网上，才能用容器名 `server:8090` 抓后端指标 ——
+#   后端端口默认只绑宿主 loopback，容器经 host.docker.internal 走非 loopback 接口抓不到。
+#   ★ 启动顺序：先起 ERP（它会创建 erp_net），再起这套监控。
+#     docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
+#     docker compose -f deploy/monitoring/docker-compose.monitoring.yml up -d
+networks:
+  erp_net:
+    external: true
+    name: erp_net

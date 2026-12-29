@@ -4,7 +4,18 @@ server:
   #   （deploy/docker-compose.release.yml 与 deploy/k8s/）。
   port: 8090
   shutdown: graceful
-  forward-headers-strategy: framework
+  # ★ 用 native（Tomcat 的 RemoteIpValve），**不要**用 framework（Spring 的 ForwardedHeaderFilter）。
+  #   framework 取 X-Forwarded-For 的**最左**值当客户端地址 —— 那个值是客户端自己写的，
+  #   nginx 用追加语义时最左值可被任意伪造 → 绕过登录限流与 IP 审计。
+  #   native 从**右往左**剥掉受信代理地址，取最右的非受信地址当 remoteAddr；
+  #   并且只有「直连对端本身是受信代理」时才处理转发头 ——
+  #   对端不可信时 X-Forwarded-* 整个被忽略，remoteAddr 保持 TCP 对端地址。
+  #   ★ 受信网段默认 server.tomcat.remoteip.internal-proxies：
+  #     10.0.0.0/8, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, fc00::/7,
+  #     172.16.0.0/12, ::1/128, 127.0.0.0/8, fe80::/10 —— 覆盖 docker bridge 网段。
+  #   ★ X-Forwarded-Proto 仍会被采信 → scheme / request.isSecure() 保持正确（HTTPS 入口）。
+  #   配套：反代必须用「覆盖」语义（frontend/nginx.conf.template 的 X-Forwarded-For $remote_addr）。
+  forward-headers-strategy: native
   servlet:
     session:
       timeout: ${SERVER_SERVLET_SESSION_TIMEOUT:8h}

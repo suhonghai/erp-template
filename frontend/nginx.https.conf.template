@@ -41,32 +41,79 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
+    # ★★★ 反代到后端的 location —— 转发头一律「覆盖」，绝不让客户端自己写的头进来 ★★★
+    #
+    #   X-Forwarded-For 用 $remote_addr（**不是** $proxy_add_x_forwarded_for）：
+    #   追加语义会把客户端自带的 XFF 留在**最左**值，而后端取最左值当客户端地址
+    #   → 任何人伪造一个 X-Forwarded-For 就能绕过登录限流与 IP 审计。
+    #   覆盖语义下 nginx 只写「它亲眼看到的对端地址」，客户端无从插手。
+    #
+    #   Forwarded 必须显式清空（空串 = 不发给上游）：后端 native 策略**不消费**这个头，
+    #   客户端自带的 Forwarded 会原样透传，而后端取客户端 IP 时**优先读它** ——
+    #   不清空就等于在覆盖语义之外又留了一条伪造通道。
+    #   X-Forwarded-Host / -Port 同理：native 策略会用它们改写 serverName / serverPort，
+    #   客户端自带的值会盖掉 nginx 设的 Host —— 一并覆盖掉。
+    #
+    #   ⚠ 若将来在 nginx 前面再挂 CDN / LB（nginx 不再是边缘）：
+    #     改回 $proxy_add_x_forwarded_for，并在后端配 ERP_RATELIMIT_TRUSTED_PROXIES
+    #     （CDN / LB 的出口网段），否则所有人会被算成同一个 IP 撞上限流。
+
     location /api/ {
         proxy_pass ${ERP_API_UPSTREAM};
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # ★ X-Forwarded-Host / -Port 也必须覆盖：Tomcat 的 native 策略会用这两个头
+        #   改写 serverName / serverPort —— 客户端自带的值会盖掉 nginx 精心设的 Host。
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+        # ★ 空串 = 不发给上游：清掉客户端自带的 Forwarded（后端取客户端 IP 时优先读它）。
+        proxy_set_header Forwarded "";
     }
 
     location /oauth2/ {
         proxy_pass ${ERP_API_UPSTREAM};
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # ★ X-Forwarded-Host / -Port 也必须覆盖：Tomcat 的 native 策略会用这两个头
+        #   改写 serverName / serverPort —— 客户端自带的值会盖掉 nginx 精心设的 Host。
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+        # ★ 空串 = 不发给上游：清掉客户端自带的 Forwarded（后端取客户端 IP 时优先读它）。
+        proxy_set_header Forwarded "";
     }
 
     location /login/oauth2/ {
         proxy_pass ${ERP_API_UPSTREAM};
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # ★ X-Forwarded-Host / -Port 也必须覆盖：Tomcat 的 native 策略会用这两个头
+        #   改写 serverName / serverPort —— 客户端自带的值会盖掉 nginx 精心设的 Host。
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+        # ★ 空串 = 不发给上游：清掉客户端自带的 Forwarded（后端取客户端 IP 时优先读它）。
+        proxy_set_header Forwarded "";
     }
 
+    # ★ 这里也必须覆盖 XFF —— nginx 不会自动清掉客户端送来的 X-Forwarded-For，
+    #   只设 X-Forwarded-Proto 的 location 会让客户端的头**原样透传**到后端。
     location /.well-known/ {
         proxy_pass ${ERP_API_UPSTREAM};
         proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # ★ X-Forwarded-Host / -Port 也必须覆盖：Tomcat 的 native 策略会用这两个头
+        #   改写 serverName / serverPort —— 客户端自带的值会盖掉 nginx 精心设的 Host。
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+        # ★ 空串 = 不发给上游：清掉客户端自带的 Forwarded（后端取客户端 IP 时优先读它）。
+        proxy_set_header Forwarded "";
     }
 
     location /assets/ {

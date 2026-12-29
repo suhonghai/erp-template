@@ -173,7 +173,7 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 | bootstrap-admin-username | admin | 管理员用户名 |
 | bootstrap-admin-display-name | Platform Admin | 管理员显示名称 |
 | bootstrap-admin-email | admin@example.com | 管理员邮箱 |
-| session-cookie-secure | false | HTTPS 环境设为 true |
+| session-cookie-secure | true | HTTPS 环境设为 true |
 | ratelimit-trusted-proxies | （空） | 受信代理网段（限流取真实 IP 用）：填实际 ingress/LB 出口网段，逗号分隔；留空回落到代码默认 |
 
 ### Secret 配置项

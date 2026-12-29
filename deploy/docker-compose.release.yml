@@ -50,8 +50,15 @@ services:
       context: ../backend
       dockerfile: Dockerfile
     restart: unless-stopped
+    # ★ 后端默认**只绑宿主 loopback**（127.0.0.1:8090）—— 和 postgres / redis 一个口径。
+    #   为什么：8090 是裸的后端，没有任何转发头校验；一旦对公网暴露，
+    #   任何人直接打这个口就能自带 X-Forwarded-For 伪造客户端地址，
+    #   绕过登录限流与 IP 审计。浏览器流量一律走 web 容器（nginx）反代。
+    #   要对外暴露时把 API_BIND_ADDRESS 改成 0.0.0.0 并自行评估风险。
+    #   ★ 想彻底只走内部网络（不接受任何宿主 / 外部直连），把下面这段 ports 整段注释掉即可 ——
+    #     nginx 通过容器网络访问 http://server:8090，不受影响。
     ports:
-      - "${API_PORT:-8090}:8090"
+      - "${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8090}:8090"
     environment:
       SPRING_PROFILES_ACTIVE: docker
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-erp}
@@ -154,3 +161,11 @@ volumes:
   postgres_data:
   redis_data:
   erp_storage:
+
+networks:
+  # ★ 默认网络显式命名成 erp_net —— deploy/monitoring/ 那个**独立** compose 项目
+  #   要挂到这张网上，才能用容器名 `server:8090` 抓后端指标。
+  #   （后端端口默认只绑宿主 loopback，容器经 host.docker.internal 走的是非 loopback
+  #     接口，抓不到 —— 见 deploy/monitoring/prometheus.yml 的注释。）
+  default:
+    name: erp_net

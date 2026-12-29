@@ -1,4 +1,8 @@
 #!/bin/sh
+# ★ 发布配置校验 —— 全仓库**唯一**的一份权威脚本。
+#   历史上 deploy/scripts/ 下有一份同名副本，内容更宽松（不校验 captcha、
+#   SESSION_COOKIE_SECURE 缺省按 true 放行），且无人调用 —— 已删除。
+#   要改校验规则就改这里，别再复制一份。
 set -eu
 
 ENV_FILE="${1:-.env.release}"
@@ -52,6 +56,32 @@ reject_values() {
   done
 }
 
+# ★★ 按「形态」拒绝占位值，而不是继续往黑名单里加词条 ★★
+#
+#   为什么：黑名单永远追不上新写法 —— TODO_change_to_a_strong_admin_password、
+#   change-me / ChangeMe!2026 / replace-me / your-password / xxxxx … 都能绕过，
+#   校验形同虚设。改成按形态拦，一整类一次盖住。
+#
+#   正则刻意收窄：
+#     · 占位词必须出现在**开头**（不是「包含」）—— 避免误伤真密码
+#       （例如含 my / 中间出现 change / 开头是 yourDog 的正当口令都不该被拦）
+#     · change / replace 只认「后面接分隔符或 me / this」——
+#       change-me ✓、ChangeMe!2026 ✓、replacement-key ✗（不拦）
+#     · your 只认「后面接分隔符或 password/secret/key/token 一类词」
+#     · x{3,} 要求整串都是 x
+PLACEHOLDER_PATTERN='^(todo([_-]|$)|change([_-]|me([^a-z]|$)|this)|replace([_-]|me([^a-z]|$)|this)|your([_-]|(password|passwd|pwd|secret|key|token|credential|user|username))|placeholder|dummy|x{3,})'
+
+reject_placeholder_form() {
+  var_name="$1"
+  eval "var_value=\${$var_name:-}"
+  if [ -z "$var_value" ]; then
+    return 0
+  fi
+  if printf '%s' "$var_value" | grep -Eiq "$PLACEHOLDER_PATTERN"; then
+    error "$var_name still looks like a placeholder (未替换的示例值): $var_value"
+  fi
+}
+
 validate_url() {
   var_name="$1"
   eval "var_value=\${$var_name:-}"
@@ -101,8 +131,22 @@ require_non_empty ERP_PUBLIC_BASE_URL
 validate_url ERP_PUBLIC_BASE_URL
 validate_no_trailing_slash ERP_PUBLIC_BASE_URL
 
-reject_values POSTGRES_PASSWORD "change-this-postgres-password" "replace-me-postgres-password" "erp_demo" "erp_dev" "erp_demo" "erp_dev"
+reject_values POSTGRES_PASSWORD "change-this-postgres-password" "replace-me-postgres-password" "erp_demo" "erp_dev"
 reject_values ERP_BOOTSTRAP_ADMIN_PASSWORD "replace-this-admin-password" "replace-me-admin-password" "ChangeMe!2026" "Admin@2026" "Admin@12345"
+
+# ★ 按形态拦占位值（黑名单之外的那一层）—— 见上面 PLACEHOLDER_PATTERN 的说明。
+#   这些变量都是「密码 / 密钥 / 凭据」类：值只要还是示例形态就绝不能上线。
+reject_placeholder_form POSTGRES_PASSWORD
+reject_placeholder_form ERP_BOOTSTRAP_ADMIN_PASSWORD
+reject_placeholder_form ERP_STORAGE_S3_ACCESS_KEY
+reject_placeholder_form ERP_STORAGE_S3_SECRET_KEY
+reject_placeholder_form MAIL_USERNAME
+reject_placeholder_form MAIL_PASSWORD
+reject_placeholder_form OAUTH2_GITHUB_CLIENT_ID
+reject_placeholder_form OAUTH2_GITHUB_CLIENT_SECRET
+reject_placeholder_form OAUTH2_GITLAB_CLIENT_ID
+reject_placeholder_form OAUTH2_GITLAB_CLIENT_SECRET
+
 if [ "${ERP_BOOTSTRAP_ADMIN_ENABLED:-false}" = "true" ]; then
   require_non_empty ERP_BOOTSTRAP_ADMIN_PASSWORD
 fi
@@ -174,10 +218,15 @@ if [ -n "${DEVICE_AUTH_VERIFICATION_URI:-}" ]; then
   validate_url DEVICE_AUTH_VERIFICATION_URI
 fi
 
-# ★ 未设置时按编排的兜底默认值（false）算 —— docker-compose.release.yml 只出 HTTP，
-#   浏览器直连 http:// 时，带 Secure 的 cookie 不会被回传（登录后立刻掉线）。
-#   生产走 HTTPS（docs/deploy.md 第五节两条路线）应在 deploy/.env 里显式设 true。
-if [ "${SESSION_COOKIE_SECURE:-false}" != "true" ]; then
+# ★ SESSION_COOKIE_SECURE 有两种「不安全」状态，**分开告警**，不能一律按兜底默认值算：
+#   · **未配置** —— 编排的兜底是 false（docker-compose.release.yml 只出 HTTP），
+#     浏览器直连 http:// 时带 Secure 的 cookie 不会被回传（登录后立刻掉线），
+#     而且生产走 HTTPS（docs/deploy.md 第五节两条路线）**必须显式**设 true，
+#     不能靠兜底 —— 兜底值只在纯 HTTP 部署里才是对的。
+#   · **显式 false** —— 同样告警（只有纯 HTTP 部署才可接受）。
+if [ -z "${SESSION_COOKIE_SECURE:-}" ]; then
+  warn "SESSION_COOKIE_SECURE is not set — 生产按 HTTPS 部署应显式设 true（只有纯 HTTP 部署才用 false）"
+elif [ "$SESSION_COOKIE_SECURE" != "true" ]; then
   warn "SESSION_COOKIE_SECURE is not true — 生产按 HTTPS 部署应设 true（只有纯 HTTP 部署才用 false）"
 fi
 

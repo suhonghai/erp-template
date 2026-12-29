@@ -7,4 +7,9 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets:
-          - host.docker.internal:8090
+          # ★ 用**容器网络里的地址**，不走 host.docker.internal。
+          #   原因：后端端口默认只绑宿主 loopback（127.0.0.1），而容器访问
+          #   host.docker.internal 走的是宿主网关 IP（**非** loopback 接口）→ 抓不到。
+          #   prometheus 所在的 compose 项目挂上 ERP 的 erp_net 后，
+          #   容器名 server:8090 就能直连（同网络内的容器名解析）。
+          - server:8090
