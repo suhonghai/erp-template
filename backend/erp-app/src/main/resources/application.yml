@@ -7,6 +7,7 @@ server:
   # ★ 用 native（Tomcat 的 RemoteIpValve），**不要**用 framework（Spring 的 ForwardedHeaderFilter）。
   #   framework 取 X-Forwarded-For 的**最左**值当客户端地址 —— 那个值是客户端自己写的，
   #   nginx 用追加语义时最左值可被任意伪造 → 绕过登录限流与 IP 审计。
+  #   （native 取的是最右的非受信地址，客户端伪造的最左值对它没有影响 —— 见下。）
   #   native 从**右往左**剥掉受信代理地址，取最右的非受信地址当 remoteAddr；
   #   并且只有「直连对端本身是受信代理」时才处理转发头 ——
   #   对端不可信时 X-Forwarded-* 整个被忽略，remoteAddr 保持 TCP 对端地址。
@@ -14,7 +15,14 @@ server:
   #     10.0.0.0/8, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, fc00::/7,
   #     172.16.0.0/12, ::1/128, 127.0.0.0/8, fe80::/10 —— 覆盖 docker bridge 网段。
   #   ★ X-Forwarded-Proto 仍会被采信 → scheme / request.isSecure() 保持正确（HTTPS 入口）。
-  #   配套：反代必须用「覆盖」语义（frontend/nginx.conf.template 的 X-Forwarded-For $remote_addr）。
+  #   配套：**反代必须全程追加**（frontend/nginx.conf.template 用的是
+  #     X-Forwarded-For $proxy_add_x_forwarded_for）——
+  #     native 取的是链上**最右的非受信地址**，所以反代要把真实客户端 IP 追加到链的右端；
+  #     绝不能覆盖（$remote_addr）：覆盖会把链截断成反代看到的那一跳
+  #     （多级反代时就是中间代理的地址 —— 本身受信），
+  #     Tomcat 找不到非受信地址 → 回落到 peer → 全员同一个 IP → 撞登录限流。
+  #     ★ 追加语义**不构成伪造通道**：客户端自己塞进最左的值，native 根本不取最左值，
+  #     会被自动忽略；真正被采信的是右端追加进来的真实客户端 IP。
   forward-headers-strategy: native
   servlet:
     session:
@@ -195,7 +203,11 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        # ★ 暴露 prometheus 端点：**鉴权仍然是打开的**（不是匿名可读）——
+        #   RouteSecurityPolicyRegistry 把 /actuator/prometheus 挂在
+        #   SUPER_ADMIN / AUDITOR 两个角色上（会话鉴权），匿名访问返回 401。
+        #   保留 health（匿名可读，给探针和负载均衡用）+ info。
+        include: health,info,prometheus
   endpoint:
     health:
       show-details: when-authorized
@@ -204,4 +216,9 @@ management:
       application: erp
     export:
       prometheus:
-        enabled: false
+        # ★ 打开 Prometheus 格式的导出（micrometer-registry-prometheus 已在
+        #   erp-app/pom.xml 里），否则 /actuator/prometheus 会 404。
+        #   ★ 这**只解决 404**，不解决鉴权：抓取端点仍需要 SUPER_ADMIN/AUDITOR 会话，
+        #   而 Prometheus 发不了会话 cookie（详见 deploy/monitoring/prometheus.yml
+        #   顶部注释：目前没有机器可用的凭据路径，所以默认**不带** ERP 抓取目标）。
+        enabled: true

@@ -3,13 +3,36 @@ global:
   evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: erp-backend
-    metrics_path: /actuator/prometheus
+  # ★ 故意**不带** ERP 后端的抓取目标 —— 这不是漏配，是查过鉴权链路后的结论。
+  #
+  #   后端把 /actuator/prometheus 挂在角色上（backend/erp-auth 的
+  #   RouteSecurityPolicyRegistry：SUPER_ADMIN / AUDITOR，**会话鉴权**），
+  #   匿名抓取必然拿到 401：
+  #     · ApiTokenAuthenticationFilter / ApiTokenScopeFilter 都只处理
+  #       /api/**、/api/web/**、/api/cli/** —— /actuator/* 连 Bearer 头都不读；
+  #     · 仓库里没有任何 httpBasic() 配置 —— basic_auth 也无处可验；
+  #     · Prometheus 只支持 basic_auth / oauth2 / authorization 三种凭据，
+  #       **发不了浏览器的会话 cookie**。
+  #   → 配上 target 也只会得到一个永远 DOWN 的 job，所以这里不放。
+  #
+  #   要恢复这条 target，需要后端先给一条**机器可用**的凭据路径（任选其一）：
+  #     ① 给 /actuator/prometheus 单独挂一条 Basic 认证链 + 专用只读账号；
+  #     ② 加一个只放行 /actuator/prometheus 的 scrape token 过滤器；
+  #     ③ 把 actuator 挪到独立管理端口，只在内网可达并对该端口放行。
+  #   之后把下面这段取消注释、填上凭据即可（地址仍用**容器网络**里的 server:8090，
+  #   不走 host.docker.internal —— 后端端口默认只绑宿主 loopback，
+  #   容器经宿主网关 IP 抓不到）：
+  #
+  # - job_name: erp-backend
+  #   metrics_path: /actuator/prometheus
+  #   basic_auth:
+  #     username: ${ERP_PROMETHEUS_USERNAME}
+  #     password: ${ERP_PROMETHEUS_PASSWORD}
+  #   static_configs:
+  #     - targets: ["server:8090"]
+
+  # 监控栈自监控（Prometheus 自身的指标）—— 保证 scrape_configs 非空、
+  # 也让 Grafana 至少有数据可看。
+  - job_name: prometheus
     static_configs:
-      - targets:
-          # ★ 用**容器网络里的地址**，不走 host.docker.internal。
-          #   原因：后端端口默认只绑宿主 loopback（127.0.0.1），而容器访问
-          #   host.docker.internal 走的是宿主网关 IP（**非** loopback 接口）→ 抓不到。
-          #   prometheus 所在的 compose 项目挂上 ERP 的 erp_net 后，
-          #   容器名 server:8090 就能直连（同网络内的容器名解析）。
-          - server:8090
+      - targets: ["localhost:9090"]

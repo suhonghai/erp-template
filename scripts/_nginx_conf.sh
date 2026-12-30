@@ -35,6 +35,14 @@ resolve_cert_paths() {
 generate_nginx_conf() {
   local proxy_block acme_block
 
+  # ★ 转发头处理（详见 frontend/nginx.conf.template 的说明）：
+  #   X-Forwarded-For 必须**追加**（$proxy_add_x_forwarded_for）—— 后端用 native 策略，
+  #   Tomcat 从 XFF 链从右往左剥掉受信地址、取最右的非受信地址当客户端 IP，
+  #   客户端伪造的最左值会被自动忽略；覆盖会把链压成「反代自己的 IP」，
+  #   Tomcat 找不到非受信地址 → 回落到 peer → 全员同一个 IP → 撞登录限流。
+  #   Forwarded 必须清空（空串 = 不发给上游）：Tomcat 不消费它，
+  #   而 ClientIpResolver 优先读它 —— 不清就留了一条伪造通道。
+  #   X-Forwarded-Host / -Port 覆盖：Tomcat native 会用它们改写 serverName / serverPort。
   proxy_block="    location / {
         proxy_pass http://127.0.0.1:${WEB_PORT};
         proxy_http_version 1.1;
@@ -42,6 +50,10 @@ generate_nginx_conf() {
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header X-Forwarded-Host \$host;
+        proxy_set_header X-Forwarded-Port \$server_port;
+        # 空串 = 不发给上游：清掉客户端自带的 Forwarded
+        proxy_set_header Forwarded \"\";
         proxy_read_timeout 120s;
         client_max_body_size 100M;
     }"

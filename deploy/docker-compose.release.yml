@@ -69,7 +69,8 @@ services:
       # ★ Session cookie 是否带 Secure 属性（= 只允许 HTTPS 传输）。
       #   本编排**只出 HTTP**（web 容器映射的是 80 端口）：TLS 由上游终止 ——
       #   路线 A 宿主机 nginx（scripts/server-init.sh）/ 路线 B 容器内 nginx
-      #   （叠加 deploy/docker-compose.https.yml）。见 docs/deploy.md 第五节。
+      #   （叠加 deploy/docker-compose.https.yml）/ 路线 C 外部已有的边缘 nginx。
+      #   见 docs/deploy.md 第五节。
       #   所以这里的**兜底默认值是 false**：浏览器直连 http:// 时，
       #   带 Secure 的 cookie 不会被回传 → 表现为「登录 200 但立刻被踢回登录页」。
       #   走 HTTPS 部署时在 deploy/.env 里**显式设 true**
@@ -163,9 +164,10 @@ volumes:
   erp_storage:
 
 networks:
-  # ★ 默认网络显式命名成 erp_net —— deploy/monitoring/ 那个**独立** compose 项目
-  #   要挂到这张网上，才能用容器名 `server:8090` 抓后端指标。
-  #   （后端端口默认只绑宿主 loopback，容器经 host.docker.internal 走的是非 loopback
-  #     接口，抓不到 —— 见 deploy/monitoring/prometheus.yml 的注释。）
+  # ★ 默认网络显式命名成 erp_net —— 名字固定下来，将来有别的 compose 项目
+  #   要和 ERP 通信时（比如把边缘 nginx 挂进来）能直接按名字接进来。
+  #   （目前 deploy/monitoring/ 那套**独立** compose 已经不再挂这张网：
+  #     它只跑自监控 job —— ERP 指标 target 因 /actuator/prometheus 要会话鉴权
+  #     暂时没启用，见 deploy/monitoring/prometheus.yml 的注释。）
   default:
     name: erp_net

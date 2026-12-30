@@ -5,8 +5,6 @@ services:
       - "9090:9090"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
-    networks:
-      - erp_net
 
   grafana:
     image: ${GRAFANA_IMAGE:-grafana/grafana:latest}
@@ -17,16 +15,25 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: admin
     depends_on:
       - prometheus
-    networks:
-      - erp_net
 
 # ★ 这套监控是**独立**的 compose 项目（不在 deploy/docker-compose.release.yml 里），
-#   所以要显式挂到 ERP 的那张网上，才能用容器名 `server:8090` 抓后端指标 ——
-#   后端端口默认只绑宿主 loopback，容器经 host.docker.internal 走非 loopback 接口抓不到。
-#   ★ 启动顺序：先起 ERP（它会创建 erp_net），再起这套监控。
-#     docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml up -d
-#     docker compose -f deploy/monitoring/docker-compose.monitoring.yml up -d
-networks:
-  erp_net:
-    external: true
-    name: erp_net
+#   现在只跑**自监控** job：Prometheus 抓自己（localhost:9090），
+#   Grafana 走本项目自带的默认网络、按容器名 `prometheus:9090` 找 Prometheus。
+#
+# ★ 这里**不再挂 ERP 的 erp_net** —— 挂它本来只有一个目的：
+#   让 Prometheus 能用容器名 `server:8090` 抓后端指标。而那条 ERP target
+#   已经被移除（/actuator/prometheus 要求 SUPER_ADMIN/AUDITOR 会话，
+#   Prometheus 发不了会话 Cookie，匿名抓必然 401 —— 详见 prometheus.yml 顶部注释），
+#   所以 erp_net 目前**没有任何 job 需要**，留着只是让两个 compose 项目产生耦合。
+#
+#   要恢复 ERP 抓取（后端先给出机器可用的凭据路径：Basic 认证 / scrape token /
+#   独立管理端口，任选其一）时，**两件事都要做**：
+#     ① 在本文件里把 erp_net 挂回来（下面注释掉的 networks 段）；
+#     ② 在 prometheus.yml 里取消注释 erp-backend 那段 job 并填上凭据。
+#   地址仍用容器网络里的 `server:8090`（后端端口默认只绑宿主 loopback，
+#   容器经宿主网关 IP 抓不到）。
+#
+# networks:
+#   erp_net:
+#     external: true
+#     name: erp_net

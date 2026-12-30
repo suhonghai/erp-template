@@ -161,6 +161,75 @@ validate_port REDIS_PORT
 validate_port API_PORT
 validate_port WEB_PORT
 
+# ---------- 端口一致性（不一致就 error 退出，不只是告警） ----------
+# ★ nginx 容器是通过 ERP_API_UPSTREAM 访问**后端容器**的，所以上游 URL 里的端口
+#   必须是后端**实际监听**的端口（默认 8090：application.yml 的 server.port、
+#   docker-compose.release.yml 的容器端口、k8s 的 containerPort 三处一致）。
+#   历史事故：.env.release.example 里写的是 http://server:8080 —— 照抄之后
+#   nginx 反代到没人监听的端口，表现为「容器全绿但页面全 502」。
+#   这里从后端自己的配置文件里读出真实端口（读不到时回落到 8090），
+#   两边对不上直接判错，防止以后再漂。
+extract_url_port() {
+  url="$1"
+  case "$url" in
+    *://*) ;;
+    *) return 0 ;;
+  esac
+  scheme="${url%%://*}"
+  rest="${url#*://}"
+  rest="${rest%%/*}"
+  rest="${rest##*@}"
+  case "$rest" in
+    *:*)
+      printf '%s' "${rest##*:}"
+      ;;
+    *)
+      case "$scheme" in
+        https) printf '%s' "443" ;;
+        *) printf '%s' "80" ;;
+      esac
+      ;;
+  esac
+}
+
+script_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+backend_port=8090
+backend_yml="$script_dir/../backend/erp-app/src/main/resources/application.yml"
+if [ -f "$backend_yml" ]; then
+  detected_port="$(awk '
+    /^server:/ { in_server = 1; next }
+    /^[^[:space:]#]/ { in_server = 0 }
+    in_server && /^[[:space:]]+port:[[:space:]]*[0-9]/ {
+      gsub(/[^0-9]/, "", $2); print $2; exit
+    }
+  ' "$backend_yml")"
+  case "$detected_port" in
+    ""|*[!0-9]*) ;;
+    *) backend_port="$detected_port" ;;
+  esac
+fi
+api_port="${API_PORT:-8090}"
+
+if [ -n "${ERP_API_UPSTREAM:-}" ]; then
+  upstream_port="$(extract_url_port "$ERP_API_UPSTREAM")"
+  case "$upstream_port" in
+    ""|*[!0-9]*)
+      warn "cannot parse the port of ERP_API_UPSTREAM ($ERP_API_UPSTREAM) — skipped the port consistency check"
+      ;;
+    *)
+      if [ "$upstream_port" != "$backend_port" ]; then
+        error "ERP_API_UPSTREAM port ($upstream_port) must be $backend_port (the port the backend actually listens on) — a mismatch makes nginx return 502 for every request"
+      fi
+      # API_PORT 是**宿主**暴露端口（compose 映射 host:API_PORT -> container:<后端端口>），
+      # 默认与后端端口相同。允许它不同（对外换宿主端口），
+      # 但 ERP_API_UPSTREAM 仍然必须写容器内的 $backend_port。
+      if [ "$api_port" != "$backend_port" ]; then
+        warn "API_PORT ($api_port) differs from the backend port ($backend_port) — that is the host-published port and may differ, but ERP_API_UPSTREAM must still use $backend_port"
+      fi
+      ;;
+  esac
+fi
+
 # ---------- HTTPS（deploy/docker-compose.https.yml 用到） ----------
 # ★ 这三个变量**只有走「容器内 nginx 终止 TLS」那条路线才需要**，
 #   所以没设时只警告、不报错 —— 纯 HTTP 部署不该被拦下。

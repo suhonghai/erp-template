@@ -109,15 +109,14 @@ cd ../frontend && pnpm install && pnpm build
 
 ## 五、HTTPS
 
-★ **本模板的 HTTPS 由「宿主机 Nginx」终止**，容器内的 nginx 只管反代和静态资源。
-两条路线别搞混：
+★ 容器内的 nginx 只管反代和静态资源；**TLS 一律在它上游终止** —— 三条路线别搞混：
 
-| | 路线 A（推荐） | 路线 B |
-|---|---|---|
-| 谁终止 TLS | **宿主机 Nginx** | 容器内 nginx（web 服务） |
-| 怎么配 | `bash scripts/server-init.sh` 一条命令 | 手改 `deploy/nginx.conf.template` + 在 compose 里挂证书目录 |
-| 证书从哪读 | 宿主机 `/etc/nginx/ssl/` 或 `deploy/certbot/conf/` | 需要改 compose 的 volumes 挂载 |
-| 适合 | 生产（一条命令，证书自动续期） | 纯 docker、不想装宿主 nginx |
+| | 路线 A（推荐） | 路线 B | 路线 C |
+|---|---|---|---|
+| 谁终止 TLS | **宿主机 Nginx** | 容器内 nginx（web 服务） | **外部边缘 nginx**（已在跑，管域名 / 证书） |
+| 怎么配 | `bash scripts/server-init.sh` 一条命令 | 手改 `deploy/nginx.conf.template` + 在 compose 里挂证书目录 | 边缘 nginx 加一个 vhost + **手写全转发头**（见下） |
+| 证书从哪读 | 宿主机 `/etc/nginx/ssl/` 或 `deploy/certbot/conf/` | 需要改 compose 的 volumes 挂载 | **边缘 nginx 自己管**，ERP 完全不碰证书 |
+| 适合 | 生产（一条命令，证书自动续期） | 纯 docker、不想装宿主 nginx | 公司 / 云上已有统一边缘入口，ERP 只挂一个 vhost |
 
 ### 路线 A：一条命令（推荐）
 
@@ -190,18 +189,187 @@ docker compose --env-file deploy/.env \
 ★ **443 之后 80 端口还在**（只服务 ACME 校验 + 301 跳 HTTPS）——
 这是 certbot 续期需要的，别把 80 关了。
 
-### 两条路线的差别在哪
+### 路线 C：复用已有的外部边缘 nginx
 
-| | 路线 A | 路线 B |
+公司 / 云上已经有了一个跑着别的站点的**边缘 nginx**（它本身是容器，可能在另一台机器、
+另一个 docker 网络里），域名和证书都由它管 —— 这时 ERP 不该再抢宿主 80/443，
+而是**在它后面挂一个 vhost**。
+
+**形态**：
+
+```
+浏览器 ──https──▶ 外部边缘 nginx（TLS 在它那里终止：域名 / 证书 / 80→443 跳转）
+                     │ http
+                     ▼
+                   ERP web 容器 nginx（静态资源 + 反代 /api，容器内监听 80）
+                     │ http（容器网络内 http://server:8090）
+                     ▼
+                   ERP server 容器 :8090
+```
+
+★ 这条链路有**两跳反代**（边缘 → ERP 容器 nginx → ERP 后端），
+  转发头的语义就取决于**每一跳都不能乱改**。
+
+#### 硬要求：边缘 nginx 反代到 ERP 时必须自己写全转发头
+
+⚠️ **不能沿用 ERP 容器 nginx 的默认值** —— 它默认自己就是最外层的边缘；
+前面多一层反代时，它拿到的 `$remote_addr` 是**边缘 nginx**，不是真实客户端。
+所以**边缘必须把链完整传下来**。
+
+边缘 nginx 的 `location` 片段（照抄，别改语义）：
+
+```nginx
+location / {
+    proxy_pass http://<ERP web 容器名>:80;   # 见下一节「网络可达」
+
+    # ★ 必须覆盖：不能放任客户端自带这几个头
+    proxy_set_header Host              $host;
+    proxy_set_header X-Forwarded-Host  $host;
+    proxy_set_header X-Forwarded-Port  $server_port;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Real-IP         $remote_addr;
+
+    # ★ 必须追加：保留链上已有的跳，不能压平
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+
+    # ★ 清掉 RFC 7239 的 Forwarded（空串 = 不发给上游）
+    proxy_set_header Forwarded         "";
+}
+```
+
+**为什么这么写**：
+
+| 头 | 语义 | 配错的后果 |
 |---|---|---|
-| compose 文件 | 基础编排 | 基础编排 **+ `docker-compose.https.yml`** |
-| TLS 终止于 | 宿主机 nginx | web 容器内的 nginx |
-| 证书挂载位置 | 宿主机 `/etc/nginx/ssl/` 或 `deploy/certbot/conf/` | 容器内 `/etc/letsencrypt/`（override 文件已配好） |
-| 宿主 443 | 宿主机 nginx 占 | web 容器占（`WEB_HTTPS_PORT` 控制） |
-| 要装宿主 nginx | 要 | 不要 |
-| 适合 | 生产（一条命令） | 纯 docker 环境 |
+| `X-Forwarded-For` | **追加**（`$proxy_add_x_forwarded_for`） | 后端配的是 `server.forward-headers-strategy: native`，Tomcat 的 `RemoteIpValve` 从 XFF 链**从右往左**剥掉受信地址，取**最右的非受信地址**当客户端 IP。覆盖（`$remote_addr`）会把链压成「反代自己的 IP」→ Tomcat 找不到非受信地址 → 回落到 TCP 对端 → **全员同一个 IP** → 全员撞登录限流（10/分）和 IP 限 30 |
+| `X-Forwarded-Host` | **覆盖**（`$host`） | Tomcat 用它改写 serverName；客户端自带的值会被写进绝对 URL（密码重置链接 / OAuth2 `redirect_uri`） |
+| `X-Forwarded-Port` | **覆盖**（`$server_port`） | Tomcat 用它改写 serverPort。不覆盖就会把边缘的 443 写成 ERP 容器内的 80 → 绝对 URL 的端口错 |
+| `X-Forwarded-Proto` | **覆盖**（`$scheme`） | Tomcat 改写 `request.isSecure()`；proto 变 http → `SESSION` / `XSRF-TOKEN` cookie 不带 `Secure` → 登录 200 但立刻被踢回登录页 |
+| `X-Real-IP` | **覆盖**（`$remote_addr`） | `ClientIpResolver` 在 XFF 链不可用时的兜底来源；放任客户端自带 = 直接伪造 IP 绕过限流 / IP 审计 |
+| `Forwarded` | **清空**（`""`） | `ClientIpResolver` **优先读** RFC 7239 的 `Forwarded`；不清就等于在覆盖之外又留了一条伪造通道 |
 
-### 两条路线的共同点：ACME 校验必须走 80
+★ 反过来也成立：**追加** XFF 时，客户端自己伪造的最左值会被 Tomcat 自动忽略
+  （它只取最右的非受信地址）—— 这正是**必须追加**而不是覆盖的另一个理由。
+
+★ 注意两跳的分工：ERP 容器 nginx 会把 `X-Forwarded-Proto` / `X-Forwarded-Port`
+  **透传**给后端（它用 `$http_x_forwarded_*` 取值，取不到才回落到容器内的 http / 80），
+  但它把 `X-Real-IP` 重写成**它的直接对端**（= 边缘 nginx 的 IP）。
+  所以**真实客户端 IP 最终是靠 XFF 链传到后端的** —— 这也是 XFF 必须追加、
+  边缘必须写对的原因。
+
+#### 网络可达：ERP 容器要能被边缘 nginx 解析到
+
+**① 同一张 docker 网络（推荐，容器间走内网）**
+
+边缘 nginx 所在的 compose：
+
+```yaml
+networks:
+  edge_net:
+    external: true
+    name: <边缘网络名>
+
+services:
+  edge-nginx:
+    networks: [edge_net]
+```
+
+ERP 这边用 override 挂上去：
+
+```yaml
+# deploy/docker-compose.edge.yml（自己新建这个文件）
+services:
+  web:
+    networks:
+      - default
+      - edge_net
+
+networks:
+  edge_net:
+    external: true
+    name: <边缘网络名>
+```
+
+```bash
+docker compose --env-file deploy/.env \
+  -f deploy/docker-compose.release.yml \
+  -f deploy/docker-compose.edge.yml up -d
+```
+
+挂上之后边缘 nginx 直接用**服务名**找 ERP：
+
+```nginx
+proxy_pass http://web:80;   # compose 服务名 web = ERP 的 web 容器
+```
+
+**② 宿主可达地址（边缘在别的机器 / 别的宿主机）**
+
+边缘 nginx 反代到宿主上 **ERP web 容器发布出来的那个端口**：
+
+```nginx
+proxy_pass http://<宿主可达地址>:<WEB_PORT>;
+```
+
+⚠️ 同宿部署时 `<宿主可达地址>` 填 `host.docker.internal`
+  （Linux 上要给容器加 `--add-host=host.docker.internal:host-gateway`）
+  或宿主内网 IP；跨机部署还要在宿主防火墙上对边缘 IP 放行该端口。
+⚠️ 后端 8090 仍然只绑 127.0.0.1，**不要**改成 `0.0.0.0`（见 `deploy/docker-compose.release.yml` 的注释）。
+
+#### 端口占用提醒
+
+- 边缘 nginx 已经占了宿主的 **80 / 443** → ERP 这边**不能**再叠加
+  `deploy/docker-compose.https.yml`（它默认把宿主 443 映射给 web 容器：
+  `${WEB_HTTPS_PORT:-443}:443`）。
+  要么就走本节的路线 C（TLS 全在边缘，ERP 不碰证书），
+  要么把 `WEB_HTTPS_PORT` 改成别的空闲端口。
+- 同理，基础编排里 `WEB_PORT` 默认 **80**；边缘占了宿主 80 时，
+  把 `deploy/.env` 里的 `WEB_PORT` 改成别的空闲端口（如 8092），
+  否则 ERP web 容器会因端口被占起不来。
+- 路线 C 下**不需要** `docker-compose.https.yml`，
+  也**不需要** certbot 容器和续期 crontab —— 证书是边缘的事。
+
+#### 受信代理网段
+
+后端只采信**受信代理**转发的头（`erp.ratelimit.trusted-proxies`，
+生产用 `ERP_RATELIMIT_TRUSTED_PROXIES` 配；默认值含 `127.0.0.1`、`::1`、
+`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`）。
+
+- 走**① 同一张 docker 网络** → docker 私有网段默认就在受信范围内，不用额外配。
+- 走**② 宿主可达地址** → 边缘 nginx 的出口 IP 可能不在默认网段里，
+  要把它填进 `ERP_RATELIMIT_TRUSTED_PROXIES`；
+  不填的话所有人的请求都会被算成同一个 IP（全员撞登录限流）。
+
+#### 部署后自查
+
+```bash
+# ① 客户端 IP 有没有被正确识别
+docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml exec -T postgres \
+  psql -U erp -d erp \
+  -c "select client_ip, count(*) from audit_log group by 1 order by 2 desc limit 5;"
+
+# ② proto 有没有被改对（cookie 必须带 Secure）
+curl -sSI https://你的域名/api/v1/auth/me | grep -i set-cookie
+```
+
+★ `client_ip` 里出现**伪造的公网 IP**（比如攻击者自己填的 `1.2.3.4`）
+  就说明**转发头没配对** —— 先查边缘 nginx 的 `proxy_set_header`
+  有没有按上表覆盖 / 追加写对。
+  正常情况下这里应该是**真实客户端 IP**：既不是边缘 nginx 的 IP，
+  也不是 `127.0.0.1` / 容器 IP。
+★ ② 里 `Set-Cookie` 没有 `Secure` → `X-Forwarded-Proto` 没传对（后端以为自己在 http）。
+
+### 三条路线的差别在哪
+
+| | 路线 A | 路线 B | 路线 C |
+|---|---|---|---|
+| compose 文件 | 基础编排 | 基础编排 **+ `docker-compose.https.yml`** | 基础编排（**不加** https override） |
+| TLS 终止于 | 宿主机 nginx | web 容器内的 nginx | **外部边缘 nginx** |
+| 证书挂载位置 | 宿主机 `/etc/nginx/ssl/` 或 `deploy/certbot/conf/` | 容器内 `/etc/letsencrypt/`（override 文件已配好） | 不需要（ERP 不碰证书） |
+| 宿主 443 | 宿主机 nginx 占 | web 容器占（`WEB_HTTPS_PORT` 控制） | **边缘 nginx 占**（ERP 不能再占） |
+| 要装宿主 nginx | 要 | 不要 | 不要（边缘在别处） |
+| 适合 | 生产（一条命令） | 纯 docker 环境 | 已有统一边缘入口，ERP 只挂一个 vhost |
+
+### 路线 A / B 的共同点：ACME 校验必须走 80
 
 certbot 用 **webroot 模式**做 HTTP-01 验证 —— 它往 webroot 目录写一个 token 文件，
 然后让 Let's Encrypt 去 `http://你的域名/.well-known/acme-challenge/<token>` 取。
@@ -214,6 +382,9 @@ certbot 用 **webroot 模式**做 HTTP-01 验证 —— 它往 webroot 目录写
 - certbot 容器和 nginx 必须看到**同一个 webroot 目录**
   —— compose 里 certbot 挂 `./certbot/webroot:/var/www/certbot`，nginx 侧要挂同一个宿主目录
 
+★ **路线 C 不适用本节**：证书由边缘 nginx 自行签发 / 续期，ERP 这边没有 certbot 容器，
+  也没有 `deploy/certbot/webroot` 这套 webroot 目录 —— 那台边缘 nginx 自己怎么签怎么续。
+
 ### 自动续期
 
 ```bash
@@ -221,6 +392,8 @@ crontab -e
 # 每天 3 点和 15 点检查一次（certbot 只在到期前 30 天内才真续）
 0 3,15 * * * /path/to/my-erp/deploy/certbot/renew.sh >> /path/to/my-erp/deploy/certbot/renew.log 2>&1
 ```
+
+★ 路线 C 不需要本节 —— 证书的续期是**边缘 nginx** 那边的 crontab / 定时任务的事。
 
 ---
 

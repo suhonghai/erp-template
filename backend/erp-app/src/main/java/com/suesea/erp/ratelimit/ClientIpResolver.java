@@ -17,6 +17,32 @@ import org.springframework.stereotype.Component;
  * be forged by any client to bypass rate limiting / login throttling. When the
  * peer is trusted, the chain is parsed right-to-left and the first untrusted
  * hop is taken as the real client address.
+ *
+ * <p>★ 与后端 native 策略（Tomcat {@code RemoteIpValve}）的**分工**：
+ *
+ * <ul>
+ *   <li><b>主链路在框架层</b>：后端配的是 {@code server.forward-headers-strategy: native}，
+ *       Tomcat 的 {@code RemoteIpValve} 已经把 {@code remoteAddr} 改写成「最右的非受信地址」
+ *       —— 也就是真实客户端地址（对端不是受信代理时原样保留 TCP 对端地址）。
+ *       审计日志、{@code request.getRemoteAddr()} 拿到的都是它改写后的值。</li>
+ *   <li><b>本类是防御纵深 / 兜底</b>：限流身份（登录限流、下载限流）和 IP 审计这类
+ *       「必须自己说了算」的场景，自己再解析一遍转发头 ——
+ *       不依赖框架有没有配好转发头，也不依赖反代用的是覆盖语义还是追加语义。</li>
+ *   <li><b>两层会叠在一起</b>：因为 RemoteIpValve 已经改写过 remoteAddr，本类拿到的对端地址
+ *       通常**已经是真实客户端**，于是「对端不可信 → 直接用 remoteAddr」这条分支先命中，
+ *       结果与 RemoteIpValve 一致；只有当 remoteAddr 仍是受信代理（反代没配好 / 直连代理）时，
+ *       本类才真的去解析 {@code X-Forwarded-For} / {@code Forwarded} / {@code X-Real-IP}。</li>
+ * </ul>
+ *
+ * <p>★ <b>两套受信网段必须保持一致</b>：Tomcat 侧是
+ * {@code server.tomcat.remoteip.internal-proxies}（默认含 {@code 169.254.0.0/16}、
+ * {@code 100.64.0.0/10}、{@code fc00::/7}、{@code fe80::/10} 以及整个 {@code 127.0.0.0/8}），
+ * 本类是 {@code erp.ratelimit.trusted-proxies}（回落值见 {@code DEFAULT_TRUSTED_PROXIES}：
+ * {@code 127.0.0.1}、{@code ::1}、{@code 10.0.0.0/8}、{@code 172.16.0.0/12}、
+ * {@code 192.168.0.0/16} —— **不含** 100.64/10 与整个 127.0.0.0/8）。
+ * 两边不一致会出现「Tomcat 认这个代理、本类不认」：本类会把 Tomcat 已经剥掉的转发头
+ * 当成可信输入再解析一遍 —— 轻则取到错的客户端 IP（限流误伤/漏放），
+ * 重则让本已不可信的转发头重新进入判断。改任何一边都要同步另一边。
  */
 @Component
 public class ClientIpResolver {

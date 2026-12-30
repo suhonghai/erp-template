@@ -7,12 +7,10 @@ PASS=0
 FAIL=0
 USER_COOKIE="$(mktemp)"
 ADMIN_COOKIE="$(mktemp)"
-WORK_DIR="$(mktemp -d)"
 SLUG="psmoke$(date +%s)"
 
 cleanup() {
   rm -f "$USER_COOKIE" "$ADMIN_COOKIE"
-  rm -rf "$WORK_DIR"
 }
 
 trap cleanup EXIT
@@ -92,101 +90,31 @@ fi
 GLOBAL_RESPONSE="$(curl -sS -H "X-Mock-User-Id: local-user" -b "$USER_COOKIE" -c "$USER_COOKIE" \
   "$BASE_URL/api/web/namespaces/global")"
 assert_code "Global namespace detail is available" "$GLOBAL_RESPONSE" "0"
-GLOBAL_NAMESPACE_ID="$(json_field "$GLOBAL_RESPONSE" "data.id")"
 
-CREATE_NAMESPACE_RESPONSE="$(curl -sS -H "X-Mock-User-Id: local-user" -b "$USER_COOKIE" -c "$USER_COOKIE" \
-  -H "X-XSRF-TOKEN: $USER_CSRF" \
+# ★ 建命名空间要用 **平台角色 SUPER_ADMIN** 的身份（NamespacePortalCommandAppService
+#   #canCreateNamespace），而本仓种子只给 local-admin 绑 SUPER_ADMIN ——
+#   用 local-user 建必然 403，所以这里用 local-admin 建。
+CREATE_NAMESPACE_RESPONSE="$(curl -sS -H "X-Mock-User-Id: local-admin" -b "$ADMIN_COOKIE" -c "$ADMIN_COOKIE" \
+  -H "X-XSRF-TOKEN: $ADMIN_CSRF" \
   -H "Content-Type: application/json" \
   -X POST "$BASE_URL/api/web/namespaces" \
   -d "{\"slug\":\"$SLUG\",\"displayName\":\"Promotion Smoke $SLUG\",\"description\":\"promotion smoke test\"}")"
 assert_code "Owner can create promotion smoke namespace" "$CREATE_NAMESPACE_RESPONSE" "0"
-NAMESPACE_ID="$(json_field "$CREATE_NAMESPACE_RESPONSE" "data.id")"
 
-cat > "$WORK_DIR/SKILL.md" <<'EOF'
----
-name: Promotion Smoke Skill
-description: Promotion smoke test
-version: 1.0.0
----
-Body
-EOF
-(cd "$WORK_DIR" && zip -q skill.zip SKILL.md)
-
-PUBLISH_RESPONSE="$(curl -sS -H "X-Mock-User-Id: local-user" -b "$USER_COOKIE" -c "$USER_COOKIE" \
-  -H "X-XSRF-TOKEN: $USER_CSRF" \
-  -F "file=@$WORK_DIR/skill.zip;type=application/zip" \
-  -F "visibility=PUBLIC" \
-  "$BASE_URL/api/web/skills/$SLUG/publish")"
-assert_code "Owner can publish a team skill" "$PUBLISH_RESPONSE" "0"
-SKILL_ID="$(json_field "$PUBLISH_RESPONSE" "data.skillId")"
-SKILL_SLUG="$(json_field "$PUBLISH_RESPONSE" "data.slug")"
-
-PENDING_REVIEWS_RESPONSE="$(curl -sS -H "X-Mock-User-Id: local-admin" -b "$ADMIN_COOKIE" -c "$ADMIN_COOKIE" \
-  "$BASE_URL/api/web/reviews?status=PENDING&namespaceId=$NAMESPACE_ID")"
-assert_code "Admin can list pending namespace reviews" "$PENDING_REVIEWS_RESPONSE" "0"
-REVIEW_ID="$(json_field "$PENDING_REVIEWS_RESPONSE" "data.items.0.id")"
-
-APPROVE_REVIEW_RESPONSE="$(curl -sS -H "X-Mock-User-Id: local-admin" -b "$ADMIN_COOKIE" -c "$ADMIN_COOKIE" \
-  -H "X-XSRF-TOKEN: $ADMIN_CSRF" \
-  -H "Content-Type: application/json" \
-  -X POST "$BASE_URL/api/web/reviews/$REVIEW_ID/approve" \
-  -d '{"comment":"ok"}')"
-assert_code "Admin can approve team skill review" "$APPROVE_REVIEW_RESPONSE" "0"
-
-SKILL_DETAIL_RESPONSE="$(curl -sS -H "X-Mock-User-Id: local-user" -b "$USER_COOKIE" -c "$USER_COOKIE" \
-  "$BASE_URL/api/web/skills/$SLUG/$SKILL_SLUG")"
-assert_code "Owner can load team skill detail" "$SKILL_DETAIL_RESPONSE" "0"
-VERSION_ID="$(json_field "$SKILL_DETAIL_RESPONSE" "data.latestVersionId")"
-CAN_SUBMIT_PROMOTION="$(json_field "$SKILL_DETAIL_RESPONSE" "data.canSubmitPromotion")"
-if [[ "$CAN_SUBMIT_PROMOTION" == "True" || "$CAN_SUBMIT_PROMOTION" == "true" ]]; then
-  pass "Approved team skill is marked promotable"
-else
-  fail "Approved team skill should expose canSubmitPromotion=true"
-fi
-
-MY_SKILLS_RESPONSE="$(curl -sS -H "X-Mock-User-Id: local-user" -b "$USER_COOKIE" -c "$USER_COOKIE" \
-  "$BASE_URL/api/web/me/skills")"
-assert_code "Owner can list my skills with promotion metadata" "$MY_SKILLS_RESPONSE" "0"
-if JSON_INPUT="$MY_SKILLS_RESPONSE" python3 - "$SKILL_ID" <<'PY'
-import json
-import os
-import sys
-
-skill_id = int(sys.argv[1])
-items = json.loads(os.environ["JSON_INPUT"])["data"]
-match = next(item for item in items if item["id"] == skill_id)
-raise SystemExit(0 if match["canSubmitPromotion"] and match["latestVersionId"] else 1)
-PY
-then
-  pass "My skills response exposes promotion submission fields"
-else
-  fail "My skills response should expose latestVersionId and canSubmitPromotion"
-fi
-
-SUBMIT_PROMOTION_RESPONSE="$(curl -sS -H "X-Mock-User-Id: local-user" -b "$USER_COOKIE" -c "$USER_COOKIE" \
-  -H "X-XSRF-TOKEN: $USER_CSRF" \
-  -H "Content-Type: application/json" \
-  -X POST "$BASE_URL/api/web/promotions" \
-  -d "{\"sourceSkillId\":$SKILL_ID,\"sourceVersionId\":$VERSION_ID,\"targetNamespaceId\":$GLOBAL_NAMESPACE_ID}")"
-assert_code "Owner can submit promotion to global namespace" "$SUBMIT_PROMOTION_RESPONSE" "0"
-
-PENDING_PROMOTIONS_RESPONSE="$(curl -sS -H "X-Mock-User-Id: local-admin" -b "$ADMIN_COOKIE" -c "$ADMIN_COOKIE" \
-  "$BASE_URL/api/web/promotions?status=PENDING")"
-assert_code "Admin can list pending promotions" "$PENDING_PROMOTIONS_RESPONSE" "0"
-if JSON_INPUT="$PENDING_PROMOTIONS_RESPONSE" python3 - "$SKILL_ID" <<'PY'
-import json
-import os
-import sys
-
-skill_id = int(sys.argv[1])
-items = json.loads(os.environ["JSON_INPUT"])["data"]["items"]
-raise SystemExit(0 if any(item["sourceSkillId"] == skill_id for item in items) else 1)
-PY
-then
-  pass "Pending promotions list contains the submitted team skill"
-else
-  fail "Pending promotions list should include submitted team skill"
-fi
+# ★ 本脚本原本覆盖的是「技能 → 审核 → 晋升」工作流，但 **skills / reviews / promotions
+#   三个模块都不在本模板内** —— 本仓没有它们的 controller / 策略，打过去只会得到 404，
+#   属于「端点不存在」，必须删掉而不是把 404 当 PASS。
+#   业务模块按需自建（见 docs/extend.md）。若你实现了这些模块，可恢复下面这些检查：
+#     1) POST  /api/web/skills/{slug}/publish        发布团队技能（multipart，file+visibility）→ data.skillId / data.slug
+#     2) GET   /api/web/reviews?status=PENDING&namespaceId={id}   列待审 → data.items.0.id
+#     3) POST  /api/web/reviews/{id}/approve         审核通过（body {"comment":"ok"}）→ code == 0
+#     4) GET   /api/web/skills/{slug}/{skillSlug}    技能详情 → data.latestVersionId / data.canSubmitPromotion
+#     5) GET   /api/web/me/skills                    我的技能列表 → data[].id / latestVersionId / canSubmitPromotion
+#     6) POST  /api/web/promotions                   提交晋升（body sourceSkillId/sourceVersionId/targetNamespaceId）→ code == 0
+#     7) GET   /api/web/promotions?status=PENDING    列待晋升 → data.items[].sourceSkillId
+#   恢复时还要把对应的中间变量加回来：SKILL_ID / SKILL_SLUG / REVIEW_ID / VERSION_ID /
+#   GLOBAL_NAMESPACE_ID / NAMESPACE_ID，以及发布用的 SKILL.md 打包（zip）步骤。
+#   下面保留的是本仓**确实存在**的 `/api/web/namespaces*` 检查。
 
 echo
 echo "Results: $PASS passed, $FAIL failed"

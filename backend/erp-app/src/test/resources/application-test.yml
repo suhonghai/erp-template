@@ -54,3 +54,19 @@ logging:
     root: ERROR
     com.suesea.erp: ERROR
     org.springframework: ERROR
+
+# ★ 测试环境**不开** prometheus 端点（生产默认开着，见 main 的 application.yml）。
+#   原因：① 测试不需要抓指标；② 仓库里有一条测试（PrometheusEndpointTest）
+#   锁的是「本环境下 prometheus 端点是关的」—— 保持测试环境的配置原样，
+#   那条测试不用改也能继续成立（它验的是「端点关着也不影响自定义指标入库」）。
+#   ★ 这里只关「暴露」与「导出」，不影响鉴权：/actuator/prometheus 依旧受
+#     RouteSecurityPolicyRegistry 的 SUPER_ADMIN / AUDITOR 角色保护（PrometheusSecurityTest）。
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  metrics:
+    export:
+      prometheus:
+        enabled: false

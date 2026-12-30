@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# ★ 前置条件：脚本用「注册新账号」跑匿名/登录态断言，最后用 **bootstrap 管理员** 登录一次。
+#   管理员凭据来自环境变量，与 application.yml / compose 的 BOOTSTRAP_ADMIN_* 一一对应：
+#     BOOTSTRAP_ADMIN_USERNAME（默认 admin）
+#     BOOTSTRAP_ADMIN_PASSWORD（默认 ChangeMe!2026）
+#   ★ 本地部署若改了密码（例：deploy/.env 里 ERP_BOOTSTRAP_ADMIN_PASSWORD=LocalDev@12345），
+#     就要显式传进来，否则最后那条「Admin login」会 401：
+#     BOOTSTRAP_ADMIN_PASSWORD='LocalDev@12345' bash deploy/scripts/smoke-test.sh
+#   这是**凭据前置条件**，不是断言写错 —— 密码对时该 check 就是 200。
 BASE_URL="${1:-http://localhost:8090}"
 PASS=0
 FAIL=0
@@ -35,9 +43,15 @@ echo "=== Erp Smoke Test ==="
 echo "Target: $BASE_URL"
 echo
 
+# ★ 下面这四条 check 都是**匿名**请求（curl 不带任何 Cookie），
+#   期望值必须跟「匿名视角」下后端的真实鉴权结果对齐 —— 否则冒烟会一直挂。
 check "Health endpoint" "$BASE_URL/actuator/health" "200"
-check "Prometheus metrics" "$BASE_URL/actuator/prometheus" "200"
-check "Namespaces API" "$BASE_URL/api/v1/namespaces" "200"
+# ★ 指标端点要求登录角色（SUPER_ADMIN / AUDITOR，见 RouteSecurityPolicyRegistry），
+#   匿名访问必然 401 —— 这是**安全断言**（确认指标没有裸奔），不是失败。
+check "Prometheus metrics (anonymous must be 401)" "$BASE_URL/actuator/prometheus" "401"
+# ★ 命名空间列表是 authenticated（登录即可），匿名必然 401 —— 同样是安全断言。
+check "Namespaces API (anonymous must be 401)" "$BASE_URL/api/v1/namespaces" "401"
+# ★ /api/v1/auth/me 在路由上是 permitAll，但控制器在拿不到会话时抛 401。
 check "Auth required" "$BASE_URL/api/v1/auth/me" "401"
 
 curl -s -c "$COOKIE_JAR" "$BASE_URL/api/v1/auth/me" >/dev/null
@@ -103,11 +117,10 @@ else
   FAIL=$((FAIL + 1))
 fi
 
-# ---- Label Management (requires admin) ----
+# ---- Admin session (bootstrap admin login) ----
 ADMIN_USERNAME="${BOOTSTRAP_ADMIN_USERNAME:-admin}"
 ADMIN_PASSWORD="${BOOTSTRAP_ADMIN_PASSWORD:-ChangeMe!2026}"
 ADMIN_COOKIE_JAR="$(mktemp)"
-LABEL_SLUG="smoke-label-$(date +%s)"
 
 cleanup_admin() {
   rm -f "$ADMIN_COOKIE_JAR"
@@ -134,58 +147,17 @@ else
   FAIL=$((FAIL + 1))
 fi
 
-# Refresh CSRF after login
-ADMIN_CSRF="$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$ADMIN_COOKIE_JAR" | tail -n 1)"
-
-# Create label definition
-CREATE_LABEL_STATUS="$(curl --max-time 10 -s -o /dev/null -w "%{http_code}" \
-  -X POST "$BASE_URL/api/v1/admin/labels" \
-  -b "$ADMIN_COOKIE_JAR" \
-  -H "X-XSRF-TOKEN: $ADMIN_CSRF" \
-  -H "Content-Type: application/json" \
-  -d "{\"slug\":\"$LABEL_SLUG\",\"type\":\"RECOMMENDED\",\"visibleInFilter\":true,\"sortOrder\":99,\"translations\":[{\"locale\":\"en\",\"displayName\":\"Smoke Label\"}]}" || true)"
-if [[ "$CREATE_LABEL_STATUS" == "200" ]]; then
-  echo "PASS: Create label definition (HTTP $CREATE_LABEL_STATUS)"
-  PASS=$((PASS + 1))
-else
-  echo "FAIL: Create label definition (got $CREATE_LABEL_STATUS)"
-  FAIL=$((FAIL + 1))
-fi
-
-# List admin label definitions
-LIST_LABELS_STATUS="$(curl --max-time 10 -s -o /dev/null -w "%{http_code}" \
-  -b "$ADMIN_COOKIE_JAR" "$BASE_URL/api/v1/admin/labels" || true)"
-if [[ "$LIST_LABELS_STATUS" == "200" ]]; then
-  echo "PASS: List admin label definitions (HTTP $LIST_LABELS_STATUS)"
-  PASS=$((PASS + 1))
-else
-  echo "FAIL: List admin label definitions (got $LIST_LABELS_STATUS)"
-  FAIL=$((FAIL + 1))
-fi
-
-# List visible labels (public)
-VISIBLE_LABELS_STATUS="$(curl --max-time 10 -s -o /dev/null -w "%{http_code}" \
-  "$BASE_URL/api/v1/labels" || true)"
-if [[ "$VISIBLE_LABELS_STATUS" == "200" ]]; then
-  echo "PASS: List visible labels (HTTP $VISIBLE_LABELS_STATUS)"
-  PASS=$((PASS + 1))
-else
-  echo "FAIL: List visible labels (got $VISIBLE_LABELS_STATUS)"
-  FAIL=$((FAIL + 1))
-fi
-
-# Delete label definition (cleanup)
-DELETE_LABEL_STATUS="$(curl --max-time 10 -s -o /dev/null -w "%{http_code}" \
-  -X DELETE "$BASE_URL/api/v1/admin/labels/$LABEL_SLUG" \
-  -b "$ADMIN_COOKIE_JAR" \
-  -H "X-XSRF-TOKEN: $ADMIN_CSRF" || true)"
-if [[ "$DELETE_LABEL_STATUS" == "200" || "$DELETE_LABEL_STATUS" == "204" ]]; then
-  echo "PASS: Delete label definition (HTTP $DELETE_LABEL_STATUS)"
-  PASS=$((PASS + 1))
-else
-  echo "FAIL: Delete label definition (got $DELETE_LABEL_STATUS)"
-  FAIL=$((FAIL + 1))
-fi
+# ---- Label Management (requires admin) ----
+# ★ labels 模块（`/api/v1/admin/labels`、`/api/v1/labels`）**不在本模板内** ——
+#   业务模块按需自建（见 docs/extend.md）。本模板不含该 controller / 策略，
+#   这几条检查打过去只会得到 404，属于「端点不存在」，必须删掉而不是把 404 当 PASS。
+#   若你实现了该模块，可恢复这段检查：
+#     1) POST   /api/v1/admin/labels            创建 label 定义（需 SUPER_ADMIN，body 含 slug/type/visibleInFilter/sortOrder/translations）
+#     2) GET    /api/v1/admin/labels            列 label 定义（需 SUPER_ADMIN）
+#     3) GET    /api/v1/labels                  列可见 label（登录即可）
+#     4) DELETE /api/v1/admin/labels/{slug}     删 label 清理（需 SUPER_ADMIN，200/204）
+#   恢复时还要把变量定义加回来：LABEL_SLUG="smoke-label-$(date +%s)"（第 4 条按 slug 删除）。
+#   下面保留下来的「Admin login」检查与 labels 无关，仍覆盖管理员登录路径。
 
 echo
 echo "Results: $PASS passed, $FAIL failed"
