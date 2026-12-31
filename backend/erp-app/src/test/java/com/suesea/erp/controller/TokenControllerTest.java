@@ -55,7 +55,7 @@ class TokenControllerTest {
     private ApiTokenService apiTokenService;
 
     @Test
-    void revoke_returns204NoContent() throws Exception {
+    void revoke_returnsUnifiedEnvelope() throws Exception {
         PlatformPrincipal principal = new PlatformPrincipal(
                 "user-42", "tester", "tester@example.com", "", "github", Set.of("USER")
         );
@@ -66,8 +66,8 @@ class TokenControllerTest {
         mockMvc.perform(delete("/api/v1/tokens/7")
                         .with(authentication(auth))
                         .with(csrf()))
-                .andExpect(status().isNoContent())
-                .andExpect(content().string(""));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
 
         verify(apiTokenService).revokeToken(7L, "user-42");
     }

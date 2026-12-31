@@ -13,7 +13,10 @@ import com.suesea.erp.ratelimit.ClientIpResolver;
 import com.suesea.erp.service.AdminProfileReviewAppService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
  * require USER_ADMIN or SUPER_ADMIN role.
  */
 @RestController
+@Validated
 @RequestMapping("/api/v1/admin/profile-reviews")
 public class AdminProfileReviewController extends BaseApiController {
 
@@ -46,8 +50,8 @@ public class AdminProfileReviewController extends BaseApiController {
     @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<PageResponse<ProfileReviewSummaryResponse>> list(
             @RequestParam(required = false) String status,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @RequestParam(defaultValue = "DESC") String sortDirection) {
         return ok("response.success", appService.list(status, page, size, sortDirection));
     }

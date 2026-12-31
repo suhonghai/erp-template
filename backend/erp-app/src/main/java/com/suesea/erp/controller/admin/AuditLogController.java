@@ -6,7 +6,10 @@ import com.suesea.erp.dto.ApiResponseFactory;
 import com.suesea.erp.dto.AuditLogItemResponse;
 import com.suesea.erp.dto.PageResponse;
 import com.suesea.erp.service.AdminAuditLogAppService;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
@@ -15,6 +18,7 @@ import java.time.Instant;
  * Read-only audit log endpoints for auditors and super administrators.
  */
 @RestController
+@Validated
 @RequestMapping("/api/v1/admin/audit-logs")
 public class AuditLogController extends BaseApiController {
 
@@ -29,8 +33,8 @@ public class AuditLogController extends BaseApiController {
     @GetMapping
     @PreAuthorize("hasAnyRole('AUDITOR', 'SUPER_ADMIN')")
     public ApiResponse<PageResponse<AuditLogItemResponse>> listAuditLogs(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @RequestParam(required = false) String userId,
             @RequestParam(required = false) String action,
             @RequestParam(required = false) String requestId,

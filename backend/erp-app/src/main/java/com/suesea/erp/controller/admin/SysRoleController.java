@@ -9,7 +9,10 @@ import com.suesea.erp.dto.SysRoleRequest;
 import com.suesea.erp.dto.SysRoleResponse;
 import com.suesea.erp.service.SysRoleService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +29,7 @@ import java.util.List;
  * Administrative endpoints for managing ERP roles and their permission bindings.
  */
 @RestController
+@Validated
 @RequestMapping("/api/v1/admin/roles")
 public class SysRoleController extends BaseApiController {
 
@@ -40,8 +44,8 @@ public class SysRoleController extends BaseApiController {
     @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<PageResponse<SysRoleResponse>> listRoles(
             @RequestParam(required = false) String search,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return ok("response.success.read", sysRoleService.listRoles(search, page, size));
     }
 

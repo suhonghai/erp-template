@@ -131,15 +131,18 @@ public class LocalAuthService {
         UserAccount user = userAccountRepository.findById(credential.getUserId())
             .orElseThrow(() -> new IllegalStateException("User not found for local credential"));
 
-        ensureUserCanLogin(user);
-        ensureNotLocked(credential);
-
         if (!passwordEncoder.matches(password, credential.getPasswordHash())) {
             // ★ 必须走 REQUIRES_NEW 独立事务：本方法抛出的 AuthFlowException 会回滚当前事务，
             //   失败计数/锁定状态若写在同一个事务里永远落不了库。
             credentialFailureService.recordFailedAttempt(credential.getUserId(), credential);
             throw invalidCredentials();
         }
+
+        // ★ 账号状态 / 锁定检查放在密码匹配**之后**：否则未认证者无需知道密码，
+        //   就能用任意用户名探测「账号被禁用 / 待激活 / 已锁定 + 剩余分钟数」，
+        //   构成账号枚举与状态泄露（见 code-review-2026-12-31.md #5）。
+        ensureUserCanLogin(user);
+        ensureNotLocked(credential);
 
         credential.setFailedAttempts(0);
         credential.setLockedUntil(null);

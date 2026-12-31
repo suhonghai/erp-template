@@ -5,6 +5,7 @@ import com.suesea.erp.domain.attachment.SysAttachment;
 import com.suesea.erp.dto.ApiResponse;
 import com.suesea.erp.dto.ApiResponseFactory;
 import com.suesea.erp.dto.AttachmentResponse;
+import com.suesea.erp.exception.UnauthorizedException;
 import com.suesea.erp.service.AttachmentService;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
@@ -46,8 +47,13 @@ public class AttachmentController extends BaseApiController {
 
     /** GET /api/v1/attachments/{id} —— 同源下载，浏览器自动带上 Session Cookie */
     @GetMapping("/{id}")
-    public ResponseEntity<InputStreamResource> download(@PathVariable Long id) {
-        SysAttachment attachment = attachmentService.load(id);
+    public ResponseEntity<InputStreamResource> download(@PathVariable Long id,
+                                                        @AuthenticationPrincipal PlatformPrincipal principal) {
+        if (principal == null) {
+            throw new UnauthorizedException("error.auth.required");
+        }
+        // ★ 只允许下载自己上传的文件，杜绝按自增 id 枚举他人附件（见 code-review-2026-12-31.md #2）
+        SysAttachment attachment = attachmentService.load(id, principal.userId());
         String filename = URLEncoder.encode(attachment.getOriginalName(), StandardCharsets.UTF_8)
                 .replace("+", "%20");
         return ResponseEntity.ok()

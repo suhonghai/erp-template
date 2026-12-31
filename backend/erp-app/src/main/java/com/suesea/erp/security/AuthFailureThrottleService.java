@@ -39,7 +39,11 @@ public class AuthFailureThrottleService {
     public void resetIdentifier(String category, String identifier) {
         String key = identifierKey(category, identifier);
         if (key != null) {
-            redisTemplate.delete(key);
+            try {
+                redisTemplate.delete(key);
+            } catch (RuntimeException ignored) {
+                // Redis 不可达：重置失败无碍（计数本身也会失效）
+            }
         }
     }
 
@@ -47,14 +51,20 @@ public class AuthFailureThrottleService {
         if (key == null) {
             return false;
         }
-        String value = redisTemplate.opsForValue().get(key);
-        if (value == null) {
-            return false;
-        }
+        // ★ Redis 不可达时降级为「不限制」而不是抛异常 —— 否则登录接口直接 500、全站登不进
+        //   （对比 CaptchaService 有内存 fallback，登录节流这条链不能没有降级）。
         try {
-            return Integer.parseInt(value) >= limit;
-        } catch (NumberFormatException ignored) {
-            redisTemplate.delete(key);
+            String value = redisTemplate.opsForValue().get(key);
+            if (value == null) {
+                return false;
+            }
+            try {
+                return Integer.parseInt(value) >= limit;
+            } catch (NumberFormatException ignored) {
+                redisTemplate.delete(key);
+                return false;
+            }
+        } catch (RuntimeException ignored) {
             return false;
         }
     }
@@ -63,9 +73,13 @@ public class AuthFailureThrottleService {
         if (key == null) {
             return;
         }
-        Long count = redisTemplate.opsForValue().increment(key);
-        if (count != null && count == 1L) {
-            redisTemplate.expire(key, WINDOW);
+        try {
+            Long count = redisTemplate.opsForValue().increment(key);
+            if (count != null && count == 1L) {
+                redisTemplate.expire(key, WINDOW);
+            }
+        } catch (RuntimeException ignored) {
+            // Redis 不可达：放弃记录失败次数（放行），登录仍可用
         }
     }
 
@@ -79,11 +93,15 @@ public class AuthFailureThrottleService {
         if (key == null) {
             return 1;
         }
-        Long seconds = redisTemplate.getExpire(key);
-        if (seconds == null || seconds <= 0) {
+        try {
+            Long seconds = redisTemplate.getExpire(key);
+            if (seconds == null || seconds <= 0) {
+                return 1;
+            }
+            return Math.max(1, (seconds + 59) / 60);
+        } catch (RuntimeException ignored) {
             return 1;
         }
-        return Math.max(1, (seconds + 59) / 60);
     }
 
     private String identifierKey(String category, String identifier) {

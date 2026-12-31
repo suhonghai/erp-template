@@ -155,6 +155,8 @@ class LocalAuthServiceTest {
 
         given(credentialRepository.findByUsernameIgnoreCase("alice")).willReturn(Optional.of(credential));
         given(userAccountRepository.findById("usr_1")).willReturn(Optional.of(user));
+        // ★ 状态检查在密码匹配之后：只有密码正确才能看到「已锁定」状态
+        given(passwordEncoder.matches("Abcd123!", "encoded")).willReturn(true);
 
         assertThatThrownBy(() -> service.login("alice", "Abcd123!"))
             .isInstanceOf(AuthFlowException.class)
@@ -184,6 +186,7 @@ class LocalAuthServiceTest {
 
         given(credentialRepository.findByUsernameIgnoreCase("alice")).willReturn(Optional.of(credential));
         given(userAccountRepository.findById("usr_1")).willReturn(Optional.of(user));
+        given(passwordEncoder.matches("Abcd123!", "encoded")).willReturn(true);
 
         assertThatThrownBy(() -> service.login("alice", "Abcd123!"))
             .isInstanceOf(AuthFlowException.class)
@@ -198,6 +201,7 @@ class LocalAuthServiceTest {
 
         given(credentialRepository.findByUsernameIgnoreCase("alice")).willReturn(Optional.of(credential));
         given(userAccountRepository.findById("usr_1")).willReturn(Optional.of(user));
+        given(passwordEncoder.matches("Abcd123!", "encoded")).willReturn(true);
 
         assertThatThrownBy(() -> service.login("alice", "Abcd123!"))
             .isInstanceOf(AuthFlowException.class)
@@ -212,6 +216,7 @@ class LocalAuthServiceTest {
 
         given(credentialRepository.findByUsernameIgnoreCase("alice")).willReturn(Optional.of(credential));
         given(userAccountRepository.findById("usr_1")).willReturn(Optional.of(user));
+        given(passwordEncoder.matches("Abcd123!", "encoded")).willReturn(true);
 
         assertThatThrownBy(() -> service.login("alice", "Abcd123!"))
             .isInstanceOf(AuthFlowException.class)

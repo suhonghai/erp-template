@@ -14,7 +14,10 @@ import com.suesea.erp.dto.PageResponse;
 import com.suesea.erp.exception.UnauthorizedException;
 import com.suesea.erp.service.AdminUserAppService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.util.Set;
@@ -24,6 +27,7 @@ import java.util.Set;
  * account status.
  */
 @RestController
+@Validated
 @RequestMapping("/api/v1/admin/users")
 public class UserManagementController extends BaseApiController {
 
@@ -43,8 +47,8 @@ public class UserManagementController extends BaseApiController {
     public ApiResponse<PageResponse<AdminUserSummaryResponse>> listUsers(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String status,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return ok("response.success.read", adminUserAppService.listUsers(search, status, page, size));
     }
 

@@ -134,18 +134,6 @@ paths:
       operationId: AuditLogController_listAuditLogs
       summary: AuditLogController.listAuditLogs
       parameters:
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
       - name: userId
         in: query
         required: false
@@ -381,18 +369,6 @@ paths:
         required: false
         schema:
           type: string
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
       - name: sortDirection
         in: query
         required: false
@@ -499,18 +475,6 @@ paths:
         required: false
         schema:
           type: string
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
       responses:
         '200':
           description: 成功
@@ -795,18 +759,6 @@ paths:
         required: false
         schema:
           type: string
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
       responses:
         '200':
           description: 成功
@@ -2407,19 +2359,7 @@ paths:
       - TokenController
       operationId: TokenController_list
       summary: TokenController.list
-      parameters:
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
+      parameters: []
       responses:
         '200':
           description: 成功
@@ -2485,9 +2425,14 @@ paths:
         '200':
           description: 成功
           content:
-            text/event-stream:
+            application/json:
               schema:
-                type: string
+                allOf:
+                - $ref: '#/components/schemas/ApiResponse'
+                - type: object
+                  properties:
+                    data:
+                      description: 无返回体
         '400':
           description: 参数或业务校验失败
         '401':

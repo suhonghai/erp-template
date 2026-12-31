@@ -10,6 +10,9 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,9 +28,11 @@ import static org.mockito.Mockito.when;
 
 class AttachmentServiceTest {
 
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-31T00:00:00Z"), ZoneOffset.UTC);
+
     private final SysAttachmentRepository attachmentRepository = mock(SysAttachmentRepository.class);
     private final ObjectStorageService storageService = mock(ObjectStorageService.class);
-    private final AttachmentService service = new AttachmentService(attachmentRepository, storageService);
+    private final AttachmentService service = new AttachmentService(attachmentRepository, storageService, CLOCK);
 
     @Test
     void upload_storesObjectAndReturnsDownloadUrl() {
@@ -73,8 +78,16 @@ class AttachmentServiceTest {
 
     @Test
     void load_withUnknownId_throwsNotFound() {
-        when(attachmentRepository.findById(99L)).thenReturn(Optional.empty());
+        when(attachmentRepository.findByIdAndUploadedBy(99L, "docker-admin")).thenReturn(Optional.empty());
 
-        assertThrows(DomainNotFoundException.class, () -> service.load(99L));
+        assertThrows(DomainNotFoundException.class, () -> service.load(99L, "docker-admin"));
+    }
+
+    @Test
+    void load_withForeignOwner_throwsNotFound() {
+        // ★ 归属校验：别人上传的文件，即使 id 存在也必须 404（见 code-review-2026-12-31.md #2）
+        when(attachmentRepository.findByIdAndUploadedBy(5L, "alice")).thenReturn(Optional.empty());
+
+        assertThrows(DomainNotFoundException.class, () -> service.load(5L, "alice"));
     }
 }

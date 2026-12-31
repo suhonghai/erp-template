@@ -14,6 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDate;
+import java.time.Clock;
 import java.util.UUID;
 
 /**
@@ -30,11 +31,14 @@ public class AttachmentService {
 
     private final SysAttachmentRepository attachmentRepository;
     private final ObjectStorageService storageService;
+    private final Clock clock;
 
     public AttachmentService(SysAttachmentRepository attachmentRepository,
-                             ObjectStorageService storageService) {
+                             ObjectStorageService storageService,
+                             Clock clock) {
         this.attachmentRepository = attachmentRepository;
         this.storageService = storageService;
+        this.clock = clock;
     }
 
     @Transactional
@@ -68,8 +72,8 @@ public class AttachmentService {
     }
 
     @Transactional(readOnly = true)
-    public SysAttachment load(Long id) {
-        return attachmentRepository.findById(id)
+    public SysAttachment load(Long id, String uploadedBy) {
+        return attachmentRepository.findByIdAndUploadedBy(id, uploadedBy)
                 .orElseThrow(() -> new DomainNotFoundException("error.sys.attachment.notFound", id));
     }
 
@@ -90,7 +94,7 @@ public class AttachmentService {
 
     /** attachments/2026/12/{uuid}.{ext} —— 按年月分目录，避免单目录文件过多 */
     private String buildKey(String originalName) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         String extension = "";
         int dot = originalName.lastIndexOf('.');
         if (dot > -1 && dot < originalName.length() - 1) {

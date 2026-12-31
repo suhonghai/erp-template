@@ -96,7 +96,12 @@ public class AuthController extends BaseApiController {
         }
         UserAccount user = userAccountRepository.findById(principal.userId()).orElse(null);
         if (user == null || user.getStatus() == UserStatus.DISABLED) {
-            request.getSession().invalidate();
+            // ★ getSession(false) 不创建新会话 —— 无参 getSession() 会先建一个再销毁，
+            //   响应里多出一个无效的 SESSION cookie（见 code-review-2026-12-31.md #10）
+            jakarta.servlet.http.HttpSession session = request.getSession(false);
+            if (session != null) {
+                session.invalidate();
+            }
             throw new UnauthorizedException("error.auth.required");
         }
         Set<String> freshRoles = PlatformRoleDefaults.withDefaultUserRole(
