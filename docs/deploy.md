@@ -421,13 +421,22 @@ curl -fsS http://127.0.0.1:8090/actuator/health
 # HTTPS 入口
 curl -fsS https://你的域名/actuator/health
 
-# 登录
-curl -sS -X POST https://你的域名/api/v1/auth/local/login \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"你的管理员密码"}'
+# 验证码端点（生产默认开启图形验证码，登录接口必须同时提交 captchaId + captcha）
+curl -fsS https://你的域名/api/v1/auth/captcha
 ```
 
-返回 `{"code":0,...}` 就成了。浏览器打开域名，用管理员账号登录 → 看到欢迎页。
+接口通了之后，浏览器打开域名，用管理员账号 + 图形验证码登录 → 看到欢迎页。
+
+> ★ 登录接口 `POST /api/v1/auth/local/login` 在生产（`ERP_AUTH_CAPTCHA_ENABLED=true`）下
+> 必须带 `captchaId` + `captcha`（先调 `GET /api/v1/auth/captcha` 拿图识别），不能像本地那样
+> 只传账号密码 —— 裸 POST 会返回 400。所以 `scripts/deploy.sh` 第 6 步的冒烟验收在开启验证码时
+> 只校验 `/actuator/health` 与 `/api/v1/auth/captcha`，登录后的页面/权限请按上面用浏览器手动验收。
+
+也可以一条命令全流程（自检 → 校验 → 自动备份 → 构建 → 启动 → 健康 → 冒烟）：
+
+```bash
+bash scripts/deploy.sh --env deploy/.env
+```
 
 ---
 

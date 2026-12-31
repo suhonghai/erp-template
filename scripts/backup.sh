@@ -62,11 +62,12 @@ done
 
 export ERP_ENV_FILE="$ENV_FILE"
 
-case "$KEEP" in
-  ""|*[!0-9]*) die "--keep 只接受非负整数，收到：${KEEP}" ;;
-esac
-if [ -n "$KEEP" ] && [ "$KEEP" -lt 1 ]; then
-  die "--keep 至少是 1"
+# KEEP 为空 = 不清理旧备份（默认行为）；给了值才校验
+if [ -n "$KEEP" ]; then
+  case "$KEEP" in
+    *[!0-9]*) die "--keep 只接受正整数，收到：${KEEP}" ;;
+  esac
+  [ "$KEEP" -lt 1 ] && die "--keep 至少是 1"
 fi
 
 compose() {

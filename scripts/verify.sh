@@ -19,7 +19,9 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCOPE="${1:-all}"
 BASE_URL="${ERP_BASE_URL:-http://localhost:8093}"
-COMPOSE="docker compose --env-file deploy/.env -f deploy/docker-compose.release.yml"
+# ★ 与 deploy.sh / backup.sh 对齐：支持 --env 指定的环境文件（deploy.sh 会导出 ERP_ENV_FILE）
+ENV_FILE="${ERP_ENV_FILE:-$ROOT/deploy/.env}"
+COMPOSE="docker compose --env-file $ENV_FILE -f deploy/docker-compose.release.yml"
 PG_CONTAINER="${ERP_PG_CONTAINER:-deploy-postgres-1}"
 DB_NAME="${ERP_DB_NAME:-erp}"
 DB_USER="${ERP_DB_USER:-erp}"
@@ -34,6 +36,17 @@ skip() { printf '  \033[33m-\033[0m %s\n' "$1"; }
 head_() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 
 psql_() { docker exec "$PG_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -tAc "$1" 2>/dev/null; }
+
+# env_value <KEY> [默认值] —— 从 ERP_ENV_FILE 里读值（不 source，和 _common.sh 的 env_get 同一口径）
+env_value() {
+  local key="$1" default="${2:-}" val=""
+  if [ -f "$ENV_FILE" ]; then
+    val=$(grep -E "^[[:space:]]*${key}=" "$ENV_FILE" 2>/dev/null | tail -n 1 | cut -d= -f2- || true)
+    val="${val%$'\r'}"
+    val=$(printf '%s' "$val" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'\$//")
+  fi
+  if [ -n "$val" ]; then printf '%s' "$val"; else printf '%s' "$default"; fi
+}
 
 # ---------------------------------------------------------------- 后端
 run_backend() {
@@ -89,20 +102,42 @@ run_db() {
 run_api() {
   head_ "5. 接口冒烟（${BASE_URL}）"
 
-  local user pass
-  user="${ERP_ADMIN_USER:-$(grep -E '^ERP_BOOTSTRAP_ADMIN_USERNAME' "$ROOT/deploy/.env" 2>/dev/null | cut -d= -f2)}"
-  pass="${ERP_ADMIN_PASSWORD:-$(grep -E '^ERP_BOOTSTRAP_ADMIN_PASSWORD' "$ROOT/deploy/.env" 2>/dev/null | cut -d= -f2)}"
-  if [ -z "$user" ]; then
-    skip "找不到管理员账号，跳过接口测试"
+  local user pass captcha_env
+  user="${ERP_ADMIN_USER:-$(env_value ERP_BOOTSTRAP_ADMIN_USERNAME)}"
+  pass="${ERP_ADMIN_PASSWORD:-$(env_value ERP_BOOTSTRAP_ADMIN_PASSWORD)}"
+  captcha_env="$(env_value ERP_AUTH_CAPTCHA_ENABLED true)"
+
+  # ★ 生产发布配置强制开启图形验证码（validate-release-config.sh 会拒绝 false）——
+  #   脚本拿不到验证码，没法自动登录，只能验证「服务已起来 + 验证码端点正常」，
+  #   然后跳过登录后的鉴权冒烟并明确提示人工在浏览器登录验收。
+  #   以前这里只 warn 然后硬登录 → 登录 400 → deploy.sh 验收步骤必挂。
+  if [ "$captcha_env" != "false" ]; then
+    local health_code captcha_resp
+    health_code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/actuator/health")
+    if [ "$health_code" = "200" ]; then
+      ok "GET /actuator/health → 200"
+    else
+      bad "GET /actuator/health → ${health_code}"
+    fi
+    captcha_resp=$(curl -s "$BASE_URL/api/v1/auth/captcha")
+    if python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+assert d.get("code") == 0
+data = d.get("data") or {}
+assert data.get("captchaId") or data.get("image")
+' <<< "$captcha_resp" 2>/dev/null; then
+      ok "GET /api/v1/auth/captcha → code 0（验证码接口正常）"
+    else
+      bad "GET /api/v1/auth/captcha 返回异常"
+    fi
+    skip "ERP_AUTH_CAPTCHA_ENABLED=${captcha_env}：已开启图形验证码，无法自动登录 —— 登录后的鉴权冒烟请用浏览器打开部署地址，以管理员账号手动验收（或本地验证时设 ERP_AUTH_CAPTCHA_ENABLED=false 重启后端后重跑 verify.sh api）"
     return
   fi
 
-  # ★ 图形验证码在生产是必须开着的 —— 本地冒烟环境要在 deploy/.env 里显式关掉，
-  #   否则登录接口直接返回 400（下面那行提示会指出来源）。
-  local captcha_env
-  captcha_env=$(grep -E '^ERP_AUTH_CAPTCHA_ENABLED' "$ROOT/deploy/.env" 2>/dev/null | cut -d= -f2 | tr -d "[:space:]'\"")
-  if [ -n "$captcha_env" ] && [ "$captcha_env" != "false" ]; then
-    skip "deploy/.env 的 ERP_AUTH_CAPTCHA_ENABLED=$captcha_env —— 登录可能会被验证码 400 挡掉"
+  if [ -z "$user" ]; then
+    skip "找不到管理员账号，跳过接口测试"
+    return
   fi
 
   local cookie=/tmp/erp-verify-cookie

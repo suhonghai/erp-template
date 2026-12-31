@@ -104,14 +104,16 @@
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- ★ Spring Boot 4 把 Flyway 自动配置拆到了独立模块：只引 flyway-core 不会自动跑迁移
+             （表现为全新库启动直接报 missing table）。必须用 starter-flyway；数据库方言模块版本交给 BOM 管，
+             不要再手写 version，否则和 starter 带的 flyway-core 版本不一致。 -->
         <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-core</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
         </dependency>
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-database-postgresql</artifactId>
-            <version>11.7.2</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
