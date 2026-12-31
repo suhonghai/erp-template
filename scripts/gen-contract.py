@@ -299,8 +299,12 @@ def collect_endpoints():
                 file_params = []
                 body_schema = None
                 for pm2 in re.finditer(
+                    # ★ 参数前的注解不只有 @Valid：还有 @Min / @Max 等校验注解，
+                    #   以及可能叠写（@RequestParam(...) @Min(0) @Max(100) int page）。
+                    #   用「任意个 @注解(可能带括号)」来吃，否则 @Min/@Max 会把整条参数卡掉，
+                    #   导致 page/size 这类分页参数从契约里消失（见 code-review 门禁踩坑）。
                     r"(@PathVariable|@RequestParam|@RequestBody)(?:\([^)]*\))?\s*"
-                    r"(?:@Valid\s+)?([\w<>,.\[\] ?]+?)\s+(\w+)",
+                    r"(?:@\w+(?:\([^)]*\))?\s+)*([\w<>,.\[\] ?]+?)\s+(\w+)",
                     params,
                 ):
                     anno, ptype, pname = pm2.group(1), pm2.group(2).strip(), pm2.group(3)
@@ -494,6 +498,9 @@ def build(dtos, endpoints):
         )
         # ★ SSE（Server-Sent Events）也是流式响应，不是统一响应包
         is_sse = "SseEmitter" in returns
+        # ★ 空响应体（void / ResponseEntity<Void>）—— 没有业务数据，也不该是 SSE。
+        #   历史上这里误写成 text/event-stream，导致 DELETE /tokens/{id} 这类
+        #   「无响应体」端点被生成为 SSE，oasdiff 把它当破坏性变更拦截。
         is_empty = returns in ("void", "ResponseEntity<Void>", "ResponseEntity<Void> ")
         op = {
             "tags": [ep["controller"]],
@@ -514,7 +521,7 @@ def build(dtos, endpoints):
                         if is_binary
                         else {}
                         if is_sse
-                        else {"content": {"text/event-stream": {"schema": {"type": "string"}}}}
+                        else {"content": {"application/json": {"schema": {"type": "object"}}}}
                         if is_empty
                         else {"content": {"application/json": {"schema": resp_schema}}}
                     ),

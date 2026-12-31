@@ -1,0 +1,14 @@
+# oasdiff 错误级变更忽略清单（--err-ignore）
+#
+# 格式：每行两段 —— 「方法 路径」+「变更描述」，两者与 oasdiff 输出逐字匹配即可忽略。
+# 用途：记录「有意接受的破坏性变更」，让门禁通过的同时留下可追溯的书面说明。
+# 使用：contract-breaking-check.sh 会自动加载本文件（见脚本顶部 ERR_IGNORE_FILE）。
+#
+# ---------------------------------------------------------------------------
+# DELETE /api/v1/tokens/{id} —— 2026-12-31 有意破坏
+#   基线契约里该端点的 200 响应被 gen-contract 误生成为 text/event-stream，
+#   而实际后端行为是「无响应体」（原 ResponseEntity<Void> → 204）。
+#   本次（fix: Token 撤销响应包统一）把它改成 ApiResponse<Void>，契约正确变为
+#   application/json 统一响应包 —— 修复了错误的 media type，不是真的撤掉一个
+#   客户端依赖的响应选项（没有任何客户端消费过 DELETE 令牌接口的 SSE 流）。
+DELETE /api/v1/tokens/{id} removed the media type `text/event-stream` for the response with the status `200`

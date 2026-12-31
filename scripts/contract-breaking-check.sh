@@ -28,6 +28,10 @@ BASE_REF="${CONTRACT_BASE_REF:-origin/main}"
 FAIL_ON="${OASDIFF_FAIL_ON:-ERR}"
 DRY_RUN=false
 
+# ★ 有意接受的破坏性变更清单（见 scripts/oasdiff-err-ignore.txt），
+#   门禁自动加载 —— 每条忽略都必须在该文件里写明「何时、为什么」有意破坏。
+ERR_IGNORE_FILE="${ROOT}/scripts/oasdiff-err-ignore.txt"
+
 usage() {
   sed -n '2,25p' "$0" | sed 's/^# \?//'
 }
@@ -95,6 +99,7 @@ fi
 
 LOG="$(mktemp "${TMPDIR:-/tmp}/oasdiff-log.XXXXXX")"
 oasdiff breaking "$BASE_FILE" "$CURRENT_FILE" --fail-on "$FAIL_ON" \
+  --err-ignore "$ERR_IGNORE_FILE" \
   --format text >"$LOG" 2>&1
 rc=$?
 
