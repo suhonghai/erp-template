@@ -1,0 +1,61 @@
+name: Publish Docker Images
+
+# ★ 预构建镜像发布：打 v* tag 时自动构建并推送后端/前端镜像到 GHCR。
+#   推送后服务器只需 docker compose pull（scripts/deploy.sh 默认行为），
+#   不用在服务器上编译。
+#
+#   首次使用注意：
+#     · 需要仓库 Settings → Actions → General 里允许 GITHUB_TOKEN 写 Packages（默认允许）
+#     · 首次推送后到仓库 Packages 页面把 erp-server / erp-web 设为 Public，
+#       否则服务器拉取前需要 docker login ghcr.io
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "镜像 tag（默认取当前分支/提交）"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version and image names
+        id: vars
+        run: |
+          VERSION="${{ github.event.inputs.version }}"
+          if [ -z "$VERSION" ]; then
+            VERSION="${GITHUB_REF_NAME}"
+          fi
+          OWNER="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "server_image=ghcr.io/${OWNER}/erp-server" >> "$GITHUB_OUTPUT"
+          echo "web_image=ghcr.io/${OWNER}/erp-web" >> "$GITHUB_OUTPUT"
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push images
+        env:
+          ERP_VERSION: ${{ steps.vars.outputs.version }}
+          ERP_SERVER_IMAGE: ${{ steps.vars.outputs.server_image }}
+          ERP_WEB_IMAGE: ${{ steps.vars.outputs.web_image }}
+        run: bash scripts/build-push-images.sh --push

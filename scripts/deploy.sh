@@ -3,11 +3,18 @@
 # ★ ERP 一键部署
 #
 # 用法：
-#   bash scripts/deploy.sh                # 完整流程（自检 → 校验 → 备份 → 构建 → 启动 → 健康 → 验收）
+#   bash scripts/deploy.sh                # 完整流程（自检 → 校验 → 备份 → 拉取预构建镜像 → 启动 → 健康 → 验收）
+#   bash scripts/deploy.sh --build        # 不走预构建：在服务器本机从源码构建镜像再启动
 #   bash scripts/deploy.sh --check        # 只做环境自检，不改动任何东西
 #   bash scripts/deploy.sh --dry-run      # 只打印将要执行的命令，不真执行
-#   bash scripts/deploy.sh --skip-build   # 跳过镜像重建，直接用已有镜像启动
+#   bash scripts/deploy.sh --skip-build   # 不拉取也不构建，直接用本机已有镜像启动（离线场景）
 #   bash scripts/deploy.sh --env FILE     # 指定 env 文件（默认 deploy/.env）
+#
+# 镜像来源（三选一）：
+#   · 默认：docker compose pull 拉取 .env 里 ERP_SERVER_IMAGE / ERP_WEB_IMAGE 的预构建镜像
+#     （推送镜像用 bash scripts/build-push-images.sh --push）
+#   · --build：服务器本机 docker compose build（需要服务器能访问 Maven/npm 源）
+#   · --skip-build：完全不碰镜像，直接用本机现成的镜像启动
 #
 # 环境变量：
 #   ERP_HEALTH_TIMEOUT   等待健康检查的超时秒数，默认 600
@@ -31,7 +38,9 @@ VERIFY_SCRIPT="$ROOT/scripts/verify.sh"
 BACKUP_SCRIPT="$ROOT/scripts/backup.sh"
 
 CHECK_ONLY=false
-SKIP_BUILD=false
+# ★ 默认走「预构建镜像」：compose pull；--build 才本机构建；--skip-build = 既不拉也不建
+BUILD_LOCAL=false
+SKIP_PULL=false
 ENV_CREATED=false
 USE_HTTPS=false
 
@@ -43,7 +52,8 @@ usage() {
 while [ $# -gt 0 ]; do
   case "$1" in
     --check)      CHECK_ONLY=true ;;
-    --skip-build) SKIP_BUILD=true ;;
+    --build)      BUILD_LOCAL=true ;;
+    --skip-build) SKIP_PULL=true ;;
     --https)      USE_HTTPS=true ;;
     --dry-run)    DRY_RUN=true ;;
     --env)
@@ -260,15 +270,21 @@ do_backup() {
 
 # ------------------------------------------------------------ 步骤 4：构建并启动
 build_and_up() {
-  step "步骤 4/6 · 构建镜像并启动服务"
-  if [ "$SKIP_BUILD" = true ]; then
-    info "--skip-build：跳过镜像重建，直接用已有镜像"
-    compose up -d
-  else
-    info "构建 server / web 镜像（首次会比较久）"
+  step "步骤 4/6 · 准备镜像并启动服务"
+  if [ "$BUILD_LOCAL" = true ]; then
+    info "--build：服务器本机从源码构建 server / web 镜像（首次会比较久）"
     compose build
-    compose up -d
+  elif [ "$SKIP_PULL" = true ]; then
+    info "--skip-build：不拉取也不构建，直接用本机已有镜像启动"
+  else
+    info "拉取预构建镜像（ERP_SERVER_IMAGE / ERP_WEB_IMAGE / ERP_VERSION 见 env）"
+    if ! compose pull; then
+      err "预构建镜像拉取失败：请检查 .env 里的 ERP_SERVER_IMAGE / ERP_WEB_IMAGE / ERP_VERSION"
+      err "是否指向可访问的镜像仓库（私有仓库需先 docker login）；或改用 --build 在本机从源码构建"
+      return 1
+    fi
   fi
+  compose up -d
   ok "服务已启动"
 }
 

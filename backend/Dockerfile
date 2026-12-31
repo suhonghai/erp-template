@@ -13,10 +13,11 @@ COPY erp-notification/pom.xml erp-notification/
 COPY erp-app/pom.xml erp-app/
 COPY mvnw .
 COPY .mvn .mvn
-RUN ./mvnw dependency:go-offline -B
+# ★ 用仓库自带的 .mvn/settings.xml（阿里云 Maven 镜像）加速国内构建
+RUN ./mvnw -s .mvn/settings.xml dependency:go-offline -B
 
 COPY . .
-RUN ./mvnw package -DskipTests -B
+RUN ./mvnw -s .mvn/settings.xml package -DskipTests -B
 
 # ---- Runtime Stage ----
 FROM eclipse-temurin:21-jre-alpine

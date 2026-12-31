@@ -2,13 +2,14 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 
-# pnpm
+# ★ 国内镜像：corepack 下载 pnpm 与 pnpm install 都走 npmmirror
+ENV COREPACK_NPM_REGISTRY=https://registry.npmmirror.com
 RUN corepack enable && corepack prepare pnpm@9 --activate
 
 # ★ 先只拷依赖清单 + 本地包（layouts 是 file: 本地依赖，必须一起拷，
-#   否则 pnpm install 会找不到它）——
+#   否则 pnpm install 会找不到它）+ .npmrc（registry 指向 npmmirror）——
 #   这样依赖层能被缓存，源码改动不用重装依赖。
-COPY package.json pnpm-lock.yaml ./
+COPY .npmrc package.json pnpm-lock.yaml ./
 COPY layouts ./layouts
 RUN pnpm install --frozen-lockfile
 

@@ -95,15 +95,31 @@ sh deploy/validate-release-config.sh deploy/.env
 
 ---
 
-## 四、构建镜像
+## 四、镜像（预构建推送，服务器只拉取）
+
+推荐在**构建机 / CI**上构建并推送镜像，服务器只负责 `pull` 与启动：
 
 ```bash
-cd backend && ./mvnw -q -DskipTests package
-cd ../frontend && pnpm install && pnpm build
+# 构建机：先 docker login ghcr.io，再构建并推送（默认推 ghcr.io/suhonghai/erp-server / erp-web）
+bash scripts/build-push-images.sh --push --version v0.1.0
 ```
 
-> 想推到自己的 registry 再部署的话，把镜像 buildx 推上去，
-> 然后改 `.env` 里的 `ERP_SERVER_IMAGE` / `ERP_WEB_IMAGE`。
+然后在服务器的 `deploy/.env` 里填同样的仓库与 tag：
+
+```bash
+ERP_SERVER_IMAGE=ghcr.io/suhonghai/erp-server
+ERP_WEB_IMAGE=ghcr.io/suhonghai/erp-web
+ERP_VERSION=v0.1.0
+```
+
+服务器执行 `bash scripts/deploy.sh --env deploy/.env` 时默认就是**拉取预构建镜像**（`docker compose pull`）并启动，不再在服务器上编译、也不下载 Maven/npm 依赖。
+
+- 推 `v*` tag 时，GitHub Actions（`.github/workflows/docker-images.yml`）会自动构建并推送这两个镜像到 GHCR；
+  首次推送后需在 GitHub 仓库 → Packages 把两个镜像的可见性设为 Public（或服务器先 `docker login ghcr.io`）。
+- 两个 Dockerfile 已配好国内构建源：后端走 `.mvn/settings.xml`（阿里云 Maven 镜像），
+  前端走 `.npmrc` + corepack（npmmirror）。
+- 特殊情况：不想推仓库时，在服务器执行 `bash scripts/deploy.sh --build` 本机从源码构建；
+  完全离线时用 `bash scripts/deploy.sh --skip-build` 直接使用本机已有镜像。
 
 ---
 
