@@ -30,6 +30,9 @@ RUN chmod +x /docker-entrypoint.d/31-nginx-conf.sh /docker-entrypoint.d/30-runti
 # 静态资源
 COPY --from=build /app/dist /usr/share/nginx/html
 
+# 许可与版权声明（MIT 要求分发时附带版权与许可声明）
+COPY LICENSE /usr/share/licenses/erp/LICENSE
+
 # ★ runtime-config 模板 —— ★ 必须显式拷贝
 #   构建产物里不会带 .template 文件（Vite 只会原样拷贝 public/ 里非模板资源），
 #   而 30-runtime-config.sh 需要它来生成 runtime-config.js。

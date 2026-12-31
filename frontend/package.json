@@ -1,7 +1,8 @@
 {
   "name": "erp-frontend",
   "version": "3.0.1",
-  "author": "ERP Template",
+  "author": "SueSea",
+  "license": "MIT",
   "participants": [],
   "scripts": {
     "dev": "vite",

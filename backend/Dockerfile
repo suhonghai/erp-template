@@ -25,6 +25,9 @@ WORKDIR /app
 
 COPY --from=build /app/erp-app/target/*.jar app.jar
 
+# 许可与版权声明（Apache-2.0 要求分发时附带 LICENSE 与 NOTICE）
+COPY LICENSE NOTICE /usr/share/licenses/erp/
+
 # Create the attachment storage directory and hand it to the runtime user.
 #
 # ★ 路径必须和 docker-compose 里的 STORAGE_BASE_PATH 一致（/var/lib/erp/storage）。

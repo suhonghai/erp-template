@@ -1,0 +1,21 @@
+ERP Template
+
+Copyright (c) 2026 SueSea
+
+本仓库在开源项目基础上修改而成：
+
+- frontend/ 基于 MIT 许可的上游项目修改，原版权声明
+  "Copyright (c) 2020 good luck" 保留在 frontend/LICENSE。
+- backend/ 与 deploy/ 基于 Apache License 2.0 许可的上游项目修改，
+  原版权声明 "Copyright 2026 iFlytek Co., Ltd." 保留在 backend/LICENSE 与 deploy/LICENSE。
+
+Modifications Copyright (c) 2026 SueSea:
+backend/ 与 deploy/ 相关文件已由 SueSea 于 2026 年修改（架构重构、安全加固、
+测试与部署配置补充等），修改后的文件按 Apache License 2.0 分发。
+
+第三方组件声明：
+- normalize.css (MIT, Copyright (c) Nicolas Gallagher) — 声明保留在
+  frontend/src/styles/normalize.scss 文件头。
+- WebGL Fluid Simulation (MIT, Copyright (c) 2017 Pavel Dobryakov) — 许可全文内嵌在
+  frontend/src/utils/liquidFluid.js 文件头。
+- 视觉与动效机制参考 web-craft-pro (MIT)，仅借鉴机制与设计令牌，未包含其源码。

@@ -266,16 +266,18 @@ bash scripts/contract-check.sh         # 校验一致性
 
 ---
 
-## 来源与许可
+## 许可
 
-本模板基于两个开源项目改造（前端基线 MIT、后端与部署基线 Apache-2.0）。
+本项目按目录区分许可，自研与修改部分版权归 **SueSea** 所有（`Copyright (c) 2026 SueSea`）：
 
-完整的**版权声明与许可证全文**见：
+| 范围 | 许可 | 版权声明与许可证全文 |
+|---|---|---|
+| `frontend/` | MIT | 上游原版权 `Copyright (c) 2020 good luck` + 本项目修改 `Copyright (c) 2026 SueSea` → [frontend/LICENSE](frontend/LICENSE) |
+| `backend/` | Apache-2.0 | 上游原版权 `Copyright 2026 iFlytek Co., Ltd.`（保留）+ 本项目修改声明 → [backend/LICENSE](backend/LICENSE)、[NOTICE](NOTICE) |
+| `deploy/` | Apache-2.0 | 同 backend → [deploy/LICENSE](deploy/LICENSE) |
+| 根目录其余内容（`docs/`、`scripts/`、`contracts/` 等） | MIT | [LICENSE](LICENSE) |
 
-| 文件 | 许可 |
-|---|---|
-| `deploy/LICENSE.frontend` | MIT |
-| `deploy/LICENSE.backend` | Apache-2.0 |
-
-★ 两个许可都允许商用闭源分发，但都要求**保留原项目的版权声明**——
-  这部分以 LICENSE 文件为准，不要删改这两个文件。
+★ 前端的 MIT 与后端的 Apache-2.0 来自上游开源项目，**原版权声明与许可全文必须保留**：
+MIT 要求随副本附带版权与许可声明；Apache-2.0 要求附带许可证与 NOTICE、并声明修改。
+请勿删除或改写 `frontend/LICENSE`、`backend/LICENSE`、`deploy/LICENSE`、`NOTICE`。
+本项目新增与修改部分的版权归 SueSea；第三方组件声明见 [NOTICE](NOTICE)。
