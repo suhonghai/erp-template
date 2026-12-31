@@ -33,6 +33,21 @@ bash "$DEV_PROCESS" start \
 
 bash "$DEV_PROCESS" status --pid-file "$PID_FILE" >/dev/null
 
+# ★ 回归：启动的子进程必须已经脱离调用方的会话（setsid 生效）。
+#   否则调用方（IDE 任务 / 自动化 shell / 关掉的终端）回收进程组时会把服务一起带走。
+#   macOS 默认没有 setsid(1)，脚本会用 python3 的 os.setsid() 兜底。
+if command -v python3 >/dev/null 2>&1; then
+  PID="$(cat "$PID_FILE")"
+  if ! python3 - "$PID" <<'PY'
+import os, sys
+sys.exit(0 if os.getsid(int(sys.argv[1])) != os.getsid(0) else 1)
+PY
+  then
+    echo "expected started child to be in its own session (setsid)" >&2
+    exit 1
+  fi
+fi
+
 bash "$DEV_PROCESS" stop --pid-file "$PID_FILE"
 
 if [[ -f "$PID_FILE" ]]; then
