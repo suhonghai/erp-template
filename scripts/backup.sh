@@ -36,7 +36,10 @@ SKIP_STORAGE=false
 ONLY_IF_DATA=false
 FORCE=false
 
-usage() { sed -n '2,25p' "$0" | sed 's/^# \?//'; }
+# ★ 从第 2 行起逐行打印头部注释，**遇到第一行非注释就停** ——
+#   不要写死行号（sed -n '2,25p'）：头部注释一改就跟着越界，
+#   把 `set -euo pipefail` 这类代码行也打到 --help 里（实测踩过）。
+usage() { sed -n '2,${/^#/!q;s/^# \?//;p;}' "$0"; }
 
 while [ $# -gt 0 ]; do
   case "$1" in

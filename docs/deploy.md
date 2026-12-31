@@ -115,6 +115,7 @@ ERP_VERSION=v0.1.0
 服务器执行 `bash scripts/deploy.sh --env deploy/.env` 时默认就是**拉取预构建镜像**（`docker compose pull`）并启动，不再在服务器上编译、也不下载 Maven/npm 依赖。
 
 - 推 `v*` tag 时，GitHub Actions（`.github/workflows/docker-images.yml`）会自动构建并推送这两个镜像到 GHCR；
+  推送前会先跑质量门禁（复用 `quality-gate.yml`，`needs: gate`），**门禁没过不会发镜像**。
   首次推送后需在 GitHub 仓库 → Packages 把两个镜像的可见性设为 Public（或服务器先 `docker login ghcr.io`）。
 - 两个 Dockerfile 已配好国内构建源：后端走 `.mvn/settings.xml`（阿里云 Maven 镜像），
   前端走 `.npmrc` + corepack（npmmirror）。
@@ -448,7 +449,7 @@ curl -fsS https://你的域名/api/v1/auth/captcha
 > 只传账号密码 —— 裸 POST 会返回 400。所以 `scripts/deploy.sh` 第 6 步的冒烟验收在开启验证码时
 > 只校验 `/actuator/health` 与 `/api/v1/auth/captcha`，登录后的页面/权限请按上面用浏览器手动验收。
 
-也可以一条命令全流程（自检 → 校验 → 自动备份 → 构建 → 启动 → 健康 → 冒烟）：
+也可以一条命令全流程（自检 → 校验 → 自动备份 → 拉取预构建镜像 → 启动 → 健康 → 冒烟）：
 
 ```bash
 bash scripts/deploy.sh --env deploy/.env

@@ -33,7 +33,8 @@ DRY_RUN=false
 ERR_IGNORE_FILE="${ROOT}/scripts/oasdiff-err-ignore.txt"
 
 usage() {
-  sed -n '2,25p' "$0" | sed 's/^# \?//'
+  # ★ 从第 2 行起逐行打印头部注释，遇到第一行非注释就停（别写死行号，理由见 backup.sh）
+  sed -n '2,${/^#/!q;s/^# \?//;p;}' "$0"
 }
 
 while [ $# -gt 0 ]; do

@@ -29,7 +29,8 @@ WEB_IMAGE="${ERP_WEB_IMAGE:-ghcr.io/suhonghai/erp-web}"
 VERSION="${ERP_VERSION:-}"
 PUSH=false
 
-usage() { sed -n '2,22p' "$0" | sed 's/^# \?//'; }
+# ★ 从第 2 行起逐行打印头部注释，遇到第一行非注释就停（别写死行号，理由见 backup.sh）
+usage() { sed -n '2,${/^#/!q;s/^# \?//;p;}' "$0"; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -50,7 +51,14 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$VERSION" ]; then
-  VERSION="$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo v0.1.0)"
+  # ★ 默认 tag 取「最近一个版本 tag」；仓库还没有 tag 时取 frontend/package.json 的版本号（vX.Y.Z），
+  #   **不要用 `describe --always`** —— 它在无 tag 的仓库会返回裸 commit sha（实测 7c138c8），
+  #   和 deploy/.env.release.example 里写的 ERP_VERSION=v0.1.0 对不上，服务器 pull 直接 404。
+  VERSION="$(git -C "$ROOT" describe --tags --abbrev=0 2>/dev/null || true)"
+  if [ -z "$VERSION" ]; then
+    pkg_version="$(sed -nE 's/^[[:space:]]*"version":[[:space:]]*"([^"]+)".*/\1/p' "$ROOT/frontend/package.json" | head -1)"
+    VERSION="v${pkg_version:-0.0.0}"
+  fi
 fi
 
 command -v docker >/dev/null 2>&1 || die "找不到 docker"

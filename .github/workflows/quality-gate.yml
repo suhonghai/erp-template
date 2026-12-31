@@ -10,12 +10,18 @@ name: Quality Gate
 #   触发：
 #     push 到 main          —— 主干不允许带病
 #     pull_request          —— ★ AI agent 提 PR 时门禁必须跑
+#     workflow_call         —— ★ 被 docker-images.yml 复用：`needs` 它，门禁没过不许推镜像
 #
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_call:
+    # ★ 被 docker-images.yml 调用时需要的 secrets（直接 push/PR 触发时用仓库级 secret，不受影响）
+    secrets:
+      NVD_API_KEY:
+        required: false
 
 # 同一分支/同一 PR 的新提交取消旧的旧跑批，省 CI 时间
 concurrency:

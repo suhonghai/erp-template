@@ -28,7 +28,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # ★ 发版硬前置：门禁全绿才允许构建推送镜像（复用 quality-gate.yml，不重复写一套）。
+  #   `needs: gate` 保证顺序 —— 门禁没过，publish 直接跳过，不会出现「没过门禁的 commit 发了版」。
+  gate:
+    uses: ./.github/workflows/quality-gate.yml
+    secrets: inherit
+
   publish:
+    needs: gate
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

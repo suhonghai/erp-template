@@ -21,7 +21,7 @@ SCOPE="${1:-all}"
 BASE_URL="${ERP_BASE_URL:-http://localhost:8093}"
 # ★ 与 deploy.sh / backup.sh 对齐：支持 --env 指定的环境文件（deploy.sh 会导出 ERP_ENV_FILE）
 ENV_FILE="${ERP_ENV_FILE:-$ROOT/deploy/.env}"
-COMPOSE="docker compose --env-file $ENV_FILE -f deploy/docker-compose.release.yml"
+# ★ 这里只读 env，不自己拼 docker compose 命令（曾经有个 $COMPOSE 变量定义了没人用，已删）
 PG_CONTAINER="${ERP_PG_CONTAINER:-deploy-postgres-1}"
 DB_NAME="${ERP_DB_NAME:-erp}"
 DB_USER="${ERP_DB_USER:-erp}"

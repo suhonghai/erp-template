@@ -254,6 +254,16 @@ require_non_empty POSTGRES_DB
 require_non_empty POSTGRES_USER
 require_non_empty POSTGRES_PASSWORD
 
+# ★ 镜像三件套（deploy.sh 默认 pull 预构建镜像）：为空/占位值时 compose 会退化成
+#   `erp-server:latest` 去 Docker Hub 拉，报错要到「步骤 4 拉取镜像」才出现，而且报错看不懂。
+#   这里提前拦下，在「步骤 2 校验 env」就失败。
+require_non_empty ERP_SERVER_IMAGE
+require_non_empty ERP_WEB_IMAGE
+require_non_empty ERP_VERSION
+reject_placeholder_form ERP_SERVER_IMAGE
+reject_placeholder_form ERP_WEB_IMAGE
+reject_placeholder_form ERP_VERSION
+
 storage_provider="${ERP_STORAGE_PROVIDER:-}"
 case "$storage_provider" in
   s3)
