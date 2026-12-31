@@ -37,8 +37,6 @@
     "element-plus": "^2.14.9",
     "exceljs": "4.4.0",
     "jsencrypt": "^3.5.4",
-    "lodash": "^4.18.1",
-    "lodash-es": "^4.18.1",
     "matter-js": "^0.20.0",
     "mitt": "^3.0.1",
     "nprogress": "^0.2.0",
@@ -51,7 +49,6 @@
     "vuedraggable": "^2.24.3"
   },
   "devDependencies": {
-    "@types/lodash": "^4.17.28",
     "@types/matter-js": "^0.20.2",
     "@types/node": "^22.20.7",
     "@types/nprogress": "^0.2.3",
