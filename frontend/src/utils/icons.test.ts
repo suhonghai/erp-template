@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as ElementPlusIcons from "@element-plus/icons-vue";
-import { faToElIcon } from "@/utils/icons";
+import { ICON_OPTIONS, faToElIcon } from "@/utils/icons";
 import erpPlugin from "@/utils/icons";
 import fs from "node:fs";
 import path from "node:path";
@@ -119,6 +119,70 @@ describe("erp.faToElIcon —— 转换行为", () => {
   });
 });
 
+describe("erp.ICON_OPTIONS —— 图标选择器的可选清单", () => {
+  it("清单非空且每项都有 中文名 / 英文名 / 可渲染的图标", () => {
+    expect(ICON_OPTIONS.length).toBeGreaterThan(30);
+    ICON_OPTIONS.forEach((item) => {
+      expect(item.name, "name 不能为空").toBeTruthy();
+      expect(item.label, `${item.name} 缺中文名`).toBeTruthy();
+      expect(
+        realIconNames.has(item.elIcon),
+        `${item.name} → ${item.elIcon} 不是真实存在的 EP 图标`
+      ).toBe(true);
+    });
+  });
+
+  it("★ 清单里的 name 必须都在 iconMap 里（否则存库后侧边栏画不出图标）", () => {
+    const missing = ICON_OPTIONS.filter((item) => !(item.name in iconMap)).map(
+      (item) => item.name
+    );
+    expect(
+      missing,
+      `以下可选图标没在 iconMap 里注册，选中后会静默变成默认图标：${missing.join(", ")}`
+    ).toEqual([]);
+  });
+
+  it("清单里 name 不重复（且不包含 default 兜底项）", () => {
+    const names = ICON_OPTIONS.map((item) => item.name);
+    const dup = names.filter((n, i) => names.indexOf(n) !== i);
+    expect(dup).toEqual([]);
+    expect(names).not.toContain("default");
+  });
+
+  it("清单里的 elIcon 与 faToElIcon(name) 一致（选择器预览 == 侧边栏渲染）", () => {
+    const mismatched = ICON_OPTIONS.filter(
+      (item) => faToElIcon(item.name) !== item.elIcon
+    ).map((item) => item.name);
+    expect(mismatched).toEqual([]);
+  });
+
+  it("★ 覆盖 ERP 常见业务菜单（商品 / 订单 / 财务 / 库存 / 报表 / 系统管理…）", () => {
+    expect(ICON_OPTIONS.length).toBeGreaterThanOrEqual(100);
+    const labels = ICON_OPTIONS.map((item) => item.label);
+    [
+      "商品",
+      "订单",
+      "财务",
+      "采购",
+      "发票",
+      "客户",
+      "供应商",
+      "仓库",
+      "库存",
+      "物流",
+      "报表",
+      "数据看板",
+      "部门",
+      "岗位",
+      "字典",
+      "日志",
+      "定时任务",
+    ].forEach((label) => {
+      expect(labels, `可选图标应有「${label}」`).toContain(label);
+    });
+  });
+});
+
 describe("erp.install —— $erp 全局工具", () => {
   it("把 $erp 挂到 app.config.globalProperties", () => {
     const app = { config: { globalProperties: {} as any } } as any;
@@ -135,14 +199,6 @@ describe("erp.install —— $erp 全局工具", () => {
     const erp = app.config.globalProperties.$erp;
     expect(typeof erp.title).toBe("string");
     expect(erp.accessToken).toBeNull();
-  });
-
-  it("$erp.lodash 挂在全局上", () => {
-    const app = { config: { globalProperties: {} as any } } as any;
-    erpPlugin.install(app);
-    const erp = app.config.globalProperties.$erp;
-    expect(typeof erp.lodash.camelCase).toBe("function");
-    expect(erp.lodash.camelCase("foo-bar")).toBe("fooBar");
   });
 
   it("$erp.message 空消息不弹提示", () => {

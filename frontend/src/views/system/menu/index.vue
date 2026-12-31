@@ -365,9 +365,9 @@
           <div class="form-tip">相对 src/views 目录，不带 .vue 后缀</div>
         </el-form-item>
         <el-form-item label="图标" prop="icon">
-          <el-input v-model="form.icon" placeholder="如 cog" />
+          <ErpIconPicker v-model="form.icon" placeholder="点击选择图标" />
           <div class="form-tip">
-            图标名需在 utils/erp.ts 的 faToElIcon 映射表内，否则显示默认图标
+            从内置图标库中点选（可搜索中文名 / 英文名），侧边栏直接按所选图标展示
           </div>
         </el-form-item>
         <el-form-item label="权限标识" prop="permissionCode">
@@ -422,6 +422,7 @@ import {
 import { useUserStore } from "@/stores/user";
 import { useViewport } from "@/components/erp/useViewport";
 import ErpDropdown from "@/components/erp/ErpDropdown.vue";
+import ErpIconPicker from "@/components/erp/ErpIconPicker.vue";
 import ErpSelect from "@/components/erp/ErpSelect.vue";
 import { STATUS_OPTIONS } from "../constants";
 import MobileActionSheet from "../MobileActionSheet.vue";
