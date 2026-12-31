@@ -10,10 +10,10 @@ class SearchTextTokenizerTest {
 
     @Test
     void enrichForIndexShouldKeepRawPhraseAndAddSegmentedTokens() {
-        String enriched = tokenizer.enrichForIndex("中文技能搜索");
+        String enriched = tokenizer.enrichForIndex("中文订单搜索");
 
-        assertThat(enriched).contains("中文技能搜索");
-        assertThat(tokenizer.tokenizeForIndex("中文技能搜索")).contains("中文", "技能", "搜索");
+        assertThat(enriched).contains("中文订单搜索");
+        assertThat(tokenizer.tokenizeForIndex("中文订单搜索")).contains("中文", "订单", "搜索");
     }
 
     @Test

@@ -10,8 +10,8 @@ class HashingSearchEmbeddingServiceTest {
 
     @Test
     void embedShouldBeDeterministic() {
-        String first = service.embed("self improving skill");
-        String second = service.embed("self improving skill");
+        String first = service.embed("search document");
+        String second = service.embed("search document");
 
         assertThat(first).isEqualTo(second);
     }

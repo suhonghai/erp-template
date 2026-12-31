@@ -83,14 +83,6 @@ run_db() {
     fi
   done
   [ "$missing" = "0" ] && ok "核心表齐全（模板底座必备）"
-
-  head_ "4. skill 遗留表已清除"
-  local leftover
-  leftover=$(psql_ "SELECT count(*) FROM information_schema.tables
-                    WHERE table_name LIKE 'skill%'
-                       OR table_name IN ('label_definition','label_translation','review_task',
-                                         'promotion_request','security_audit','user_notification')")
-  [ "${leftover:-1}" = "0" ] && ok "无 skill 遗留表" || bad "仍有 $leftover 张 skill 遗留表"
 }
 
 # ---------------------------------------------------------------- 接口

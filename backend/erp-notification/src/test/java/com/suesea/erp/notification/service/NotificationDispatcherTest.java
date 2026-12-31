@@ -36,7 +36,7 @@ class NotificationDispatcherTest {
         lenient().when(n.getEventType()).thenReturn("review.approved");
         lenient().when(n.getTitle()).thenReturn("Title");
         lenient().when(n.getBodyJson()).thenReturn("{}");
-        lenient().when(n.getEntityType()).thenReturn("skill");
+        lenient().when(n.getEntityType()).thenReturn("order");
         lenient().when(n.getEntityId()).thenReturn(1L);
         lenient().when(n.getCreatedAt()).thenReturn(Instant.parse("2026-03-19T10:00:00Z"));
         return n;
@@ -51,10 +51,10 @@ class NotificationDispatcherTest {
                 .thenReturn(notification);
 
         dispatcher.dispatch("user-1", NotificationCategory.REVIEW,
-                "review.approved", "Title", "{}", "skill", 1L);
+                "review.approved", "Title", "{}", "order", 1L);
 
         verify(notificationService).create("user-1", NotificationCategory.REVIEW,
-                "review.approved", "Title", "{}", "skill", 1L);
+                "review.approved", "Title", "{}", "order", 1L);
         verify(sseEmitterManager).push(eq("user-1"), any());
     }
 
@@ -64,7 +64,7 @@ class NotificationDispatcherTest {
                 .thenReturn(false);
 
         dispatcher.dispatch("user-1", NotificationCategory.REVIEW,
-                "review.approved", "Title", "{}", "skill", 1L);
+                "review.approved", "Title", "{}", "order", 1L);
 
         verify(notificationService, never()).create(any(), any(), any(), any(), any(), any(), any());
         verify(sseEmitterManager, never()).push(any(), any());
@@ -80,9 +80,9 @@ class NotificationDispatcherTest {
         doThrow(new RuntimeException("SSE failure")).when(sseEmitterManager).push(any(), any());
 
         dispatcher.dispatch("user-1", NotificationCategory.REVIEW,
-                "review.approved", "Title", "{}", "skill", 1L);
+                "review.approved", "Title", "{}", "order", 1L);
 
         verify(notificationService).create("user-1", NotificationCategory.REVIEW,
-                "review.approved", "Title", "{}", "skill", 1L);
+                "review.approved", "Title", "{}", "order", 1L);
     }
 }

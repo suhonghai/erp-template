@@ -106,11 +106,11 @@ class AdminUserAppServiceTest {
 
     @Test
     void updateUserRole_rejectsSystemAccount() {
-        when(userAccountRepository.findById("builtin-skill-publisher"))
+        when(userAccountRepository.findById("builtin-audit-account"))
                 .thenReturn(Optional.of(systemUser()));
 
         assertThrows(DomainForbiddenException.class,
-                () -> service.updateUserRole("builtin-skill-publisher", "AUDITOR", Set.of("SUPER_ADMIN")));
+                () -> service.updateUserRole("builtin-audit-account", "AUDITOR", Set.of("SUPER_ADMIN")));
 
         verify(userRoleBindingRepository, never()).deleteByUserId(any());
         verify(userRoleBindingRepository, never()).save(any(UserRoleBinding.class));
@@ -166,11 +166,11 @@ class AdminUserAppServiceTest {
 
     @Test
     void updateUserStatus_rejectsSystemAccount() {
-        when(userAccountRepository.findById("builtin-skill-publisher"))
+        when(userAccountRepository.findById("builtin-audit-account"))
                 .thenReturn(Optional.of(systemUser()));
 
         assertThrows(DomainForbiddenException.class,
-                () -> service.updateUserStatus("builtin-skill-publisher", "DISABLED"));
+                () -> service.updateUserStatus("builtin-audit-account", "DISABLED"));
 
         verify(userAccountRepository, never()).save(any(UserAccount.class));
     }
@@ -192,8 +192,8 @@ class AdminUserAppServiceTest {
 
     private UserAccount systemUser() {
         UserAccount user = UserAccount.systemAccount(
-                "builtin-skill-publisher",
-                "Built-in Skill Publisher",
+                "builtin-audit-account",
+                "Built-in Audit Account",
                 null,
                 null
         );
@@ -274,9 +274,9 @@ class AdminUserAppServiceTest {
 
     @Test
     void deleteUser_rejectsSystemAccount() {
-        when(userAccountRepository.findById("builtin-skill-publisher"))
+        when(userAccountRepository.findById("builtin-audit-account"))
                 .thenReturn(Optional.of(systemUser()));
 
-        assertThrows(DomainForbiddenException.class, () -> service.deleteUser("builtin-skill-publisher"));
+        assertThrows(DomainForbiddenException.class, () -> service.deleteUser("builtin-audit-account"));
     }
 }

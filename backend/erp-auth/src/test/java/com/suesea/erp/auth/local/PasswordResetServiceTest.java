@@ -220,26 +220,26 @@ class PasswordResetServiceTest {
     @Test
     void adminTriggerPasswordReset_forSystemAccount_throwsBadRequest() {
         UserAccount user = UserAccount.systemAccount(
-                "builtin-skill-publisher",
-                "Built-in Skill Publisher",
+                "builtin-audit-account",
+                "Built-in Audit Account",
                 "builtin@example.com",
                 null
         );
-        given(userAccountRepository.findById("builtin-skill-publisher")).willReturn(Optional.of(user));
-        lenient().when(credentialRepository.findByUserId("builtin-skill-publisher")).thenReturn(
-                Optional.of(new LocalCredential("builtin-skill-publisher", "builtin", "encoded"))
+        given(userAccountRepository.findById("builtin-audit-account")).willReturn(Optional.of(user));
+        lenient().when(credentialRepository.findByUserId("builtin-audit-account")).thenReturn(
+                Optional.of(new LocalCredential("builtin-audit-account", "builtin", "encoded"))
         );
         lenient().when(resetRequestRepository.findByUserIdAndConsumedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
                 anyString(), any(Instant.class))
         ).thenReturn(List.of());
         lenient().when(passwordEncoder.encode(anyString())).thenReturn("encoded-value");
 
-        assertThatThrownBy(() -> service.adminTriggerPasswordReset("builtin-skill-publisher", "admin_1"))
+        assertThatThrownBy(() -> service.adminTriggerPasswordReset("builtin-audit-account", "admin_1"))
                 .isInstanceOf(AuthFlowException.class)
                 .extracting("status")
                 .isEqualTo(HttpStatus.BAD_REQUEST);
 
-        verify(credentialRepository, never()).findByUserId("builtin-skill-publisher");
+        verify(credentialRepository, never()).findByUserId("builtin-audit-account");
         verify(resetRequestRepository, never()).save(any(PasswordResetRequest.class));
         verify(mailSender, never()).send(any(SimpleMailMessage.class));
     }

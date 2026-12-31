@@ -36,7 +36,7 @@ class LocalFileStorageServiceTest {
 
     @Test
     void shouldPutAndGetObject() throws Exception {
-        String key = "skills/1/1/SKILL.md";
+        String key = "attachments/1/1/README.md";
         byte[] content = "# Hello".getBytes(StandardCharsets.UTF_8);
         storageService.putObject(key, new ByteArrayInputStream(content), content.length, "text/markdown");
         try (InputStream result = storageService.getObject(key)) {

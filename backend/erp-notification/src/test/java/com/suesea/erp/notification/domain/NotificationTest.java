@@ -13,7 +13,7 @@ class NotificationTest {
     @Test
     void newNotification_shouldHaveUnreadStatus() {
         Notification notification = new Notification("user-1", NotificationCategory.REVIEW,
-                "review.approved", "Title", "{}", "skill", 1L, CREATED_AT);
+                "review.approved", "Title", "{}", "order", 1L, CREATED_AT);
 
         assertEquals(NotificationStatus.UNREAD, notification.getStatus());
     }
@@ -21,7 +21,7 @@ class NotificationTest {
     @Test
     void markRead_shouldSetStatusAndReadAt() {
         Notification notification = new Notification("user-1", NotificationCategory.REVIEW,
-                "review.approved", "Title", "{}", "skill", 1L, CREATED_AT);
+                "review.approved", "Title", "{}", "order", 1L, CREATED_AT);
         Instant readAt = Instant.parse("2026-03-19T11:00:00Z");
 
         notification.markRead(readAt);
@@ -33,14 +33,14 @@ class NotificationTest {
     @Test
     void constructor_shouldSetAllFields() {
         Notification notification = new Notification("user-1", NotificationCategory.INFO,
-                "skill.published", "Skill Published", "{\"skillName\":\"test\"}", "skill", 42L, CREATED_AT);
+                "order.published", "Order Published", "{\"orderName\":\"test\"}", "order", 42L, CREATED_AT);
 
         assertEquals("user-1", notification.getRecipientId());
         assertEquals(NotificationCategory.INFO, notification.getCategory());
-        assertEquals("skill.published", notification.getEventType());
-        assertEquals("Skill Published", notification.getTitle());
-        assertEquals("{\"skillName\":\"test\"}", notification.getBodyJson());
-        assertEquals("skill", notification.getEntityType());
+        assertEquals("order.published", notification.getEventType());
+        assertEquals("Order Published", notification.getTitle());
+        assertEquals("{\"orderName\":\"test\"}", notification.getBodyJson());
+        assertEquals("order", notification.getEntityType());
         assertEquals(42L, notification.getEntityId());
         assertEquals(CREATED_AT, notification.getCreatedAt());
         assertNull(notification.getReadAt());

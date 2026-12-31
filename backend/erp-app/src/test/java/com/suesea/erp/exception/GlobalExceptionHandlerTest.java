@@ -78,7 +78,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void handleSessionInvalidated_shouldReturn401ForSessionException() {
         when(request.getMethod()).thenReturn("GET");
-        when(sensitiveLogSanitizer.sanitizeRequestTarget(request)).thenReturn("/api/v1/skills");
+        when(sensitiveLogSanitizer.sanitizeRequestTarget(request)).thenReturn("/api/v1/attachments");
 
         IllegalStateException ex = new IllegalStateException("Session was invalidated");
         ResponseEntity<ApiResponse<Void>> response = handler.handleSessionInvalidated(ex, request);

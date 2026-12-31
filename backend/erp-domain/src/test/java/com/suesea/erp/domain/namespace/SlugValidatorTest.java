@@ -58,8 +58,8 @@ class SlugValidatorTest {
 
     @Test
     void shouldAcceptChineseSlug() {
-        assertDoesNotThrow(() -> SlugValidator.validate("胡炎淋技能"));
-        assertDoesNotThrow(() -> SlugValidator.validate("技能包"));
+        assertDoesNotThrow(() -> SlugValidator.validate("中文名称"));
+        assertDoesNotThrow(() -> SlugValidator.validate("订单包"));
     }
 
     @Test
@@ -70,32 +70,32 @@ class SlugValidatorTest {
 
     @Test
     void shouldAcceptMixedUnicodeSlug() {
-        assertDoesNotThrow(() -> SlugValidator.validate("my-技能-v2"));
-        assertDoesNotThrow(() -> SlugValidator.validate("skill-包-2024"));
+        assertDoesNotThrow(() -> SlugValidator.validate("my-订单-v2"));
+        assertDoesNotThrow(() -> SlugValidator.validate("order-包-2024"));
         assertDoesNotThrow(() -> SlugValidator.validate("测试-test-123"));
     }
 
     @Test
     void shouldAcceptJapaneseSlug() {
-        assertDoesNotThrow(() -> SlugValidator.validate("スキル"));
-        assertDoesNotThrow(() -> SlugValidator.validate("テスト-skill"));
+        assertDoesNotThrow(() -> SlugValidator.validate("注文"));
+        assertDoesNotThrow(() -> SlugValidator.validate("テスト-order"));
     }
 
     @Test
     void shouldAcceptKoreanSlug() {
-        assertDoesNotThrow(() -> SlugValidator.validate("스킬"));
-        assertDoesNotThrow(() -> SlugValidator.validate("테스트-skill"));
+        assertDoesNotThrow(() -> SlugValidator.validate("주문"));
+        assertDoesNotThrow(() -> SlugValidator.validate("테스트-order"));
     }
 
     @Test
     void shouldSlugifyChineseName() {
-        String result = SlugValidator.slugify("胡炎淋技能");
-        assertEquals("胡炎淋技能", result);
+        String result = SlugValidator.slugify("中文名称");
+        assertEquals("中文名称", result);
     }
 
     @Test
     void shouldSlugifyMixedUnicodeName() {
-        String result = SlugValidator.slugify("My 技能 Package!");
-        assertEquals("my-技能-package", result);
+        String result = SlugValidator.slugify("My 订单 Package!");
+        assertEquals("my-订单-package", result);
     }
 }

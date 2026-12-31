@@ -166,7 +166,8 @@ public class NamespaceService {
     }
 
     private boolean hasDependentData(Long namespaceId) {
-        // 技能/审核/推广域已随技能市场下线，namespace 不再有依赖数据。
+        // 模板里 namespace 下暂无依赖数据；业务模块需要在删除命名空间前
+        // 校验自己的依赖时，在这里扩展即可。
         return false;
     }
 

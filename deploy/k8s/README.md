@@ -166,7 +166,7 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 |---|---|---|
 | redis-host | redis | Redis 主机地址 |
 | redis-port | 6379 | Redis 端口 |
-| storage-base-path | /var/lib/erp/storage | 技能存储路径 |
+| storage-base-path | /var/lib/erp/storage | 文件存储路径 |
 | erp-storage-provider | local | 存储类型（local/s3） |
 | bootstrap-admin-enabled | true | 是否创建默认管理员 |
 | bootstrap-admin-user-id | docker-admin | 管理员用户 ID |
@@ -222,7 +222,7 @@ erp-storage-s3-secret-key: your-secret-key
 
 | PVC | 大小 | 说明 |
 |-----|------|------|
-| erp-storage-pvc | 10Gi | 技能文件存储 |
+| erp-storage-pvc | 10Gi | 文件存储 |
 | postgres-data-0 | 10Gi | PostgreSQL 数据（with-infra only） |
 | redis-data-0 | 5Gi | Redis 数据（with-infra only） |
 

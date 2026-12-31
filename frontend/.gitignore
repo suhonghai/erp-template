@@ -30,5 +30,5 @@ coverage/
 dist-check-*/
 /src/test/__snapshots__/*.snap.new
 
-# 手机适配检查产物（mobile-fit skill）
+# 手机适配检查产物（mobile-check）
 mobile-check-output/

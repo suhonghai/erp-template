@@ -110,10 +110,10 @@ class AdminUserAppServiceSessionInvalidationTest {
 
     @Test
     void updateUserRole_forSystemAccount_doesNotInvalidateSessions() {
-        when(userAccountRepository.findById("builtin-skill-publisher"))
+        when(userAccountRepository.findById("builtin-audit-account"))
                 .thenReturn(Optional.of(systemUser()));
 
-        assertThatThrownBy(() -> service.updateUserRole("builtin-skill-publisher", "AUDITOR", Set.of("SUPER_ADMIN")))
+        assertThatThrownBy(() -> service.updateUserRole("builtin-audit-account", "AUDITOR", Set.of("SUPER_ADMIN")))
                 .isInstanceOf(DomainForbiddenException.class);
 
         verify(sessionInvalidationService, never()).invalidateSessionsOf(anyString());
@@ -189,8 +189,8 @@ class AdminUserAppServiceSessionInvalidationTest {
 
     private UserAccount systemUser() {
         UserAccount user = UserAccount.systemAccount(
-                "builtin-skill-publisher",
-                "Built-in Skill Publisher",
+                "builtin-audit-account",
+                "Built-in Audit Account",
                 null,
                 null
         );

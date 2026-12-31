@@ -9,14 +9,12 @@ data:
   redis-host: redis
   redis-port: "6379"
 
-  # 技能存储路径
+  # 文件存储路径（附件等本地存储根目录）
   storage-base-path: /var/lib/erp/storage
 
   # 存储配置
   # local: 本地存储（默认）, s3: S3/OSS 对象存储
   erp-storage-provider: local
-
-  # 技能扫描器配置
 
   # Bootstrap 管理员配置（非敏感）
   bootstrap-admin-enabled: "true"

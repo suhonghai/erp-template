@@ -84,7 +84,7 @@ class RequestLoggingFilterTest {
         RequestLoggingFilter filter = new RequestLoggingFilter();
         attachAppender();
 
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/skills");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/attachments");
         request.setRemoteAddr("127.0.0.1");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -93,7 +93,7 @@ class RequestLoggingFilterTest {
         filter.doFilter(request, response, filterChain);
 
         assertThat(loggedMessages()).anySatisfy(message -> {
-            assertThat(message).contains("GET /api/v1/skills");
+            assertThat(message).contains("GET /api/v1/attachments");
             assertThat(message).contains("200");
             assertThat(message).contains("127.0.0.1");
             assertThat(message).contains("ms");

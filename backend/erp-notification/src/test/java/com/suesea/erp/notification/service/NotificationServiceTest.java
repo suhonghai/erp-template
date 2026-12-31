@@ -40,12 +40,12 @@ class NotificationServiceTest {
     void createNotification_shouldSaveAndReturn() {
         Notification notification = new Notification("user-1", NotificationCategory.REVIEW,
                 "review.approved", "notification.review.approved",
-                "{\"skillName\":\"test\"}", "skill", 1L, Instant.now(clock));
+                "{\"orderName\":\"test\"}", "order", 1L, Instant.now(clock));
         when(notificationRepository.save(any())).thenReturn(notification);
 
         Notification result = service.create("user-1", NotificationCategory.REVIEW,
                 "review.approved", "notification.review.approved",
-                "{\"skillName\":\"test\"}", "skill", 1L);
+                "{\"orderName\":\"test\"}", "order", 1L);
 
         assertNotNull(result);
         verify(notificationRepository).save(any(Notification.class));
@@ -62,7 +62,7 @@ class NotificationServiceTest {
     @Test
     void markRead_shouldUpdateNotification() {
         Notification notification = new Notification("user-1", NotificationCategory.REVIEW,
-                "review.approved", "title", null, "skill", 1L, Instant.now(clock));
+                "review.approved", "title", null, "order", 1L, Instant.now(clock));
         when(notificationRepository.findById(1L)).thenReturn(Optional.of(notification));
         when(notificationRepository.save(any())).thenReturn(notification);
 
@@ -75,7 +75,7 @@ class NotificationServiceTest {
     @Test
     void markRead_shouldRejectWrongUser() {
         Notification notification = new Notification("user-1", NotificationCategory.REVIEW,
-                "review.approved", "title", null, "skill", 1L, Instant.now(clock));
+                "review.approved", "title", null, "order", 1L, Instant.now(clock));
         when(notificationRepository.findById(1L)).thenReturn(Optional.of(notification));
 
         assertThrows(DomainForbiddenException.class, () -> service.markRead(1L, "user-2"));
@@ -115,7 +115,7 @@ class NotificationServiceTest {
     @Test
     void list_shouldReturnPagedResults() {
         Notification n = new Notification("user-1", NotificationCategory.REVIEW,
-                "review.approved", "title", null, "skill", 1L, Instant.now(clock));
+                "review.approved", "title", null, "order", 1L, Instant.now(clock));
         Page<Notification> page = new PageImpl<>(List.of(n));
         when(notificationRepository.findByRecipientId(eq("user-1"), any())).thenReturn(page);
 

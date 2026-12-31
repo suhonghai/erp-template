@@ -80,7 +80,7 @@ class OAuth2LoginHandlersTest {
         );
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setMethod("GET");
-        request.setRequestURI("/api/web/skills");
+        request.setRequestURI("/api/web/notifications");
         MockHttpServletResponse response = new MockHttpServletResponse();
         // Simulate Spring Security saving the API request that triggered login.
         new HttpSessionRequestCache().saveRequest(request, response);

@@ -53,7 +53,7 @@ class NotificationControllerTest {
                 11L,
                 NotificationCategory.REVIEW,
                 "REVIEW_SUBMITTED",
-                "{\"namespace\":\"demo\",\"slug\":\"skill-a\"}",
+                "{\"namespace\":\"demo\",\"slug\":\"order-a\"}",
                 "REVIEW",
                 99L
         );

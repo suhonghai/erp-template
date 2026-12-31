@@ -105,7 +105,7 @@ class ApiTokenAuthenticationFilterTest {
         when(roleBindingRepository.findByUserId("user-3")).thenReturn(List.of());
 
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setRequestURI("/api/web/skills/global/publish");
+        request.setRequestURI("/api/web/orders/global/publish");
         request.addHeader("Authorization", "Bearer raw-token");
 
         filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());

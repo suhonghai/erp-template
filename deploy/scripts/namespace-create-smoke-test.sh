@@ -7,7 +7,7 @@ PASS=0
 FAIL=0
 USER_COOKIE="$(mktemp)"
 ADMIN_COOKIE="$(mktemp)"
-SLUG="psmoke$(date +%s)"
+SLUG="nsmoke$(date +%s)"
 
 cleanup() {
   rm -f "$USER_COOKIE" "$ADMIN_COOKIE"
@@ -71,7 +71,7 @@ assert_code() {
   fi
 }
 
-echo "=== Promotion Workflow Smoke Test ==="
+echo "=== Namespace Create Smoke Test ==="
 echo "Target: $BASE_URL"
 echo "Slug:   $SLUG"
 echo
@@ -98,23 +98,8 @@ CREATE_NAMESPACE_RESPONSE="$(curl -sS -H "X-Mock-User-Id: local-admin" -b "$ADMI
   -H "X-XSRF-TOKEN: $ADMIN_CSRF" \
   -H "Content-Type: application/json" \
   -X POST "$BASE_URL/api/web/namespaces" \
-  -d "{\"slug\":\"$SLUG\",\"displayName\":\"Promotion Smoke $SLUG\",\"description\":\"promotion smoke test\"}")"
-assert_code "Owner can create promotion smoke namespace" "$CREATE_NAMESPACE_RESPONSE" "0"
-
-# ★ 本脚本原本覆盖的是「技能 → 审核 → 晋升」工作流，但 **skills / reviews / promotions
-#   三个模块都不在本模板内** —— 本仓没有它们的 controller / 策略，打过去只会得到 404，
-#   属于「端点不存在」，必须删掉而不是把 404 当 PASS。
-#   业务模块按需自建（见 docs/extend.md）。若你实现了这些模块，可恢复下面这些检查：
-#     1) POST  /api/web/skills/{slug}/publish        发布团队技能（multipart，file+visibility）→ data.skillId / data.slug
-#     2) GET   /api/web/reviews?status=PENDING&namespaceId={id}   列待审 → data.items.0.id
-#     3) POST  /api/web/reviews/{id}/approve         审核通过（body {"comment":"ok"}）→ code == 0
-#     4) GET   /api/web/skills/{slug}/{skillSlug}    技能详情 → data.latestVersionId / data.canSubmitPromotion
-#     5) GET   /api/web/me/skills                    我的技能列表 → data[].id / latestVersionId / canSubmitPromotion
-#     6) POST  /api/web/promotions                   提交晋升（body sourceSkillId/sourceVersionId/targetNamespaceId）→ code == 0
-#     7) GET   /api/web/promotions?status=PENDING    列待晋升 → data.items[].sourceSkillId
-#   恢复时还要把对应的中间变量加回来：SKILL_ID / SKILL_SLUG / REVIEW_ID / VERSION_ID /
-#   GLOBAL_NAMESPACE_ID / NAMESPACE_ID，以及发布用的 SKILL.md 打包（zip）步骤。
-#   下面保留的是本仓**确实存在**的 `/api/web/namespaces*` 检查。
+  -d "{\"slug\":\"$SLUG\",\"displayName\":\"Namespace Smoke $SLUG\",\"description\":\"namespace smoke test\"}")"
+assert_code "Admin can create smoke namespace" "$CREATE_NAMESPACE_RESPONSE" "0"
 
 echo
 echo "Results: $PASS passed, $FAIL failed"

@@ -1,6 +1,5 @@
 services:
-  # ★ 本编排不起「技能包安全扫描」类附属服务（ERP 用不到），
-  #   带上它会因为 build 目录不存在而让 docker compose up 直接失败。
+  # 只起 ERP 依赖的核心服务（postgres / redis）
 
   postgres:
     image: ${POSTGRES_IMAGE:-postgres:16-alpine}

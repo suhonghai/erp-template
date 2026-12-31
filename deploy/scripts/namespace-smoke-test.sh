@@ -72,9 +72,9 @@ assert_code() {
   fi
 }
 
-# ★ 身份映射说明（与上游 skillhub 脚本不同，是本模板的必要修正）：
-#   上游脚本让「普通用户」local-user 建命名空间，但本仓 **创建命名空间要求平台角色
-#   SUPER_ADMIN**（见 NamespacePortalCommandAppService#canCreateNamespace），
+# ★ 身份映射说明：
+#   本仓创建命名空间要求平台角色 SUPER_ADMIN
+#   （见 NamespacePortalCommandAppService#canCreateNamespace），
 #   而本仓种子（V2__seed_data.sql）与 LocalDevDataInitializer **只给 local-admin 绑
 #   SUPER_ADMIN** —— 用 local-user 建必然 403。
 #   所以这里让 SUPER_ADMIN 身份（local-admin）当「命名空间拥有者」，另一个身份
