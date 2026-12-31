@@ -32,7 +32,11 @@ jobs:
   #   `needs: gate` 保证顺序 —— 门禁没过，publish 直接跳过，不会出现「没过门禁的 commit 发了版」。
   gate:
     uses: ./.github/workflows/quality-gate.yml
-    secrets: inherit
+    # ★ 显式只传需要的那一个 secret —— 不要写 `secrets: inherit`：
+    #   ① 最小权限，不把仓库全部 secret 递给被调 workflow；
+    #   ② Semgrep 规则 yaml.github-actions.security.secrets-inherit 会直接判红（CI 实测踩过）。
+    secrets:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
   publish:
     needs: gate
