@@ -36,8 +36,12 @@ jobs:
 
       - name: Resolve version and image names
         id: vars
+        env:
+          # ★ 必须经 env 中转：把 ${{ github... }} 直接插进 run 脚本会被 Semgrep
+          #   判定为 run-shell-injection（用户可控输入的表达式插值到 shell）。
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
-          VERSION="${{ github.event.inputs.version }}"
+          VERSION="$INPUT_VERSION"
           if [ -z "$VERSION" ]; then
             VERSION="${GITHUB_REF_NAME}"
           fi
