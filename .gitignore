@@ -32,6 +32,8 @@ deploy/certbot/webroot/
 *.log
 # make dev-server-restart 的 pid / 日志（本地开发状态，不该进版本库）
 backend/.dev/
+# 本地备份产物：scripts/backup.sh 默认写到 <仓库>/backups（含数据库 dump 与配置），绝不能进版本库
+backups/
 
 # 安全扫描
 # ★ .semgrep-baseline.json 是要提交进版本库的（存量的 Semgrep 发现），

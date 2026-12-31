@@ -138,8 +138,8 @@ reject_values ERP_BOOTSTRAP_ADMIN_PASSWORD "replace-this-admin-password" "replac
 #   这些变量都是「密码 / 密钥 / 凭据」类：值只要还是示例形态就绝不能上线。
 reject_placeholder_form POSTGRES_PASSWORD
 reject_placeholder_form ERP_BOOTSTRAP_ADMIN_PASSWORD
-reject_placeholder_form ERP_STORAGE_S3_ACCESS_KEY
-reject_placeholder_form ERP_STORAGE_S3_SECRET_KEY
+# ★ S3 的占位检查不在这里做 —— provider=local 时 S3 参数根本没被用到，
+#   模板里保留 replace-me 是正常的；只有 provider=s3 时才检查（见下面的 s3 分支）。
 reject_placeholder_form MAIL_USERNAME
 reject_placeholder_form MAIL_PASSWORD
 reject_placeholder_form OAUTH2_GITHUB_CLIENT_ID
@@ -267,8 +267,9 @@ reject_placeholder_form ERP_VERSION
 storage_provider="${ERP_STORAGE_PROVIDER:-}"
 case "$storage_provider" in
   s3)
-    reject_values ERP_STORAGE_S3_ACCESS_KEY "replace-me"
-    reject_values ERP_STORAGE_S3_SECRET_KEY "replace-me"
+    # replace-me 这类占位由下面的 reject_placeholder_form 按形态拦，不再单列白名单
+    reject_placeholder_form ERP_STORAGE_S3_ACCESS_KEY
+    reject_placeholder_form ERP_STORAGE_S3_SECRET_KEY
     require_non_empty ERP_STORAGE_S3_ENDPOINT
     require_non_empty ERP_STORAGE_S3_BUCKET
     require_non_empty ERP_STORAGE_S3_ACCESS_KEY
