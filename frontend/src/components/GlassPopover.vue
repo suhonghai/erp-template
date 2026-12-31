@@ -90,6 +90,10 @@ const ready = ref(false);
 
 let hoverTimer = null;
 let closeTimer = null;
+/** 打开操作序号：关闭/重新打开时递增，用来取消还在等动画的旧 open() 调用 */
+let openSeq = 0;
+/** 是否正在执行关闭（含 190ms 退场动画） */
+let closing = false;
 
 /* ---------------- placement / align ---------------- */
 const parsedPlacement = computed(() => {
@@ -198,33 +202,50 @@ const nextFrame = () =>
 
 const open = async () => {
   if (props.disabled || opened.value) return;
+  const seq = ++openSeq;
+  closing = false;
   clearTimeout(closeTimer);
   mounted.value = true;
   opened.value = false;
   ready.value = false;
   await nextTick();
+  // 等待期间被关闭/重新打开了 → 这次调用作废，别再往下改状态
+  if (seq !== openSeq) return;
   // 先把浮层放到正确位置（此刻还是透明的，用户看不到跳动）
   updatePosition();
   ready.value = true;
   // 等浏览器把「未展开」这一帧画出来，再展开 → 才有进出场过渡
   await nextFrame();
+  if (seq !== openSeq) return;
   opened.value = true;
   bindListeners();
   emit("open");
 };
 
 const close = () => {
-  if (!mounted.value || !opened.value) return;
+  // ★ 不能只看 opened：展开动画还没跑完（opened 仍为 false）时被关闭
+  //   （比如刚点开就点了选项 / 点到了外面）也必须真正关掉 ——
+  //   否则动画跑完后浮层反而自己弹出来，而且已经处于打开态关不掉。
+  if (!mounted.value || closing) return;
+  openSeq++;
+  closing = true;
   opened.value = false;
   clearHoverTimer();
   unbindListeners();
   emit("close");
+  clearTimeout(closeTimer);
+  // 还没定位到可见状态（展开动画没开始）：没有退场动画，直接摘掉节点
+  if (!ready.value) {
+    mounted.value = false;
+    closing = false;
+    return;
+  }
   // 等退场动画跑完再把节点摘掉
   // ★ ready 保持 true —— 提前置 false 会让外层 visibility:hidden，
   //   退场动画就看不见了。
-  clearTimeout(closeTimer);
   closeTimer = setTimeout(() => {
     mounted.value = false;
+    closing = false;
   }, 190);
 };
 

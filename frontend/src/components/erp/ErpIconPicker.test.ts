@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
+import { mount, type VueWrapper } from "@vue/test-utils";
 import { nextTick } from "vue";
 import ElementPlus from "element-plus";
 import ErpIconPicker from "@/components/erp/ErpIconPicker.vue";
@@ -36,11 +36,30 @@ function mountPicker(props: PickerProps = {}) {
   return wrapper;
 }
 
-/** 点触发器 → 等浮层挂到 DOM 上 */
+/** 轮询等待某个条件成立（浮层展开/收起是异步的：要等 rAF 动画和 190ms 退场） */
+async function waitFor<T>(
+  probe: () => T | null | undefined,
+  what = "条件",
+  timeout = 1200
+): Promise<T> {
+  const start = Date.now();
+  for (;;) {
+    const value = probe();
+    if (value) return value;
+    if (Date.now() - start > timeout) {
+      throw new Error(`等待超时：${what}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+/** 点触发器 → 等浮层真正展开（.is-open，动画只有两帧 rAF） */
 async function openPanel(wrapper: VueWrapper) {
   await wrapper.find(".erp-icon-picker__trigger").trigger("click");
-  await flushPromises();
-  await nextTick();
+  await waitFor(
+    () => document.body.querySelector(".gp-panel.is-open"),
+    "面板展开"
+  );
 }
 
 /** 面板里的候选格子（Teleport 到 body） */
@@ -65,7 +84,7 @@ afterEach(() => {
   wrappers.splice(0).forEach((w) => w.unmount());
   // 浮层是 Teleport 出去的，卸载后可能残留 190ms 的退场节点 —— 主动清掉
   document.body
-    .querySelectorAll(".gp-popover")
+    .querySelectorAll(".gp-popover, .gp-panel")
     .forEach((el) => el.remove());
 });
 
@@ -120,15 +139,18 @@ describe("ErpIconPicker —— 打开面板能看到全部可选图标", () => {
 
   it("禁用状态下点击不展开面板", async () => {
     const wrapper = mountPicker({ disabled: true });
-    await openPanel(wrapper);
+    await wrapper.find(".erp-icon-picker__trigger").trigger("click");
+    await new Promise((resolve) => setTimeout(resolve, 80));
     expect(panelItems().length).toBe(0);
   });
 
   it("键盘回车也能展开（不只能用鼠标）", async () => {
     const wrapper = mountPicker();
     await wrapper.find(".erp-icon-picker__trigger").trigger("keydown.enter");
-    await flushPromises();
-    await nextTick();
+    await waitFor(
+      () => document.body.querySelector(".gp-panel.is-open"),
+      "面板展开"
+    );
     expect(panelItems().length).toBe(ICON_OPTIONS.length);
   });
 });
@@ -212,16 +234,35 @@ describe("ErpIconPicker —— 选择与清空", () => {
         '.erp-icon-picker__item[data-icon-name="home"]'
       )!
       .click();
-    await flushPromises();
-    // 收起后有 190ms 的退场动画才摘除节点，这里只断言「不再展开」
-    const panel = document.body.querySelector(".gp-panel.is-open");
-    expect(panel).toBeNull();
+    // 收起有 190ms 的退场动画，等节点真正被摘除再断言
+    await waitFor(
+      () => !document.body.querySelector(".gp-panel"),
+      "面板收起"
+    );
+    expect(document.body.querySelector(".gp-panel")).toBeNull();
+  });
+
+  it("★ 刚好在展开动画没跑完时就点选，也能正常收起", async () => {
+    const wrapper = mountPicker();
+    // 只等节点挂上（.gp-panel 出现）、不等 is-open —— 模拟展开动画进行中点选
+    await wrapper.find(".erp-icon-picker__trigger").trigger("click");
+    await waitFor(() => document.body.querySelector(".gp-panel"), "面板挂载");
+    document.body
+      .querySelector<HTMLElement>(
+        '.erp-icon-picker__item[data-icon-name="home"]'
+      )!
+      .click();
+    await waitFor(
+      () => !document.body.querySelector(".gp-panel"),
+      "动画中点选也能收起"
+    );
+    expect(document.body.querySelector(".gp-panel")).toBeNull();
   });
 
   it("★ 清空按钮 emit 空字符串，且不展开面板", async () => {
     const wrapper = mountPicker({ modelValue: "cog" });
     await wrapper.find(".erp-icon-picker__clear").trigger("click");
-    await flushPromises();
+    await new Promise((resolve) => setTimeout(resolve, 80));
 
     expect(wrapper.emitted("update:modelValue")?.[0]).toEqual([""]);
     expect(wrapper.emitted("change")?.[0]).toEqual([""]);
